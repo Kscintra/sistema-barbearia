@@ -22,7 +22,7 @@
 </main>
 <script src="/assets/comum.js?v=20261215-2"></script>
 <script>
-let tok = storeGet('tok') || '', D = null, aba = 'agenda';
+let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
 const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
@@ -39,17 +39,22 @@ async function carregar(forcar) {
   }
   const [r, d] = await api('/api/painel', null, tok);
   if (!r.ok) {
-    if (d.bloqueado) { $('conteudo').innerHTML = `
+    if (d.bloqueado) { slugBloqueado = (d.barbearia || {}).slug || '';
+      $('conteudo').innerHTML = `
       <section class="bloqueio-hero">
         <div class="cadeado">🔒</div>
         <h2 class="bloqueio-titulo">SISTEMA<br><span class="dourado">BLOQUEADO</span></h2>
         <p class="bloqueio-texto">O plano venceu ou foi cancelado. Agendamento, painel e área social estão pausados — <b>seus dados continuam salvos</b>, nada foi apagado. Renove o plano para liberar tudo de novo.</p>
         <span class="selo-bloqueado">● BLOQUEADO</span>
-        <a class="btn-renovar-plano" href="/">RENOVAR PLANO</a>
+        <button class="btn-renovar-plano" onclick="document.getElementById('renovar').scrollIntoView({behavior:'smooth'})">RENOVAR PLANO</button>
       </section>
-      <h2 class="secao-renovar">ASSINAR OU RENOVAR PLANO</h2>
-      ${planosHtml(d.faixas,null,null,'irRenovar',d.whatsapp_renovacao)}
-      <p class="adm-rodape"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></p>`; return; }
+      <div id="renovar">
+      <h2 class="secao-renovar">RENOVAR O PLANO</h2>
+      ${planosHtml(d.faixas, (d.barbearia || {}).limite_barbeiros, (d.barbearia || {}).plano, 'pagarPixBloqueado', d.whatsapp_renovacao)}
+      <div id="pix-area"></div><div id="planos-msg"></div>
+      ${codigoVitalicioHtml((d.barbearia || {}).nome, 'aplicarCodigoBloqueado')}
+      <p class="mut">Já pagou? Envie o comprovante: <a target="_blank" rel="noopener" href="https://wa.me/${esc(d.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}">WhatsApp do ADM</a></p>
+      </div>`; return; }
     tok = ''; storeRemove('tok'); return telaLogin(d.erro);
   }
   const postsAntes = D && D.posts;
@@ -79,7 +84,9 @@ function telaLogin(erroMsg) {
     <div id="l-msg"></div>
     <button style="width:100%" onclick="entrar()">Entrar</button>
     <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>
-    <div id="l-recuperar"></div></section>`;
+    <div id="l-recuperar"></div>
+    <p style="text-align:center"><a href="#" onclick="mostrarAssinar(event)">Ainda não tem plano? Assinar plano</a></p>
+    <div id="l-assinar"></div></section>`;
   if (erroMsg) aviso($('l-msg'), erroMsg);
 }
 async function entrar() {
@@ -398,7 +405,45 @@ function abaLink() {
     <p class="mut">Identificador: ${esc(D.barbearia.slug)} · Trocar o nome em “Meus horários e serviços” gera o link novo e o antigo continua funcionando.</p></section>`;
 }
 
-function irRenovar(){ location.href='/'; }
+async function pagarPixBloqueado(limite, plano, btn) {
+  const restaurar = botaoOcupado(btn, 'Gerando Pix…');
+  const [r, d] = await api('/api/publico', { slug: slugBloqueado, acao: 'pix', limite_barbeiros: limite, plano });
+  restaurar(); if (!r.ok) return aviso($('planos-msg'), d.erro);
+  $('pix-area').innerHTML = pixHtml(d); $('pix-area').scrollIntoView({ behavior: 'smooth' });
+}
+async function aplicarCodigoBloqueado(btn) {
+  const restaurar = botaoOcupado(btn, 'Ativando…');
+  const [r, d] = await api('/api/publico', { slug: slugBloqueado, acao: 'aplicar_codigo', codigo: $('codigo').value, nome: ($('codigo-nome') || {}).value || '' });
+  restaurar('🔑 ATIVAR CÓDIGO VITALÍCIO');
+  aviso($('planos-msg'), r.ok ? d.mensagem : d.erro, r.ok ? 'ok' : 'erro');
+  if (r.ok) setTimeout(() => carregar(true), 900);
+}
+async function mostrarAssinar(ev) {
+  ev.preventDefault();
+  const area = $('l-assinar');
+  area.innerHTML = '<p class="mut">Carregando planos…</p>';
+  const [r, d] = await api('/api/publico?slug=bruno-prado-barbearia');
+  area.innerHTML = `<h3>Assinar plano</h3>
+    <p class="mut">Novo por aqui? Escolha até 1, 3 ou 5 barbeiros, mensal ou anual, pague no Pix e envie o comprovante no WhatsApp. Depois da confirmação do ADM, seu <b>login master</b> e o <b>nome da sua barbearia</b> são criados e liberados.</p>
+    <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
+    <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
+    <input id="a-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
+    <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username">
+    <input id="a-senha" type="password" placeholder="Senha do login master" autocomplete="new-password">
+    ${planosHtml(r.ok ? d.faixas : null, null, null, 'assinarPixPainel', r.ok ? d.whatsapp_renovacao : null, 'assinar')}
+    <div id="assinar-pix-area"></div><div id="assinar-msg"></div>`;
+  area.scrollIntoView({ behavior: 'smooth' });
+}
+async function assinarPixPainel(limite, plano, btn) {
+  const restaurar = botaoOcupado(btn, 'Gerando Pix…');
+  const [r, d] = await api('/api/publico', { acao: 'assinar_pix', limite_barbeiros: limite, plano,
+    nome_barbearia: $('a-barbearia').value, nome_master: $('a-nome').value, whatsapp: $('a-whats').value,
+    login: $('a-login').value, senha: $('a-senha').value });
+  restaurar(); if (!r.ok) return aviso($('assinar-msg'), d.erro);
+  aviso($('assinar-msg'), d.mensagem, 'ok');
+  $('assinar-pix-area').innerHTML = pixHtml(d);
+  $('assinar-pix-area').scrollIntoView({ behavior: 'smooth' });
+}
 function abaPlanos(){
   const b=D.barbearia, ativos=D.barbeiros.filter(x=>x.ativo).length;
   $('aba-conteudo').innerHTML=`<section><h2 class="secao-renovar">ASSINAR OU RENOVAR PLANO</h2>

@@ -4,15 +4,17 @@ Versão do servidor igual ao sistema aprovado no Muse: design simples/limpo
 preto/dourado/branco, responsivo para celular.
 
 ## Estrutura
-- `index.html` — cliente: abre no chatbot estilo WhatsApp (sem numeração/tesouras),
-  barra inferior Agendar/Serviços/Social/Entrar/Painel, agendamento guiado
+- `index.html` — cliente (link do barbeiro): só chat de agendamento e social
+  daquela barbearia, mais nada — barra inferior só Agendar/Social, sem
+  planos/assinar/entrar/painel e sem aba de serviços solta (serviços e
+  preços ficam dentro do chat); abre no chatbot estilo WhatsApp
+  (sem numeração/tesouras), agendamento guiado
   serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
   social com posts/comentários/curtidas e upload de foto do celular
   (galeria/câmera, prévia, compressão no navegador até ~300 KB, salva na
   coluna `foto_url`; clientes postam, só o master remove/fixa/promove —
-  master único no plano até 1, master com equipe nos planos 3/5); aviso faltando 7 dias; bloqueio sem plano com Pix
-  (QR + copia e cola) e campo de código vitalício.
+  master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no painel do master).
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
 - `painel/index.html` — master/barbeiros: agenda com cancelar, faturamento
   (separado por barbeiro + total só para master com equipe, planos 3/5;
@@ -67,4 +69,5 @@ preto/dourado/branco, responsivo para celular.
 4. Testar: `/` agendar → `/painel/` conferir/cancelar → `/dono/` cancelar/renovar.
 
 ## Assinar plano (novo usuário)
-Na tela Planos do site do cliente, novo usuário escolhe faixa 1/3/5 e mensal/anual, informa nome da barbearia, nome, WhatsApp, login e senha, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. O pedido nasce pendente em `configuracoes` (`assinatura:<id>`, senha só em hash); no Painel ADM > Planos > Assinaturas pendentes, confirmar o pagamento cria a barbearia ativa com o nome escolhido, login master, barbeiro, serviços padrão e registra o pagamento. Renovar continua igual para quem já tem plano.
+Na tela de login do painel (`/painel/` > “Ainda não tem plano? Assinar
+plano”) — nunca no site do cliente — novo usuário escolhe faixa 1/3/5 e mensal/anual, informa nome da barbearia, nome, WhatsApp, login e senha, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. O pedido nasce pendente em `configuracoes` (`assinatura:<id>`, senha só em hash); no Painel ADM > Planos > Assinaturas pendentes, confirmar o pagamento cria a barbearia ativa com o nome escolhido, login master, barbeiro, serviços padrão e registra o pagamento. Renovar fica no painel do master (aba Planos e tela de bloqueio do painel).

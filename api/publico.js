@@ -39,9 +39,9 @@ module.exports = async (req, res) => {
       const perfil = await perfilBarbearia(b);
       if (res.setHeader) res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
-        ativo: false, dias_restantes: diasRestantes(b), hoje: hojeSP(),
-        pix: cfg.pix, whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram },
+        ativo: false, hoje: hojeSP(),
+        whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos: [], barbeiros: [], horarios: [], barbeiro_servicos: [], ocupados: [], posts: null,
         horario_padrao: HORARIO_PADRAO,
       });
@@ -70,9 +70,9 @@ module.exports = async (req, res) => {
       }
       if (res.setHeader) res.setHeader('Cache-Control', querSocial ? 'private, max-age=10, stale-while-revalidate=30' : 'public, s-maxage=10, stale-while-revalidate=30');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
-        ativo, dias_restantes: diasRestantes(b), hoje: hojeSP(),
-        pix: cfg.pix, whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram },
+        ativo, hoje: hojeSP(),
+        whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts,
         horario_padrao: HORARIO_PADRAO,
       });
