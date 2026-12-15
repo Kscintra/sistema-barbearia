@@ -37,7 +37,7 @@ async function carregar(forcar) {
   }
   const [r, d] = await api('/api/painel', null, tok);
   if (!r.ok) {
-    if (d.bloqueado) { $('conteudo').innerHTML = `<div class="erro">Plano inativo. Renove para continuar.</div><p><a class="btn" href="/">Renovar plano</a></p>`; return; }
+    if (d.bloqueado) { $('conteudo').innerHTML = `<section class="card"><h2>Sistema bloqueado por plano</h2><div class="erro">Plano inativo. Renove para continuar. Seus dados continuam salvos.</div>${planosHtml(null,null,null,'irRenovar')}<p><a class="btn" href="/">Renovar plano com Pix</a></p></section>`; return; }
     tok = ''; localStorage.removeItem('tok'); return telaLogin(d.erro);
   }
   const postsAntes = D && D.posts;
@@ -51,7 +51,7 @@ function desenharRapido() {
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
   $('subtitulo').textContent = `${D.usuario.nome} (${master() ? 'master' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
   $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
-    ? `<div class="aviso">Seu plano vence em ${D.dias_restantes} dia(s). Renove para não bloquear. <a class="btn alt" href="/">Renovar plano</a></div>` : '';
+    ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
 }
 function sair() { tok = ''; localStorage.removeItem('tok'); cacheLimpar('painel'); location.reload(); }
@@ -88,11 +88,11 @@ async function pedirCodigo() { const [r, d] = await api('/api/auth', { acao: 'es
 async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
 
 function desenhar() {
-  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],['barbeiros','Barbeiros'],['config','Meus horários e serviços'],['social','Social'],['link','Meu link']];
+  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],['barbeiros','Barbeiros'],['config','Meus horários e serviços'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
   $('conteudo').innerHTML = `
     <nav class="abas">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
-  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, social: abaSocial, link: abaLink }[aba])();
+  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, social: abaSocial, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
 }
 
 function abaAgenda() {
@@ -346,6 +346,36 @@ function abaLink() {
       <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Agende seu horário na ' + D.barbearia.nome + ': ' + link)}">Enviar no WhatsApp</a>
     </div>
     <p class="mut">Identificador: ${esc(D.barbearia.slug)}</p></section>`;
+}
+
+function irRenovar(){ location.href='/'; }
+function abaPlanos(){
+  const b=D.barbearia, ativos=D.barbeiros.filter(x=>x.ativo).length;
+  $('aba-conteudo').innerHTML=`<section class="card"><h2>Planos</h2>
+    ${D.dias_restantes!=null&&D.dias_restantes<=7&&b.plano!=='vitalicio'?`<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(b.vence_em)}). Renove para não bloquear.</div>`:''}
+    <div class="grid-cards">
+      <div class="stat"><div class="v">${esc(b.plano)}</div><div class="r">Plano atual</div></div>
+      <div class="stat"><div class="v">${ativos}/${b.limite_barbeiros}</div><div class="r">Barbeiros (limite ${b.limite_barbeiros})</div></div>
+      <div class="stat"><div class="v">${b.plano==='vitalicio'?'Vitalício':fmtData(b.vence_em)}</div><div class="r">${b.plano==='vitalicio'?'Sem vencimento':'Vencimento'+(D.dias_restantes!=null?' · '+D.dias_restantes+' dia(s)':'')}</div></div>
+    </div>
+    ${planosHtml(D.faixas,b.limite_barbeiros,b.plano,'pagarPixPainel')}
+    <div id="pix-area"></div><div id="planos-msg"></div>
+    <h3>Tem um código vitalício?</h3><p class="mut">Códigos vitalícios só são liberados pelo ADM. Sem vencimento.</p>
+    <input id="codigo" placeholder="VIT-XXXXXXXX" autocomplete="off">
+    <button class="alt" onclick="aplicarCodigoPainel()">Aplicar código vitalício</button>
+    <p class="mut">Já pagou? Envie o comprovante: <a target="_blank" rel="noopener" href="https://wa.me/${esc(D.whatsapp_renovacao||'5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}">WhatsApp do ADM</a></p>
+  </section>`;
+}
+async function pagarPixPainel(limite,plano,btn){
+  const restaurar=botaoOcupado(btn,'Gerando Pix…');
+  const [r,d]=await api('/api/publico',{slug:D.barbearia.slug,acao:'pix',limite_barbeiros:limite,plano});
+  restaurar(); if(!r.ok) return aviso($('planos-msg'),d.erro);
+  $('pix-area').innerHTML=pixHtml(d); $('pix-area').scrollIntoView({behavior:'smooth'});
+}
+async function aplicarCodigoPainel(){
+  const [r,d]=await api('/api/publico',{slug:D.barbearia.slug,acao:'aplicar_codigo',codigo:$('codigo').value});
+  aviso($('planos-msg'),r.ok?d.mensagem:d.erro,r.ok?'ok':'erro');
+  if(r.ok) setTimeout(()=>carregar(true),900);
 }
 carregar();
 </script>

@@ -196,3 +196,27 @@ function removerFotoSocial(inputId, previaId, destino) {
   const input = $(inputId); if (input) input.value = '';
   const previa = $(previaId); if (previa) previa.innerHTML = '';
 }
+
+// Planos visíveis igual ao Muse: faixas por barbeiros, mensal/anual.
+const FAIXAS_PLANOS = { 1:{limite:1,mensal:30,anual:240}, 3:{limite:3,mensal:70,anual:560}, 5:{limite:5,mensal:100,anual:800} };
+function faixasPlanos(faixas){ const f={}; [1,3,5].forEach(l=>{ const x=(faixas&&(faixas[l]||faixas[String(l)]))||{}; f[l]={limite:l,mensal:Number(x.mensal??FAIXAS_PLANOS[l].mensal),anual:Number(x.anual??FAIXAS_PLANOS[l].anual)}; }); return f; }
+function planosHtml(faixas, atualLimite, atualPlano, acao){
+  const f=faixasPlanos(faixas);
+  return `<div class="planos">${[1,3,5].map(l=>`<div class="plano ${Number(atualLimite)===l?'atual':''}">
+    ${Number(atualLimite)===l?'<span class="badge">Plano atual</span>':''}
+    <h3>Até ${l} barbeiro${l>1?'s':''}</h3>
+    <div class="plano-preco">${money(f[l].mensal)}<small>/mês</small></div>
+    <div class="mut">ou ${money(f[l].anual)}/ano</div>
+    <div class="linha" style="margin-top:12px">
+      <button onclick="${acao}(${l},'mensal',this)">${atualPlano==='mensal'&&Number(atualLimite)===l?'Renovar':'Pagar'} mensal<br>${money(f[l].mensal)}</button>
+      <button class="alt" onclick="${acao}(${l},'anual',this)">${atualPlano==='anual'&&Number(atualLimite)===l?'Renovar':'Pagar'} anual<br>${money(f[l].anual)}</button>
+    </div></div>`).join('')}</div>
+  <p class="mut">Mensal renova por 30 dias · Anual renova por 365 dias · Código vitalício não vence.</p>`;
+}
+function pixHtml(d){
+  return `<div class="item" style="text-align:center"><b>Pagar ${money(d.valor)} com Pix</b>
+    <p class="mut">Plano ${esc(d.plano)} · até ${esc(d.limite_barbeiros)} barbeiro(s)<br>Chave: ${esc(d.pix)}</p>
+    <img alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
+    <textarea readonly rows="3">${esc(d.payload)}</textarea>
+    <button onclick="copiar(this.previousElementSibling.value,this)">Copiar código Pix</button></div>`;
+}

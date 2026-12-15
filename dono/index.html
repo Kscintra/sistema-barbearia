@@ -66,11 +66,11 @@ async function pedirCodigo() { const [r, d] = await api('/api/auth', { acao: 'es
 async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
 
 function desenhar() {
-  const abas = [['faturamento','Faturamento'],['sistemas','Sistemas'],['codigos','Códigos vitalícios'],['logins','Logins'],['config','Configurações']];
+  const abas = [['faturamento','Faturamento'],['planos','Planos'],['sistemas','Sistemas'],['codigos','Códigos vitalícios'],['logins','Logins'],['config','Configurações']];
   $('conteudo').innerHTML = `
     <nav class="abas nao-imprimir">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
-  ({ faturamento: abaFaturamento, sistemas: abaSistemas, codigos: abaCodigos, logins: abaLogins, config: abaConfig }[aba])();
+  ({ faturamento: abaFaturamento, planos: abaPlanos, sistemas: abaSistemas, codigos: abaCodigos, logins: abaLogins, config: abaConfig }[aba])();
 }
 async function acao(corpo, confirmar) {
   if (confirmar && !confirm(confirmar)) return;
@@ -131,8 +131,8 @@ function abaSistemas() {
         <select id="ren-limite-${b.id}">
           ${[1,3,5].map(l => `<option value="${l}" ${b.limite_barbeiros === l ? 'selected' : ''}>Até ${l} barbeiro${l>1?'s':''}</option>`).join('')}
         </select>
-        <button onclick="renovar('${b.id}','mensal')">Renovar mensal</button>
-        <button class="alt" onclick="renovar('${b.id}','anual')">Renovar anual</button>
+        <button onclick="renovar('${b.id}','mensal')">Renovar mensal ${money(D.faixas[b.limite_barbeiros].mensal)}</button>
+        <button class="alt" onclick="renovar('${b.id}','anual')">Renovar anual ${money(D.faixas[b.limite_barbeiros].anual)}</button>
         <button class="perigo" title="Cancelar plano (só bloqueia, dados ficam salvos)"
           onclick="acao({acao:'cancelar',barbearia_id:'${b.id}'},'Cancelar o plano de ${esc(b.nome)}? Bloqueia na hora, mas nenhum dado é apagado.')">🗑️</button>
       </div>
@@ -226,6 +226,23 @@ async function salvarConfig() {
   aviso($('cfg-msg'), r.ok ? 'Configurações salvas.' : d.erro, r.ok ? 'ok' : 'erro');
   if (r.ok) setTimeout(carregar, 700);
 }
+
+function abaPlanos(){
+  $('aba-conteudo').innerHTML=`<section class="card"><h2>Planos</h2>
+    <p class="mut">Faixas por quantidade de barbeiros. Mensal renova por 30 dias, anual por 365 dias. Código vitalício só você libera, sem vencimento.</p>
+    <div class="grid-cards">
+      <div class="stat"><div class="v">${D.contadores.ativos}</div><div class="r">Ativos (${D.contadores.mensais} mensais · ${D.contadores.anuais} anuais · ${D.contadores.vitalicios} vitalícios)</div></div>
+      <div class="stat"><div class="v">${D.contadores.bloqueados}</div><div class="r">Bloqueados</div></div>
+      <div class="stat"><div class="v">${D.contadores.vencendo_7_dias}</div><div class="r">Vencendo em 7 dias</div></div>
+    </div>
+    ${planosHtml(D.faixas,null,null,'editarPlanos')}
+    <p class="mut">Chave Pix de renovação: <b>${esc(D.pix)}</b> · WhatsApp: ${esc(D.whatsapp_renovacao)}</p>
+    <div class="linha"><button onclick="aba='config';desenhar()">Editar planos e Pix</button>
+    <button class="alt" onclick="aba='sistemas';desenhar()">Renovar / cancelar sistemas</button>
+    <button class="alt" onclick="aba='codigos';desenhar()">Códigos vitalícios</button></div>
+  </section>`;
+}
+function editarPlanos(){ aba='config'; desenhar(); }
 carregar();
 </script>
 </body>

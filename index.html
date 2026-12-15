@@ -17,8 +17,8 @@
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
 <nav class="barra" id="barra">
-  <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
-  <button data-view="servicos" onclick="ir('servicos')"><span class="ico">✂</span>Serviços</button>
+  <button data-view="chat" class="on" onclick="ir(\'chat\')"><span class="ico">💬</span>Agendar</button>
+  <button data-view="servicos" onclick="ir('servicos')"><span class="ico">💈</span>Serviços</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
   <button data-view="entrar" onclick="ir('entrar')"><span class="ico">👤</span>Entrar</button>
   <button onclick="location.href='/painel/'"><span class="ico">📋</span>Painel</button>
@@ -67,35 +67,31 @@ function ir(v) {
 
 /* ---------- bloqueio / renovação ---------- */
 function telaBloqueio(renovando) {
-  const faixas = S.faixas || {};
+  const b=S.barbearia||{};
   $('conteudo').innerHTML = `
   <section class="card">
-    <h2>${renovando ? 'Renovar plano' : 'Sistema bloqueado por plano'}</h2>
+    <h2>${renovando ? 'Planos e renovação' : 'Sistema bloqueado por plano'}</h2>
+    ${S.dias_restantes!=null && S.dias_restantes<=7 && b.plano!=='vitalicio' ? `<div class="aviso">⚠️ Seu plano vence em ${S.dias_restantes} dia(s) (${fmtData(b.vence_em)}). Renove para não bloquear.</div>`:''}
+    <p class="mut">Plano atual: <b>${esc(b.plano||'—')}</b> · até ${esc(b.limite_barbeiros||1)} barbeiro(s)${b.plano==='vitalicio'?' · vitalício, sem vencimento':b.vence_em?' · vence em '+fmtData(b.vence_em):''}</p>
     <p class="mut">Escolha a faixa de barbeiros e pague com Pix para ${renovando ? 'renovar' : 'liberar'} o sistema. Seus dados continuam salvos.</p>
-    ${[1,3,5].map(l => faixas[l] ? `<div class="item"><b>Até ${l} barbeiro${l>1?'s':''}</b>
-      <div class="linha" style="margin-top:8px">
-        <button onclick="pagarPix(${l},'mensal')">Mensal ${money(faixas[l].mensal)}</button>
-        <button class="alt" onclick="pagarPix(${l},'anual')">Anual ${money(faixas[l].anual)}</button>
-      </div></div>` : '').join('')}
+    ${planosHtml(S.faixas,b.limite_barbeiros,b.plano,'pagarPix')}
     <div id="pix-area"></div>
     <h3>Tem um código vitalício?</h3>
+    <p class="mut">Códigos vitalícios só são liberados pelo ADM. Sem vencimento.</p>
     <input id="codigo" placeholder="VIT-XXXXXXXX" autocomplete="off">
-    <button class="alt" onclick="aplicarCodigo()">Aplicar código</button>
+    <button class="alt" onclick="aplicarCodigo()">Aplicar código vitalício</button>
     <div id="bloqueio-msg"></div>
     <p class="mut" style="margin-top:14px">Já pagou? Envie o comprovante:
       <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do ADM</a></p>
+    ${renovando&&S.ativo?'<p><button class="alt" onclick="ir(\'chat\')">Voltar</button></p>':''}
     <p><a href="/dono/">Painel ADM</a></p>
   </section>`;
 }
-async function pagarPix(limite, plano) {
+async function pagarPix(limite, plano, btn) {
+  const restaurar=botaoOcupado(btn,'Gerando Pix…');
   const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'pix', limite_barbeiros: limite, plano });
-  if (!r.ok) return aviso($('bloqueio-msg'), d.erro);
-  $('pix-area').innerHTML = `<div class="item" style="text-align:center">
-    <b>Pagar ${money(d.valor)} com Pix</b><p class="mut">Chave: ${esc(d.pix)}</p>
-    <img alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px"
-      src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
-    <textarea id="pix-copia" readonly rows="3">${esc(d.payload)}</textarea>
-    <button onclick="copiar($('pix-copia').value,this)">Copiar código Pix</button></div>`;
+  restaurar(); if (!r.ok) return aviso($('bloqueio-msg'), d.erro);
+  $('pix-area').innerHTML = pixHtml(d);
   $('pix-area').scrollIntoView({ behavior: 'smooth' });
 }
 async function aplicarCodigo() {
@@ -119,6 +115,7 @@ function telaChat() {
       { txt: 'Cancelar agendamento', fn: 'passoConsultar(true)' },
       { txt: 'Serviços e preços', fn: "ir('servicos')" },
       { txt: 'Falar com atendente', fn: 'atendente()' },
+      { txt: 'Planos e renovação', fn: 'telaBloqueio(true)' },
     ])}
   </div><div id="chat-extra"></div>`;
 }

@@ -103,3 +103,9 @@ body.dono a{color:#b7a6ff}
 .foto-upload{display:block;width:100%;text-align:center;background:#262626;color:#fff;border:1px dashed #d4af37;border-radius:14px;padding:16px;margin:8px 0;font-weight:700;cursor:pointer}
 .foto-upload small{display:block;color:#bdbdbd;font-weight:400;margin-top:4px}
 input[type=file].foto-arquivo{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:14px 0}
+.plano{background:#141414;border:1px solid #333;border-radius:16px;padding:16px;position:relative}
+.plano.atual{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
+.plano h3{margin:6px 0;color:#fff}
+.plano-preco{font-size:30px;font-weight:800;color:#d4af37}.plano-preco small{font-size:14px;color:#bdbdbd}
+body.dono .plano{background:#12162e;border-color:#39406e}body.dono .plano.atual{border-color:#7c5cff;box-shadow:0 0 0 1px #7c5cff}body.dono .plano-preco{color:#b7a6ff}
