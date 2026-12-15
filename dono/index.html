@@ -235,7 +235,7 @@ function abaPlanos(){
       <div class="stat"><div class="v">${D.contadores.bloqueados}</div><div class="r">Bloqueados</div></div>
       <div class="stat"><div class="v">${D.contadores.vencendo_7_dias}</div><div class="r">Vencendo em 7 dias</div></div>
     </div>
-    ${planosHtml(D.faixas,null,null,'editarPlanos')}
+    ${planosHtml(D.faixas,null,null,'editarPlanos',D.whatsapp_renovacao)}
     <p class="mut">Chave Pix de renovação: <b>${esc(D.pix)}</b> · WhatsApp: ${esc(D.whatsapp_renovacao)}</p>
     <div class="linha"><button onclick="aba='config';desenhar()">Editar planos e Pix</button>
     <button class="alt" onclick="aba='sistemas';desenhar()">Renovar / cancelar sistemas</button>

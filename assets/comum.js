@@ -197,21 +197,75 @@ function removerFotoSocial(inputId, previaId, destino) {
   const previa = $(previaId); if (previa) previa.innerHTML = '';
 }
 
-// Planos visíveis igual ao Muse: faixas por barbeiros, mensal/anual.
+// Planos igual aos prints do Muse: cards pretos borda dourada, mensal/anual,
+// Pix dourado, WhatsApp verde, faixas 1/3/5 selecionáveis sem quebrar o visual.
 const FAIXAS_PLANOS = { 1:{limite:1,mensal:30,anual:240}, 3:{limite:3,mensal:70,anual:560}, 5:{limite:5,mensal:100,anual:800} };
 function faixasPlanos(faixas){ const f={}; [1,3,5].forEach(l=>{ const x=(faixas&&(faixas[l]||faixas[String(l)]))||{}; f[l]={limite:l,mensal:Number(x.mensal??FAIXAS_PLANOS[l].mensal),anual:Number(x.anual??FAIXAS_PLANOS[l].anual)}; }); return f; }
-function planosHtml(faixas, atualLimite, atualPlano, acao){
-  const f=faixasPlanos(faixas);
-  return `<div class="planos">${[1,3,5].map(l=>`<div class="plano ${Number(atualLimite)===l?'atual':''}">
-    ${Number(atualLimite)===l?'<span class="badge">Plano atual</span>':''}
-    <h3>Até ${l} barbeiro${l>1?'s':''}</h3>
-    <div class="plano-preco">${money(f[l].mensal)}<small>/mês</small></div>
-    <div class="mut">ou ${money(f[l].anual)}/ano</div>
-    <div class="linha" style="margin-top:12px">
-      <button onclick="${acao}(${l},'mensal',this)">${atualPlano==='mensal'&&Number(atualLimite)===l?'Renovar':'Pagar'} mensal<br>${money(f[l].mensal)}</button>
-      <button class="alt" onclick="${acao}(${l},'anual',this)">${atualPlano==='anual'&&Number(atualLimite)===l?'Renovar':'Pagar'} anual<br>${money(f[l].anual)}</button>
-    </div></div>`).join('')}</div>
-  <p class="mut">Mensal renova por 30 dias · Anual renova por 365 dias · Código vitalício não vence.</p>`;
+let _planosSeq = 0;
+function planosHtml(faixas, atualLimite, atualPlano, acao, whatsapp){
+  const f = faixasPlanos(faixas);
+  const sel = [1,3,5].includes(Number(atualLimite)) ? Number(atualLimite) : 1;
+  const id = 'planos-' + (++_planosSeq);
+  window._planosCtx = window._planosCtx || {};
+  window._planosCtx[id] = { f, acao, whatsapp: soDigitos(whatsapp) || '5514991920991', atualLimite: Number(atualLimite) || null, atualPlano, selecionado: sel };
+  const whatsNum = soDigitos(whatsapp) || '5514991920991';
+  const card = (tipo) => {
+    const mensal = tipo === 'mensal';
+    const valor = mensal ? f[sel].mensal : f[sel].anual;
+    const eco = f[sel].mensal * 12 - f[sel].anual;
+    const whatsHref = 'https://wa.me/' + whatsNum + '?text=' + encodeURIComponent(`Olá! Quero renovar o plano ${tipo} (até ${sel} barbeiro${sel>1?'s':''}) por ${money(valor)}.`);
+    return `<div class="plano-card" data-tipo="${tipo}">
+      ${mensal ? '' : `<span class="plano-selo" data-economia${eco>0?'':' style="display:none"'}>Economize ${money(eco)}</span>`}
+      <div class="plano-nome">PLANO ${mensal ? 'MENSAL' : 'ANUAL'}</div>
+      <div class="plano-preco-grande"><span data-preco>${money(valor)}</span><small>/${mensal ? 'mês' : 'ano'}</small></div>
+      <p class="plano-desc">${mensal ? '30' : '365'} dias de acesso · agendamento, painel e área social</p>
+      <button class="btn-pix" data-pix onclick="pagarPlanoSelecionado('${id}','${tipo}',this)">↻ Renovar ${tipo} · ${money(valor)} com Pix</button>
+      <a class="btn-whats" data-whats target="_blank" rel="noopener" href="${whatsHref}">💬 Falar no WhatsApp</a>
+    </div>`;
+  };
+  return `<div class="planos-muse" id="${id}">
+    <div class="faixas" role="tablist" aria-label="Quantidade de barbeiros">
+      ${[1,3,5].map(l => `<button type="button" class="faixa ${l===sel?'on':''}" data-faixa="${l}" onclick="selecionarFaixaPlano('${id}',${l})">Até ${l} barbeiro${l>1?'s':''}${Number(atualLimite)===l?' · atual':''}</button>`).join('')}
+    </div>
+    ${card('mensal')}
+    ${card('anual')}
+  </div>`;
+}
+function selecionarFaixaPlano(id, limite){
+  const ctx = (window._planosCtx || {})[id]; const raiz = $(id);
+  if (!ctx || !raiz) return;
+  ctx.selecionado = limite;
+  raiz.querySelectorAll('.faixa').forEach(b => b.classList.toggle('on', Number(b.dataset.faixa) === limite));
+  const f = ctx.f[limite];
+  raiz.querySelectorAll('.plano-card').forEach(cardEl => {
+    const tipo = cardEl.dataset.tipo;
+    const valor = tipo === 'mensal' ? f.mensal : f.anual;
+    cardEl.querySelector('[data-preco]').textContent = money(valor);
+    const btn = cardEl.querySelector('[data-pix]');
+    btn.innerHTML = `↻ Renovar ${tipo} · ${money(valor)} com Pix`;
+    const whats = cardEl.querySelector('[data-whats]');
+    whats.href = 'https://wa.me/' + ctx.whatsapp + '?text=' + encodeURIComponent(`Olá! Quero renovar o plano ${tipo} (até ${limite} barbeiro${limite>1?'s':''}) por ${money(valor)}.`);
+    const selo = cardEl.querySelector('[data-economia]');
+    if (selo) { const eco = f.mensal * 12 - f.anual; selo.textContent = eco > 0 ? `Economize ${money(eco)}` : ''; selo.style.display = eco > 0 ? '' : 'none'; }
+  });
+}
+function pagarPlanoSelecionado(id, tipo, btn){
+  const ctx = (window._planosCtx || {})[id];
+  if (!ctx) return;
+  const fn = window[ctx.acao];
+  if (typeof fn === 'function') fn(ctx.selecionado || 1, tipo, btn);
+}
+// Card do código vitalício igual ao print do Muse.
+function codigoVitalicioHtml(nomePadrao, funcaoAplicar){
+  return `<section class="codigo-card">
+    <h3>👑 TEM UM CÓDIGO VITALÍCIO?</h3>
+    <p>Códigos vitalícios são liberados só pelo dono do sistema para algumas pessoas. Ao ativar, o app fica liberado <b>para sempre</b>, sem vencimento e sem mensalidade.</p>
+    <label for="codigo-nome">Seu nome ou nome da barbearia</label>
+    <input id="codigo-nome" placeholder="Ex.: Bruno Prado Barbearia" value="${esc(nomePadrao || '')}" autocomplete="name">
+    <label for="codigo">Código vitalício</label>
+    <input id="codigo" placeholder="BARBEARIA-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase">
+    <button class="btn-ativar-codigo" onclick="${funcaoAplicar}(this)">🔑 ATIVAR CÓDIGO VITALÍCIO</button>
+  </section>`;
 }
 function pixHtml(d){
   return `<div class="item" style="text-align:center"><b>Pagar ${money(d.valor)} com Pix</b>
