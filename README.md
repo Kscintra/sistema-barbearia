@@ -11,9 +11,11 @@ preto/dourado/branco, responsivo para celular.
   (sem numeração/tesouras), agendamento guiado
   serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
-  social com posts/comentários/curtidas e upload de foto do celular
-  (galeria/câmera, prévia, compressão no navegador até ~300 KB, salva na
-  coluna `foto_url`; clientes postam, só o master remove/fixa/promove —
+  social com posts/comentários/curtidas e upload de foto ou vídeo do celular
+  (galeria/câmera, prévia/player, foto comprimida até ~300 KB; vídeo curto
+  até 30 s e 2 MB finais em base64 — vídeos maiores até 30 MB são comprimidos
+  no navegador quando o aparelho suporta, senão aviso do limite — tudo salvo
+  na coluna `foto_url`, sem migration nova; clientes postam, só o master remove/fixa/promove —
   master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no painel do master).
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
 - `painel/index.html` — master/barbeiros: agenda com cancelar, faturamento

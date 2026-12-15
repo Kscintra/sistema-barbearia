@@ -168,7 +168,135 @@ async function prepararFotoSocial(arquivo) {
     if (url) URL.revokeObjectURL(url);
   }
 }
-function ligarFotoSocial(inputId, previaId, destino, msgId) {
+/* Vídeo social: base64 fica na coluna foto_url, então o limite final é
+   propositalmente pequeno (2 MB) para não travar upload nem o feed.
+   Vídeos maiores (até 30 MB/30 s) são comprimidos no navegador quando o
+   aparelho suporta; sem suporte, o usuário recebe o aviso do limite. */
+const VIDEO_SOCIAL_MAX_BYTES = 2 * 1024 * 1024;
+const VIDEO_SOCIAL_MAX_SEGUNDOS = 30;
+const VIDEO_SOCIAL_ORIGINAL_MAX_BYTES = 30 * 1024 * 1024;
+const fmtMB = bytes => (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+function mimeVideoSocial(arquivo) {
+  const tipo = String((arquivo && arquivo.type) || '').toLowerCase();
+  if (['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'].includes(tipo)) return tipo;
+  const nome = String((arquivo && arquivo.name) || '').toLowerCase();
+  if (/\.mp4$/.test(nome)) return 'video/mp4';
+  if (/\.webm$/.test(nome)) return 'video/webm';
+  if (/\.mov$/.test(nome)) return 'video/quicktime';
+  if (/\.m4v$/.test(nome)) return 'video/x-m4v';
+  return '';
+}
+function blobParaDataUrl(blob) {
+  return new Promise((ok, falha) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result || ''));
+    leitor.onerror = () => falha(new Error('Não consegui ler esse arquivo. Tente outro.'));
+    leitor.readAsDataURL(blob);
+  });
+}
+function carregarVideoSocial(arquivo) {
+  return new Promise((ok, falha) => {
+    const url = URL.createObjectURL(arquivo);
+    const video = document.createElement('video');
+    video.preload = 'metadata'; video.playsInline = true; video.src = url;
+    const timer = setTimeout(() => { URL.revokeObjectURL(url); falha(new Error('Não consegui abrir esse vídeo. Tente MP4 ou WebM.')); }, 15000);
+    video.onloadedmetadata = () => { clearTimeout(timer); ok({ video, url, duracao: video.duration, largura: video.videoWidth, altura: video.videoHeight }); };
+    video.onerror = () => { clearTimeout(timer); URL.revokeObjectURL(url); falha(new Error('Não consegui abrir esse vídeo. Tente MP4 ou WebM.')); };
+  });
+}
+async function comprimirVideoSocial(arquivo, meta) {
+  if (!window.MediaRecorder || !document.createElement('canvas').captureStream) throw new Error('sem-suporte');
+  const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    .find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
+  if (!mime) throw new Error('sem-suporte');
+  const escala = Math.min(1, 720 / Math.max(meta.largura || 720, meta.altura || 720));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(2, Math.round((meta.largura || 720) * escala / 2) * 2);
+  canvas.height = Math.max(2, Math.round((meta.altura || 720) * escala / 2) * 2);
+  const ctx = canvas.getContext('2d');
+  const stream = canvas.captureStream(30);
+  let audioCtx = null;
+  try { // captura o áudio sem tocar alto no aparelho
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      audioCtx = new AC();
+      const fonte = audioCtx.createMediaElementSource(meta.video);
+      const destino = audioCtx.createMediaStreamDestination();
+      const ganho = audioCtx.createGain(); ganho.gain.value = 0;
+      fonte.connect(destino); fonte.connect(ganho); ganho.connect(audioCtx.destination);
+      destino.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      await audioCtx.resume();
+    }
+  } catch { audioCtx = null; }
+  const alvoBytes = 1.85 * 1024 * 1024;
+  const bitsTotal = Math.floor(alvoBytes * 8 / Math.max(1, meta.duracao));
+  const gravador = new MediaRecorder(stream, {
+    mimeType: mime,
+    videoBitsPerSecond: Math.max(200000, Math.min(850000, bitsTotal - 64000)),
+    audioBitsPerSecond: 64000,
+  });
+  const partes = [];
+  gravador.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+  const parado = new Promise(ok => { gravador.onstop = ok; });
+  let desenhando = true;
+  const desenhar = () => {
+    if (!desenhando) return;
+    try { ctx.drawImage(meta.video, 0, 0, canvas.width, canvas.height); } catch {}
+    requestAnimationFrame(desenhar);
+  };
+  try {
+    meta.video.currentTime = 0;
+    gravador.start(250); desenhar();
+    await meta.video.play();
+    await Promise.race([
+      new Promise(ok => { meta.video.onended = ok; }),
+      new Promise((_, falha) => setTimeout(() => falha(new Error('tempo')), (meta.duracao + 8) * 1000)),
+    ]);
+  } finally {
+    desenhando = false;
+    try { meta.video.pause(); } catch {}
+    if (gravador.state !== 'inactive') gravador.stop();
+    if (audioCtx) { try { await audioCtx.close(); } catch {} }
+  }
+  await parado;
+  const blob = new Blob(partes, { type: mime.split(';')[0] });
+  if (!blob.size || blob.size > VIDEO_SOCIAL_MAX_BYTES) throw new Error('grande');
+  return blob;
+}
+async function prepararVideoSocial(arquivo, aoStatus) {
+  const mime = mimeVideoSocial(arquivo);
+  if (!mime) throw new Error('Escolha uma foto ou um vídeo MP4/WebM/MOV.');
+  if (arquivo.size > VIDEO_SOCIAL_ORIGINAL_MAX_BYTES) throw new Error(`Vídeo muito grande (${fmtMB(arquivo.size)}). Envie um vídeo curto de até ${VIDEO_SOCIAL_MAX_SEGUNDOS} segundos e, depois de comprimido, até 2 MB.`);
+  const meta = await carregarVideoSocial(arquivo);
+  try {
+    if (!isFinite(meta.duracao) || meta.duracao <= 0) throw new Error('Não consegui ler a duração desse vídeo. Tente MP4 ou WebM.');
+    if (meta.duracao > VIDEO_SOCIAL_MAX_SEGUNDOS + 0.5) throw new Error(`Vídeo longo demais (${Math.ceil(meta.duracao)}s). O limite é ${VIDEO_SOCIAL_MAX_SEGUNDOS} segundos.`);
+    if (arquivo.size <= VIDEO_SOCIAL_MAX_BYTES) {
+      return await blobParaDataUrl(arquivo.type === mime ? arquivo : new Blob([arquivo], { type: mime }));
+    }
+    if (aoStatus) aoStatus('Comprimindo vídeo… pode levar o tempo do vídeo. Não feche a tela.');
+    try {
+      const comprimido = await comprimirVideoSocial(arquivo, meta);
+      return await blobParaDataUrl(comprimido);
+    } catch {
+      throw new Error(`Não consegui comprimir esse vídeo neste aparelho. Envie um vídeo de até ${VIDEO_SOCIAL_MAX_SEGUNDOS} segundos e 2 MB (grave em qualidade menor ou corte o vídeo).`);
+    }
+  } finally { URL.revokeObjectURL(meta.url); }
+}
+async function prepararMidiaSocial(arquivo, aoStatus) {
+  if (/^image\//.test(arquivo.type || '')) return { dataUrl: await prepararFotoSocial(arquivo), tipo: 'foto' };
+  return { dataUrl: await prepararVideoSocial(arquivo, aoStatus), tipo: 'video' };
+}
+function ehVideoSocial(url) {
+  const s = String(url || '');
+  return /^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(s);
+}
+function midiaPostHtml(url) {
+  if (!url) return '';
+  if (ehVideoSocial(url)) return `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`;
+  return `<img src="${esc(url)}" alt="Foto do post" loading="lazy" decoding="async">`;
+}
+function ligarMidiaSocial(inputId, previaId, destino, msgId) {
   const input = $(inputId); if (!input) return;
   input.addEventListener('change', async () => {
     const arquivo = input.files && input.files[0];
@@ -176,24 +304,29 @@ function ligarFotoSocial(inputId, previaId, destino, msgId) {
     const previa = $(previaId);
     if (previa) previa.innerHTML = '';
     if (!arquivo) return;
-    if (msgId) aviso($(msgId), 'Preparando foto…', 'aviso');
+    const ehVideo = !!mimeVideoSocial(arquivo) || /^video\//.test(arquivo.type || '');
+    if (msgId) aviso($(msgId), ehVideo ? 'Preparando vídeo…' : 'Preparando foto…', 'aviso');
     try {
-      const dataUrl = await prepararFotoSocial(arquivo);
+      const { dataUrl, tipo } = await prepararMidiaSocial(arquivo, texto => { if (msgId) aviso($(msgId), texto, 'aviso'); });
       window[destino] = dataUrl;
-      if (previa) previa.innerHTML = `<img src="${dataUrl}" alt="Prévia da foto" style="width:100%;border-radius:12px;margin:8px 0">
-        <button type="button" class="alt" onclick="removerFotoSocial('${inputId}','${previaId}','${destino}')">Remover foto</button>`;
-      if (msgId) aviso($(msgId), '');
+      if (previa) previa.innerHTML = (tipo === 'video'
+        ? `<video src="${dataUrl}" controls playsinline preload="metadata" style="width:100%;border-radius:12px;margin:8px 0"></video>`
+        : `<img src="${dataUrl}" alt="Prévia da foto" style="width:100%;border-radius:12px;margin:8px 0">`) +
+        `<button type="button" class="alt" onclick="removerMidiaSocial('${inputId}','${previaId}','${destino}')">Remover ${tipo === 'video' ? 'vídeo' : 'foto'}</button>`;
+      if (msgId) aviso($(msgId), tipo === 'video' ? 'Vídeo pronto para publicar.' : '', 'ok');
     } catch (e) {
       input.value = '';
-      if (msgId) aviso($(msgId), e.message || 'Não consegui preparar a foto.');
+      if (msgId) aviso($(msgId), e.message || 'Não consegui preparar esse arquivo.');
     }
   });
 }
-function removerFotoSocial(inputId, previaId, destino) {
+const ligarFotoSocial = ligarMidiaSocial;
+function removerMidiaSocial(inputId, previaId, destino) {
   window[destino] = null;
   const input = $(inputId); if (input) input.value = '';
   const previa = $(previaId); if (previa) previa.innerHTML = '';
 }
+const removerFotoSocial = removerMidiaSocial;
 
 const FAIXAS_PLANOS = { 1:{limite:1,mensal:30,anual:240}, 3:{limite:3,mensal:70,anual:560}, 5:{limite:5,mensal:100,anual:800} };
 function faixasPlanos(faixas){ const f={}; [1,3,5].forEach(l=>{ const x=(faixas&&(faixas[l]||faixas[String(l)]))||{}; f[l]={limite:l,mensal:Number(x.mensal??FAIXAS_PLANOS[l].mensal),anual:Number(x.anual??FAIXAS_PLANOS[l].anual)}; }); return f; }

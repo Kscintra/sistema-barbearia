@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-2">
-<link rel="preload" href="/assets/comum.js?v=20261215-2" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-3">
+<link rel="preload" href="/assets/comum.js?v=20261215-3" as="script">
 </head>
 <body>
 <header class="topo">
@@ -20,7 +20,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-2"></script>
+<script src="/assets/comum.js?v=20261215-3"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
@@ -356,10 +356,10 @@ function abaSocial() {
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
     <p class="mut">${masterUnico() ? 'Você é o master único: pode remover, fixar e promover posts.' : master() ? 'Você é o master com equipe: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
     <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
-    <label class="foto-upload" for="sp-arquivo">📷 Adicionar foto<small>Toque para escolher da galeria ou tirar foto</small></label>
-    <input id="sp-arquivo" class="foto-arquivo" type="file" accept="image/*">
+    <label class="foto-upload" for="sp-arquivo">📷🎬 Adicionar foto ou vídeo<small>Foto da galeria/câmera ou vídeo curto até 30s e 2 MB (MP4/WebM)</small></label>
+    <input id="sp-arquivo" class="foto-arquivo" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v">
     <div id="sp-previa"></div>
-    <input id="sp-foto" placeholder="…ou link da foto (opcional)" inputmode="url">
+    <input id="sp-foto" placeholder="…ou link da foto/vídeo (opcional)" inputmode="url">
     <div id="sp-msg"></div>
     <button id="sp-publicar" style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
   ${!socialCarregada && !(D.posts || []).length ? '<div class="card mut">Carregando posts…</div>' : ''}
@@ -369,7 +369,7 @@ function abaSocial() {
         ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
         <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
       ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-      ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy" decoding="async">` : ''}
+      ${midiaPostHtml(p.foto_url)}
       ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
         ${master() ? `<div><button class="perigo" onclick="socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
       ${master() ? `<div class="acoes-post">
@@ -379,11 +379,11 @@ function abaSocial() {
       </div>` : ''}
     </article>`).join('') || '<div class="card mut">Nenhum post ainda.</div>'}`;
   window.fotoPainel = null;
-  ligarFotoSocial('sp-arquivo', 'sp-previa', 'fotoPainel', 'sp-msg');
+  ligarMidiaSocial('sp-arquivo', 'sp-previa', 'fotoPainel', 'sp-msg');
 }
 async function postarPainel() {
   const btn = $('sp-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
-  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok);
+  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok, { timeout: 60000 });
   if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; } return aviso($('sp-msg'), d.erro); }
   socialCarregada = false; cacheLimpar('painel'); carregar(true);
 }

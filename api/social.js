@@ -1,13 +1,22 @@
 const { sb, barbearia, planoAtivo, auth, uuidOk, json, erro } = require('./_lib');
 
-// Aceita foto enviada do celular (data URL JPEG/PNG/WebP comprimida no
+// Aceita foto ou vídeo curto enviados do celular (data URL comprimida no
 // navegador, salva na coluna foto_url) ou link http(s) antigo.
-function validarFoto(v) {
-  if (!v) return null;
+// Limites do base64: foto ~375 KB; vídeo 2 MB (2.800.000 caracteres),
+// para o upload caber na função e o feed não ficar pesado.
+const FOTO_MAX_CARACTERES = 500000;
+const VIDEO_MAX_CARACTERES = 2800000;
+function validarMidia(v) {
+  if (!v) return { valor: null };
   const s = String(v);
-  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return s.length <= 500000 ? s : false;
-  if (/^https?:\/\/\S+$/.test(s) && s.length <= 2000) return s;
-  return false;
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) {
+    return s.length <= FOTO_MAX_CARACTERES ? { valor: s } : { erro: 'Foto muito grande. Escolha outra foto.' };
+  }
+  if (/^data:video\/(mp4|webm|quicktime|x-m4v);base64,[A-Za-z0-9+/]+={0,2}$/.test(s)) {
+    return s.length <= VIDEO_MAX_CARACTERES ? { valor: s } : { erro: 'Vídeo muito grande. O limite é 30 segundos e 2 MB depois de comprimido.' };
+  }
+  if (/^https?:\/\/\S+$/.test(s) && s.length <= 2000) return { valor: s };
+  return { erro: 'Foto/vídeo inválido ou muito grande. Vídeo: até 30 segundos e 2 MB (MP4/WebM/MOV).' };
 }
 
 module.exports = async (req, res) => {
@@ -24,10 +33,10 @@ module.exports = async (req, res) => {
 
     if (d.acao === 'postar') {
       if (!nome) return json(res, 400, { erro: 'Informe seu nome para postar' });
-      const foto = validarFoto(d.foto_url);
-      if (foto === false) return json(res, 400, { erro: 'Foto inválida ou muito grande. Escolha outra foto.' });
-      if (!String(d.texto || '').trim() && !foto) return json(res, 400, { erro: 'Escreva algo ou envie uma foto' });
-      const base = { barbearia_id: b.id, autor_nome: nome, autor_tipo: tipo, texto: String(d.texto || '').slice(0, 1000), foto_url: foto };
+      const midia = validarMidia(d.foto_url);
+      if (midia.erro) return json(res, 400, { erro: midia.erro });
+      if (!String(d.texto || '').trim() && !midia.valor) return json(res, 400, { erro: 'Escreva algo ou envie uma foto/vídeo' });
+      const base = { barbearia_id: b.id, autor_nome: nome, autor_tipo: tipo, texto: String(d.texto || '').slice(0, 1000), foto_url: midia.valor };
       let r;
       try { r = await sb('posts', { method: 'POST', body: JSON.stringify({ ...base, autor_fingerprint: d.fingerprint || null }) }); }
       catch { r = await sb('posts', { method: 'POST', body: JSON.stringify(base) }); }
