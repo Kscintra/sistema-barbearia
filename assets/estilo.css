@@ -116,7 +116,6 @@ body.dono .plano{background:#12162e;border-color:#39406e}body.dono .plano.atual{
 .logo-tesoura{width:52px;height:52px;border:2px solid #d4af37;border-radius:50%;color:#d4af37;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none;background:#111}
 .topo-muse h1{text-transform:uppercase;font-size:19px;letter-spacing:.02em;max-width:180px}
 .topo-muse .sub{color:#cfcfcf;font-size:14px}
-.btn-adm{background:#2a1a5e!important;color:#fff!important;border:1px solid #7c5cff!important;border-radius:999px;padding:13px 20px;font-weight:700}
 .planos-muse{display:flex;flex-direction:column;gap:18px;margin:14px 0}
 .faixas{display:flex;gap:8px;flex-wrap:wrap}
 .faixa{background:#1c1c1c;color:#fff;border:1px solid #555;padding:10px 14px;font-size:14px}
