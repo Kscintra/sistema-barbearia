@@ -10,13 +10,16 @@ preto/dourado/branco, responsivo para celular.
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
   social com posts/comentários/curtidas e upload de foto do celular
   (galeria/câmera, prévia, compressão no navegador até ~300 KB, salva na
-  coluna `foto_url`; clientes postam, só o master remove/fixa/promove); aviso faltando 7 dias; bloqueio sem plano com Pix
+  coluna `foto_url`; clientes postam, só o master remove/fixa/promove —
+  master único no plano até 1, master com equipe nos planos 3/5); aviso faltando 7 dias; bloqueio sem plano com Pix
   (QR + copia e cola) e campo de código vitalício.
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
 - `painel/index.html` — master/barbeiros: agenda com cancelar, faturamento
-  separado por barbeiro + total, cadastro de barbeiros até o limite da faixa
-  (máx. 5), horários/serviços próprios de cada barbeiro, social (master
-  administra), Meu link, esqueci minha senha pelo telefone.
+  (separado por barbeiro + total só para master com equipe, planos 3/5;
+  master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
+  com equipe até o limite da faixa (máx. 5), horários/serviços próprios de
+  cada barbeiro, social (master administra), Meu link, esqueci minha senha
+  pelo telefone.
 - `dono/index.html` — Painel ADM separado em `/dono/`: dashboard de
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
   PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
@@ -33,8 +36,12 @@ preto/dourado/branco, responsivo para celular.
 ## Regras
 - Faixas: até 1 barbeiro R$30/mês ou R$240/ano; até 3 R$70/R$560;
   até 5 R$100/R$800 (editáveis no Painel ADM).
-- Cliente não faz login: só nome e WhatsApp. Login só para master/barbeiros
-  com plano ativo e para o dono.
+- Master em toda faixa: no plano até 1 ele é o master único (só ele, sem
+  cadastrar outros barbeiros); master com equipe — cadastra barbeiros,
+  faturamento separado por barbeiro — só nos planos até 3 ou 5. Bruno Prado
+  está na faixa 5: master com equipe, sem mudança.
+- Cliente não faz login: só nome e WhatsApp. Login do master (único no
+  plano 1, com equipe nos planos 3/5), dos barbeiros e do dono, com plano ativo.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Mensagens são links wa.me prontos;
   envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.

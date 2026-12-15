@@ -23,6 +23,7 @@
 let tok = localStorage.getItem('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const nomeSistema = id => (D.barbearias.find(b => b.id === id) || {}).nome || '—';
+const papelTexto = u => u.papel !== 'master' ? u.papel : (Number((D.barbearias.find(b => b.id === u.barbearia_id) || {}).limite_barbeiros) >= 3 ? 'master com equipe' : 'master único');
 
 async function carregar() {
   if (!tok) return telaLogin();
@@ -125,7 +126,7 @@ function abaSistemas() {
     </div>
     ${lista.map(b => `<div class="item">
       <b>${esc(b.nome)}</b> <span class="badge ${b.ativo ? '' : 'cliente'}">${b.ativo ? 'Ativo' : 'Bloqueado'}</span><br>
-      <span class="mut">${esc(b.slug)} · plano ${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s) (${b.total_barbeiros} cadastrados) ·
+      <span class="mut">${esc(b.slug)} · plano ${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s) (${b.total_barbeiros} cadastrados) · ${Number(b.limite_barbeiros) >= 3 ? 'master com equipe' : 'master único'} ·
       ${b.plano === 'vitalicio' ? 'vitalício' : 'vence ' + fmtData(b.vence_em) + (b.dias_restantes != null ? ` (${b.dias_restantes} dia(s))` : '')} · status ${esc(b.status)}</span>
       <div class="linha" style="margin-top:10px">
         <select id="ren-limite-${b.id}">
@@ -147,7 +148,7 @@ function abaSistemas() {
     <input id="n-nome" placeholder="Nome do negócio">
     <input id="n-slug" placeholder="Identificador (ex.: bortotto-glow-studio)">
     <input id="n-whats" placeholder="WhatsApp do negócio" inputmode="tel">
-    <select id="n-limite"><option value="1">Até 1 profissional</option><option value="3">Até 3</option><option value="5">Até 5</option></select>
+    <select id="n-limite"><option value="1">Até 1 barbeiro — master único, sem equipe</option><option value="3">Até 3 barbeiros — master com equipe</option><option value="5">Até 5 barbeiros — master com equipe</option></select>
     <input id="n-master" placeholder="Nome do master">
     <input id="n-login" placeholder="Login do master">
     <input id="n-senha" placeholder="Senha temporária do master">
@@ -185,7 +186,7 @@ function abaLogins() {
     <p class="mut">A senha atual fica criptografada e não pode ser exibida — você define uma nova senha temporária.</p>
     ${D.usuarios.map(u => `<div class="item"><b>${esc(u.nome)}</b>
       <span class="badge ${u.ativo ? '' : 'cliente'}">${u.ativo ? 'ativo' : 'bloqueado'}</span><br>
-      <span class="mut">login: <b>${esc(u.login)}</b> · ${esc(u.papel)} · ${esc(u.telefone || 'sem telefone')} · ${esc(nomeSistema(u.barbearia_id))}</span>
+      <span class="mut">login: <b>${esc(u.login)}</b> · ${esc(papelTexto(u))} · ${esc(u.telefone || 'sem telefone')} · ${esc(nomeSistema(u.barbearia_id))}</span>
       <div class="linha" style="margin-top:8px">
         <button class="alt" onclick="trocarSenha('${u.id}','${esc(u.nome)}')">Trocar senha</button>
         <button class="${u.ativo ? 'perigo' : 'alt'}" onclick="acao({acao:'${u.ativo ? 'cancelar_usuario' : 'reativar_usuario'}',usuario_id:'${u.id}'},'${u.ativo ? 'Cancelar este usuário? Só bloqueia o login, os dados ficam salvos.' : 'Reativar este usuário?'}')">${u.ativo ? '🗑️ Cancelar usuário' : 'Reativar usuário'}</button>
@@ -229,7 +230,7 @@ async function salvarConfig() {
 
 function abaPlanos(){
   $('aba-conteudo').innerHTML=`<section class="card"><h2>Planos</h2>
-    <p class="mut">Faixas por quantidade de barbeiros. Mensal renova por 30 dias, anual por 365 dias. Código vitalício só você libera, sem vencimento.</p>
+    <p class="mut">Faixas por quantidade de barbeiros. Até 1: master único, sem cadastrar outros. Até 3 ou 5: master com equipe, cadastra barbeiros e vê o faturamento separado. Mensal renova por 30 dias, anual por 365 dias. Código vitalício só você libera, sem vencimento.</p>
     <div class="grid-cards">
       <div class="stat"><div class="v">${D.contadores.ativos}</div><div class="r">Ativos (${D.contadores.mensais} mensais · ${D.contadores.anuais} anuais · ${D.contadores.vitalicios} vitalícios)</div></div>
       <div class="stat"><div class="v">${D.contadores.bloqueados}</div><div class="r">Bloqueados</div></div>

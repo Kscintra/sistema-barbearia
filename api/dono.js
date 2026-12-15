@@ -104,6 +104,7 @@ module.exports = async (req, res) => {
         return json(res, 400, { erro: 'Informe nome, slug e login/senha do master' });
       const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
       const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({ nome: d.nome, slug: String(d.slug).toLowerCase().replace(/[^a-z0-9-]/g, '-'), whatsapp: soDigitos(d.whatsapp) || null, limite_barbeiros: limite, status: 'bloqueado' }) }))[0];
+      // Master em toda faixa: único no plano até 1; com equipe nos planos 3/5.
       const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, nome: d.master_nome, login: String(d.master_login).trim(), senha_hash: hash(d.master_senha), telefone: soDigitos(d.master_telefone) || null, papel: 'master' }) }))[0];
       await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: d.master_nome }) });
       return json(res, 201, { ok: true, barbearia: b });

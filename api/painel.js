@@ -1,4 +1,4 @@
-const { sb, auth, hash, planoAtivo, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -9,7 +9,9 @@ module.exports = async (req, res) => {
     const b = (await sb('barbearias?id=eq.' + bid + '&select=*'))[0];
     if (!b) return json(res, 404, { erro: 'Barbearia não encontrada' });
     if (!planoAtivo(b)) return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true });
-    const master = u.papel === 'master';
+    const master = ehMaster(u); // master único (faixa 1) ou com equipe (3/5)
+    const masterEquipe = ehMasterEquipe(u, b);
+    const masterUnico = ehMasterUnico(u, b);
     const meuBarbeiro = (await sb('barbeiros?usuario_id=eq.' + u.id + '&select=*'))[0] || null;
 
     if (req.method === 'GET') {
@@ -50,10 +52,11 @@ module.exports = async (req, res) => {
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
+        tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
         agendamentos: visiveis, barbeiros, servicos, horarios, barbeiro_servicos: vinculos, usuarios, posts, resets,
-        faturamento_por_barbeiro: master ? fat : (meuBarbeiro ? { [meuBarbeiro.id]: fat[meuBarbeiro.id] || 0 } : {}),
+        faturamento_por_barbeiro: masterEquipe ? fat : (meuBarbeiro ? { [meuBarbeiro.id]: fat[meuBarbeiro.id] || 0 } : {}),
         faturamento_total: master ? total : (meuBarbeiro ? (fat[meuBarbeiro.id] || 0) : 0),
-        faturamento_mes_por_barbeiro: master ? fatMes : (meuBarbeiro ? { [meuBarbeiro.id]: fatMes[meuBarbeiro.id] || 0 } : {}),
+        faturamento_mes_por_barbeiro: masterEquipe ? fatMes : (meuBarbeiro ? { [meuBarbeiro.id]: fatMes[meuBarbeiro.id] || 0 } : {}),
         faturamento_mes_total: master ? totalMes : (meuBarbeiro ? (fatMes[meuBarbeiro.id] || 0) : 0),
       });
     }
@@ -76,7 +79,7 @@ module.exports = async (req, res) => {
     }
 
     if (d.acao === 'criar_barbeiro') {
-      if (!master) return json(res, 403, { erro: 'Só o master cadastra barbeiros' });
+      if (!masterEquipe) return json(res, 403, { erro: masterUnico ? 'Plano individual: você é o master único, sem cadastrar outros barbeiros. Master com equipe só nos planos até 3 ou 5 barbeiros.' : 'Só o master com equipe (planos até 3 ou 5 barbeiros) cadastra barbeiros' });
       if (!d.nome || !d.login || !d.senha) return json(res, 400, { erro: 'Informe nome, login e senha temporária' });
       const atuais = await sb('barbeiros?barbearia_id=eq.' + bid + '&ativo=eq.true&select=id');
       if (atuais.length >= Math.min(b.limite_barbeiros || 1, 5))
@@ -88,7 +91,7 @@ module.exports = async (req, res) => {
       return json(res, 201, { ok: true, barbeiro: barb });
     }
     if (d.acao === 'desativar_barbeiro' || d.acao === 'reativar_barbeiro') {
-      if (!master) return json(res, 403, { erro: 'Só o master administra barbeiros' });
+      if (!masterEquipe) return json(res, 403, { erro: masterUnico ? 'Plano individual: master único, sem equipe para administrar. Faça upgrade para até 3 ou 5 barbeiros.' : 'Só o master com equipe administra barbeiros' });
       const barb = (await sb('barbeiros?id=eq.' + d.barbeiro_id + '&barbearia_id=eq.' + bid + '&select=*'))[0];
       if (!barb) return json(res, 404, { erro: 'Barbeiro não encontrado' });
       const ativo = d.acao === 'reativar_barbeiro';
@@ -97,7 +100,7 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (d.acao === 'redefinir_senha_barbeiro') {
-      if (!master) return json(res, 403, { erro: 'Só o master redefine senhas da equipe' });
+      if (!masterEquipe) return json(res, 403, { erro: masterUnico ? 'Plano individual: master único, sem equipe. Troque a sua senha em Meus horários e serviços.' : 'Só o master com equipe redefine senhas da equipe' });
       if (!d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Nova senha com no mínimo 4 caracteres' });
       const alvo = (await sb('usuarios?id=eq.' + d.usuario_id + '&barbearia_id=eq.' + bid + '&select=id'))[0];
       if (!alvo) return json(res, 404, { erro: 'Usuário não encontrado' });
@@ -112,7 +115,7 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
-    // Horários/serviços próprios: barbeiro só os dele; master qualquer um da barbearia
+    // Horários/serviços próprios: barbeiro só os dele; master qualquer um da barbearia (no plano 1, só ele mesmo)
     const alvoBarbeiro = async () => {
       if (!master) return meuBarbeiro && meuBarbeiro.id;
       const barb = (await sb('barbeiros?id=eq.' + d.barbeiro_id + '&barbearia_id=eq.' + bid + '&select=id'))[0];

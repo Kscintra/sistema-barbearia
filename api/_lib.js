@@ -59,6 +59,14 @@ function planoAtivo(b) {
   if (b.plano === 'vitalicio') return true;
   return !!b.vence_em && String(b.vence_em).slice(0, 10) >= hojeSP();
 }
+// Master existe em toda faixa: no plano até 1 ele é o master ÚNICO (só ele,
+// sem cadastrar outros); master COM EQUIPE (cadastra barbeiros, faturamento
+// separado) só nos planos até 3 ou 5 barbeiros.
+const limiteBarbeiros = b => Math.min(Number(b && b.limite_barbeiros) || 1, 5);
+const temEquipe = b => limiteBarbeiros(b) >= 3;
+const ehMaster = u => !!u && u.papel === 'master';
+const ehMasterEquipe = (u, b) => ehMaster(u) && temEquipe(b);
+const ehMasterUnico = (u, b) => ehMaster(u) && !temEquipe(b);
 function diasRestantes(b) {
   if (!b || b.plano === 'vitalicio' || !b.vence_em) return null;
   const ms = new Date(String(b.vence_em).slice(0, 10) + 'T12:00:00Z') - new Date(hojeSP() + 'T12:00:00Z');
@@ -175,4 +183,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, diasRestantes, hojeSP, barbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

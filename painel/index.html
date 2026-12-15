@@ -9,7 +9,7 @@
 <body>
 <header class="topo">
   <div class="avatar">BP</div>
-  <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master e barbeiros</div></div>
+  <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
   <div class="acoes">
     <a class="btn alt" href="/">Site do cliente</a>
     <a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a>
@@ -25,6 +25,8 @@
 let tok = localStorage.getItem('tok') || '', D = null, aba = 'agenda';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
+const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
+const masterUnico = () => master() && Number(D.barbearia.limite_barbeiros) < 3;
 const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
 
@@ -59,7 +61,7 @@ async function carregar(forcar) {
 function desenharRapido() {
   $('btn-sair').style.display = '';
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
-  $('subtitulo').textContent = `${D.usuario.nome} (${master() ? 'master' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
+  $('subtitulo').textContent = `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
   $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
@@ -69,7 +71,7 @@ function sair() { tok = ''; localStorage.removeItem('tok'); cacheLimpar('painel'
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
     <h2>Entrar no painel</h2>
-    <p class="mut">Login só para master e barbeiros com plano ativo.</p>
+    <p class="mut">Login do master (único no plano até 1 barbeiro; com equipe nos planos até 3 ou 5) e dos barbeiros, com plano ativo.</p>
     <input id="l-login" placeholder="Usuário" autocomplete="username">
     <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
     <div id="l-msg"></div>
@@ -98,7 +100,9 @@ async function pedirCodigo() { const [r, d] = await api('/api/auth', { acao: 'es
 async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
 
 function desenhar() {
-  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],['barbeiros','Barbeiros'],['config','Meus horários e serviços'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
+  if (aba === 'barbeiros' && !masterEquipe()) aba = 'agenda'; // master único não tem aba de equipe
+  if (aba === 'planos' && !master()) aba = 'agenda';
+  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],...(masterEquipe()?[['barbeiros','Barbeiros']]:[]),['config','Meus horários e serviços'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
   $('conteudo').innerHTML = `
     <nav class="abas">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
@@ -153,13 +157,13 @@ function abaFaturamento() {
   const linhas = D.barbeiros.map(b => `<tr><td>${esc(b.nome)}</td>
     <td>${money(D.faturamento_mes_por_barbeiro[b.id] || 0)}</td>
     <td>${money(D.faturamento_por_barbeiro[b.id] || 0)}</td></tr>`).join('');
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Faturamento ${master() ? 'separado por barbeiro' : 'meu'}</h2>
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Faturamento ${masterEquipe() ? 'separado por barbeiro' : 'meu'}</h2>
     <div class="grid-cards">
       <div class="stat"><div class="v">${money(D.faturamento_mes_total)}</div><div class="r">Neste mês</div></div>
       <div class="stat"><div class="v">${money(D.faturamento_total)}</div><div class="r">Total geral</div></div>
     </div>
     <table><tr><th>Barbeiro</th><th>Mês</th><th>Total</th></tr>${linhas}
-    ${master() ? `<tr><td><b>Total geral</b></td><td><b>${money(D.faturamento_mes_total)}</b></td><td><b>${money(D.faturamento_total)}</b></td></tr>` : ''}</table>
+    ${masterEquipe() ? `<tr><td><b>Total geral</b></td><td><b>${money(D.faturamento_mes_total)}</b></td><td><b>${money(D.faturamento_total)}</b></td></tr>` : ''}</table>
     <p class="mut">Somente agendamentos confirmados.</p></section>`;
 }
 
@@ -170,20 +174,20 @@ function abaBarbeiros() {
     ${D.barbeiros.map(b => {
       const usr = D.usuarios.find(u => u.id === b.usuario_id) || {};
       return `<div class="item"><b>${esc(b.nome)}</b> ${b.ativo ? '' : '<span class="badge cliente">desativado</span>'}
-        ${master() ? `<div class="mut">login: ${esc(usr.login || '—')} · ${esc(usr.papel || '')} · ${esc(usr.telefone || '')}</div>
+        ${masterEquipe() ? `<div class="mut">login: ${esc(usr.login || '—')} · ${esc(usr.papel === 'master' ? 'master com equipe' : usr.papel || '')} · ${esc(usr.telefone || '')}</div>
         <div class="linha" style="margin-top:8px">
           ${usr.id ? `<button class="alt" onclick="redefinirSenhaBarbeiro('${usr.id}','${esc(b.nome)}')">Trocar senha</button>` : ''}
           ${b.usuario_id !== D.usuario.id ? `<button class="${b.ativo ? 'perigo' : 'alt'}" onclick="alternarBarbeiro('${b.id}',${!b.ativo})">${b.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}
         </div>` : ''}</div>`;
     }).join('')}
-    ${master() ? `<h3>Cadastrar barbeiro</h3>
+    ${masterEquipe() ? `<h3>Cadastrar barbeiro</h3>
       ${ativos >= limite ? `<div class="aviso">Limite do plano atingido (${limite}). Faça upgrade de faixa para cadastrar mais.</div>` : `
       <input id="b-nome" placeholder="Nome do barbeiro">
       <input id="b-login" placeholder="Login">
       <input id="b-senha" placeholder="Senha temporária">
       <input id="b-tel" placeholder="Telefone/WhatsApp" inputmode="tel">
       <div id="b-msg"></div>
-      <button style="width:100%" onclick="criarBarbeiro()">Cadastrar barbeiro</button>`}` : '<p class="mut">Só o master cadastra barbeiros.</p>'}
+      <button style="width:100%" onclick="criarBarbeiro()">Cadastrar barbeiro</button>`}` : masterUnico() ? '<p class="mut">Plano individual: você é o master único, sem cadastrar outros barbeiros. Master com equipe só nos planos até 3 ou 5 barbeiros.</p>' : '<p class="mut">Só o master com equipe cadastra barbeiros.</p>'}
   </section>
   ${master() && D.resets && D.resets.length ? `<section class="card"><h2>Códigos de recuperação pendentes</h2>
     <p class="mut">Envie o código pelo seu WhatsApp para quem pediu.</p>
@@ -237,7 +241,7 @@ function abaConfig() {
       </div></div>`;
   }).join('');
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Meus horários e serviços</h2>
-    ${master() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
+    ${masterEquipe() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
       ${D.barbeiros.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select>` : ''}
     <h3>Horários</h3>${horarios}
     <div id="h-msg"></div><button style="width:100%" onclick="salvarHorarios()">Salvar horários</button>
@@ -307,7 +311,7 @@ async function carregarSocialPainel() {
 function abaSocial() {
   if (!socialCarregada) setTimeout(carregarSocialPainel, 0);
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
-    <p class="mut">${master() ? 'Você é o master: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
+    <p class="mut">${masterUnico() ? 'Você é o master único: pode remover, fixar e promover posts.' : master() ? 'Você é o master com equipe: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
     <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
     <label class="foto-upload" for="sp-arquivo">📷 Adicionar foto<small>Toque para escolher da galeria ou tirar foto</small></label>
     <input id="sp-arquivo" class="foto-arquivo" type="file" accept="image/*">
