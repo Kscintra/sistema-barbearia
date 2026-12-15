@@ -162,8 +162,9 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 .agenda-cliente{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 .agenda-meta{color:#bdbdbd;font-size:14px;margin-top:2px;overflow-wrap:anywhere}
 .agenda-item .badge{white-space:nowrap}
-.agenda-item.cancelado{opacity:.55}
+.agenda-item.cancelado .agenda-hora,.agenda-item.cancelado .agenda-info,.agenda-item.cancelado .badge{opacity:.55}
 .agenda-item.cancelado .agenda-hora{color:#bdbdbd}
+.agenda-apagar-todos{width:100%;margin-top:10px;padding:12px 8px;font-size:15px}
 .agenda-acoes{grid-column:2/-1;display:flex;gap:8px;margin-top:4px}
 .agenda-acoes>*{flex:1;padding:11px 8px;font-size:15px}
 .agenda-vazio{padding:18px 0 8px;text-align:center}

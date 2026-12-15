@@ -90,6 +90,26 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_cliente: link });
     }
 
+    // Apagar só cancelados: master apaga qualquer um da barbearia;
+    // barbeiro comum só os da própria agenda. Confirmado nunca é apagado.
+    if (d.acao === 'apagar_agendamento_cancelado') {
+      if (!uuidOk(d.id)) return json(res, 400, { erro: 'Agendamento inválido. Atualize a agenda e tente de novo.' });
+      const a = (await sb('agendamentos?id=eq.' + d.id + '&barbearia_id=eq.' + bid + '&select=id,barbeiro_id,status'))[0];
+      if (!a) return json(res, 404, { erro: 'Agendamento não encontrado. Atualize a agenda.' });
+      if (!master && (!meuBarbeiro || a.barbeiro_id !== meuBarbeiro.id)) return json(res, 403, { erro: 'Você só apaga cancelados da sua agenda' });
+      if (a.status !== 'cancelado') return json(res, 409, { erro: 'Só dá para apagar agendamento cancelado. Cancele primeiro.' });
+      const apagado = await sb('agendamentos?id=eq.' + a.id + '&barbearia_id=eq.' + bid + '&status=eq.cancelado', { method: 'DELETE' });
+      if (!Array.isArray(apagado) || !apagado.length) return json(res, 409, { erro: 'Não consegui apagar agora. Atualize a agenda e tente outra vez.' });
+      return json(res, 200, { ok: true, apagados: apagado.length, mensagem: 'Agendamento cancelado apagado.' });
+    }
+    if (d.acao === 'apagar_todos_cancelados') {
+      if (!master && !meuBarbeiro) return json(res, 403, { erro: 'Você só apaga cancelados da sua agenda' });
+      const filtroBarbeiro = master ? '' : '&barbeiro_id=eq.' + meuBarbeiro.id;
+      const apagados = await sb('agendamentos?barbearia_id=eq.' + bid + '&status=eq.cancelado' + filtroBarbeiro, { method: 'DELETE' });
+      const total = Array.isArray(apagados) ? apagados.length : 0;
+      return json(res, 200, { ok: true, apagados: total, mensagem: total ? total + ' agendamento(s) cancelado(s) apagado(s).' : 'Nenhum agendamento cancelado para apagar.' });
+    }
+
     if (d.acao === 'salvar_perfil_barbearia') {
       if (!master) return json(res, 403, { erro: 'Só o master edita o nome da barbearia' });
       const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);

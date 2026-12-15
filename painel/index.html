@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-6">
-<link rel="preload" href="/assets/comum.js?v=20261215-6" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-7">
+<link rel="preload" href="/assets/comum.js?v=20261215-7" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-6"></script>
+<script src="/assets/comum.js?v=20261215-7"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -181,6 +181,7 @@ function abaAgenda() {
     : agendaFiltro === 'amanha' ? futuros.filter(a => dataAg(a) === amanha)
     : futuros;
   const confirmados = visiveis.filter(a => a.status === 'confirmado').length;
+  const totalCancelados = lista.filter(a => a.status === 'cancelado').length;
   const item = a => {
     const cancelado = a.status !== 'confirmado';
     return `<div class="agenda-item${cancelado ? ' cancelado' : ''}" id="ag-${a.id}">
@@ -191,10 +192,12 @@ function abaAgenda() {
         <div class="agenda-meta">${money(a.preco)}</div>
       </div>
       <span class="badge ${cancelado ? 'cliente' : ''}" id="ag-status-${a.id}">${cancelado ? 'Cancelado' : 'Confirmado'}</span>
-      ${cancelado ? '' : `<div class="agenda-acoes" id="ag-acoes-${a.id}">
-        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp</a>
-        <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar</button>
-      </div>`}
+      <div class="agenda-acoes" id="ag-acoes-${a.id}">
+        ${cancelado
+          ? `<button class="perigo" onclick="apagarCancelado('${a.id}',this)">🗑️ Apagar cancelado</button>`
+          : `<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp</a>
+        <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar</button>`}
+      </div>
     </div>`;
   };
   const porDia = itens => {
@@ -214,6 +217,7 @@ function abaAgenda() {
       ${filtro('todos', 'Todos', futuros.length)}
     </div>
     <p class="mut agenda-resumo" data-total="${visiveis.length}" data-confirmados="${confirmados}">${visiveis.length} agendamento(s) · ${confirmados} confirmado(s)</p>
+    ${totalCancelados ? `<button class="perigo agenda-apagar-todos" onclick="apagarTodosCancelados(${totalCancelados},this)">🗑️ Apagar todos os cancelados (${totalCancelados})</button>` : ''}
     ${visiveis.length ? porDia(visiveis) : `<p class="mut agenda-vazio">${vazio}</p>`}
     ${agendaFiltro === 'todos' && anteriores.length ? `<details class="agenda-anteriores">
       <summary>Anteriores (${anteriores.length})</summary>${porDia(anteriores.slice(0, 30))}</details>` : ''}
@@ -236,8 +240,9 @@ async function cancelarAg(id, btn) {
     const item = $('ag-' + id), status = $('ag-status-' + id), acoes = $('ag-acoes-' + id);
     if (item) item.classList.add('cancelado');
     if (status) { status.textContent = 'Cancelado'; status.classList.add('cliente'); }
-    if (acoes) acoes.innerHTML = d.link_whatsapp_cliente
-      ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Avisar o cliente no WhatsApp</a>` : '';
+    if (acoes) acoes.innerHTML = (d.link_whatsapp_cliente
+      ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Avisar o cliente no WhatsApp</a>` : '')
+      + `<button class="perigo" onclick="apagarCancelado('${id}',this)">🗑️ Apagar cancelado</button>`;
     const resumo = document.querySelector('.agenda-resumo');
     if (resumo) { // reconta sem recarregar (o botão de avisar continua no item)
       const conf = Math.max(0, Number(resumo.dataset.confirmados || 0) - 1);
@@ -247,6 +252,36 @@ async function cancelarAg(id, btn) {
   } catch (e) {
     restaurar('Cancelar');
     alert('Não consegui cancelar. Tente de novo.');
+  }
+}
+
+async function apagarCancelado(id, btn) {
+  if (!confirm('Apagar este agendamento cancelado? Ele sai da agenda de vez.')) return;
+  const restaurar = botaoOcupado(btn, 'Apagando…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'apagar_agendamento_cancelado', id }, tok);
+    if (!r.ok) { restaurar('🗑️ Apagar cancelado'); return alert(d.erro || 'Não consegui apagar. Atualize a agenda e tente de novo.'); }
+    cacheLimpar('painel');
+    D.agendamentos = (D.agendamentos || []).filter(a => a.id !== id);
+    abaAgenda(); // reconta filtros/resumo e some com o item sem recarregar o painel
+  } catch (e) {
+    restaurar('🗑️ Apagar cancelado');
+    alert('Não consegui apagar. Tente de novo.');
+  }
+}
+async function apagarTodosCancelados(total, btn) {
+  if (!confirm('Apagar todos os ' + total + ' agendamento(s) cancelado(s)? Eles saem da agenda de vez. Os confirmados ficam.')) return;
+  const restaurar = botaoOcupado(btn, 'Apagando…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'apagar_todos_cancelados' }, tok);
+    if (!r.ok) { restaurar(); return alert(d.erro || 'Não consegui apagar. Atualize a agenda e tente de novo.'); }
+    cacheLimpar('painel');
+    D.agendamentos = (D.agendamentos || []).filter(a => a.status !== 'cancelado');
+    abaAgenda();
+    alert(d.mensagem || 'Cancelados apagados.');
+  } catch (e) {
+    restaurar();
+    alert('Não consegui apagar. Tente de novo.');
   }
 }
 
