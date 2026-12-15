@@ -102,7 +102,7 @@ function telaBloqueio(renovando) {
     <button class="btn-renovar-plano" onclick="document.getElementById('renovar').scrollIntoView({behavior:'smooth'})">RENOVAR PLANO</button>
   </section>`}
   <div id="renovar">
-    <h2 class="secao-renovar">${renovando ? 'PLANOS E RENOVAÇÃO' : 'RENOVAR O PLANO'}</h2>
+    <h2 class="secao-renovar">${renovando ? 'ASSINAR OU RENOVAR PLANO' : 'RENOVAR O PLANO'}</h2>
     ${S.dias_restantes!=null && S.dias_restantes<=7 && b.plano!=='vitalicio' ? `<div class="aviso">⚠️ Seu plano vence em ${S.dias_restantes} dia(s) (${fmtData(b.vence_em)}). Renove para não bloquear.</div>`:''}
     <p class="mut">Plano atual: <b>${esc(b.plano||'—')}</b> · até ${esc(b.limite_barbeiros||1)} barbeiro(s)${b.plano==='vitalicio'?' · vitalício, sem vencimento':b.vence_em?' · vence em '+fmtData(b.vence_em):''}</p>
     ${planosHtml(S.faixas,b.limite_barbeiros,b.plano,'pagarPix',S.whatsapp_renovacao)}
@@ -111,6 +111,17 @@ function telaBloqueio(renovando) {
     <div id="bloqueio-msg"></div>
     <p class="mut" style="margin-top:14px">Já pagou? Envie o comprovante:
       <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do ADM</a></p>
+    <section class="card" id="assinar">
+      <h2 class="secao-renovar">ASSINAR PLANO</h2>
+      <p class="mut">Novo por aqui? Contrate seu plano: escolha até 1, 3 ou 5 barbeiros, mensal ou anual, pague no Pix e envie o comprovante no WhatsApp. Depois da confirmação do ADM, seu <b>login master</b> e o <b>nome da sua barbearia</b> são criados e liberados.</p>
+      <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
+      <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
+      <input id="a-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
+      <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username">
+      <input id="a-senha" type="password" placeholder="Senha do login master" autocomplete="new-password">
+      ${planosHtml(S.faixas,null,null,'assinarPix',S.whatsapp_renovacao,'assinar')}
+      <div id="assinar-pix-area"></div><div id="assinar-msg"></div>
+    </section>
     ${renovando&&S.ativo?'<p><button class="alt" onclick="ir(\'chat\')">Voltar</button></p>':''}
   </div>`;
 }
@@ -120,6 +131,16 @@ async function pagarPix(limite, plano, btn) {
   restaurar(); if (!r.ok) return aviso($('bloqueio-msg'), d.erro);
   $('pix-area').innerHTML = pixHtml(d);
   $('pix-area').scrollIntoView({ behavior: 'smooth' });
+}
+async function assinarPix(limite, plano, btn) {
+  const restaurar = botaoOcupado(btn, 'Gerando Pix…');
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'assinar_pix', limite_barbeiros: limite, plano,
+    nome_barbearia: $('a-barbearia').value, nome_master: $('a-nome').value, whatsapp: $('a-whats').value,
+    login: $('a-login').value, senha: $('a-senha').value });
+  restaurar(); if (!r.ok) return aviso($('assinar-msg'), d.erro);
+  aviso($('assinar-msg'), d.mensagem, 'ok');
+  $('assinar-pix-area').innerHTML = pixHtml(d);
+  $('assinar-pix-area').scrollIntoView({ behavior: 'smooth' });
 }
 async function aplicarCodigo(btn) {
   const restaurar = botaoOcupado(btn, 'Ativando…');
@@ -144,6 +165,7 @@ function telaChat() {
       { txt: 'Cancelar agendamento', fn: 'passoConsultar(true)' },
       { txt: 'Serviços e preços', fn: "ir('servicos')" },
       { txt: 'Falar com atendente', fn: 'atendente()' },
+      { txt: 'Assinar plano', fn: 'telaBloqueio(true);setTimeout(()=>document.getElementById(\'assinar\').scrollIntoView({behavior:\'smooth\'}),50)' },
       { txt: 'Planos e renovação', fn: 'telaBloqueio(true)' },
     ])}
   </div><div id="chat-extra"></div>`;

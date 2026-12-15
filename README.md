@@ -65,3 +65,6 @@ preto/dourado/branco, responsivo para celular.
 2. Subir esta pasta no repositório `Kscintra/sistema-barbearia`.
 3. Vercel importa o repo, envs acima, deploy.
 4. Testar: `/` agendar → `/painel/` conferir/cancelar → `/dono/` cancelar/renovar.
+
+## Assinar plano (novo usuário)
+Na tela Planos do site do cliente, novo usuário escolhe faixa 1/3/5 e mensal/anual, informa nome da barbearia, nome, WhatsApp, login e senha, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. O pedido nasce pendente em `configuracoes` (`assinatura:<id>`, senha só em hash); no Painel ADM > Planos > Assinaturas pendentes, confirmar o pagamento cria a barbearia ativa com o nome escolhido, login master, barbeiro, serviços padrão e registra o pagamento. Renovar continua igual para quem já tem plano.

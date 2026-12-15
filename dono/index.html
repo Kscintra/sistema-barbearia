@@ -228,9 +228,23 @@ async function salvarConfig() {
   if (r.ok) setTimeout(carregar, 700);
 }
 
+function assinaturasHtml(){
+  const lista = D.assinaturas || [];
+  if (!lista.length) return '<section class="card"><h2>Assinaturas pendentes</h2><p class="mut">Nenhum pedido de assinatura aguardando confirmação.</p></section>';
+  return `<section class="card"><h2>Assinaturas pendentes (${lista.length})</h2>
+    <p class="mut">Confira o comprovante no WhatsApp e aprove: cria a barbearia ativa, o login master e registra o pagamento.</p>
+    ${lista.map(a => `<div class="item"><b>${esc(a.nome_barbearia)}</b> · ${esc(a.plano)} até ${a.limite_barbeiros} barbeiro(s) · ${money(a.valor)}<br>
+      <span class="mut">Master: ${esc(a.nome_master)} · login ${esc(a.login)} · WhatsApp ${esc(a.whatsapp)} · link /?b=${esc(a.slug)}</span>
+      <div class="linha" style="margin-top:8px">
+        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.whatsapp)}">WhatsApp</a>
+        <button onclick="acao({acao:'aprovar_assinatura',assinatura_id:'${a.id}'},'Confirmar pagamento e criar ${esc(a.nome_barbearia)} com login master ${esc(a.login)}?')">Confirmar pagamento e liberar</button>
+        <button class="perigo" onclick="acao({acao:'recusar_assinatura',assinatura_id:'${a.id}'},'Recusar esta assinatura?')">Recusar</button>
+      </div></div>`).join('')}
+  </section>`;
+}
 function abaPlanos(){
   $('aba-conteudo').innerHTML=`<section class="card"><h2>Planos</h2>
-    <p class="mut">Faixas por quantidade de barbeiros. Até 1: master único, sem cadastrar outros. Até 3 ou 5: master com equipe, cadastra barbeiros e vê o faturamento separado. Mensal renova por 30 dias, anual por 365 dias. Código vitalício só você libera, sem vencimento.</p>
+    <p class="mut">Assinar (novo usuário) ou renovar: faixas por quantidade de barbeiros. Até 1: master único, sem cadastrar outros. Até 3 ou 5: master com equipe, cadastra barbeiros e vê o faturamento separado. Mensal renova por 30 dias, anual por 365 dias. Código vitalício só você libera, sem vencimento.</p>
     <div class="grid-cards">
       <div class="stat"><div class="v">${D.contadores.ativos}</div><div class="r">Ativos (${D.contadores.mensais} mensais · ${D.contadores.anuais} anuais · ${D.contadores.vitalicios} vitalícios)</div></div>
       <div class="stat"><div class="v">${D.contadores.bloqueados}</div><div class="r">Bloqueados</div></div>
@@ -238,8 +252,9 @@ function abaPlanos(){
     </div>
     ${planosHtml(D.faixas,null,null,'editarPlanos',D.whatsapp_renovacao)}
     <p class="mut">Chave Pix de renovação: <b>${esc(D.pix)}</b> · WhatsApp: ${esc(D.whatsapp_renovacao)}</p>
+    </section>${assinaturasHtml()}<section class="card">
     <div class="linha"><button onclick="aba='config';desenhar()">Editar planos e Pix</button>
-    <button class="alt" onclick="aba='sistemas';desenhar()">Renovar / cancelar sistemas</button>
+    <button class="alt" onclick="aba='sistemas';desenhar()">Assinar / renovar / cancelar sistemas</button>
     <button class="alt" onclick="aba='codigos';desenhar()">Códigos vitalícios</button></div>
   </section>`;
 }

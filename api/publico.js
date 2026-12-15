@@ -1,4 +1,5 @@
-const { sb, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, servicoReal, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const crypto = require('crypto');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, servicoReal, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
   0: { folga: true }, 1: { inicio: '09:00', fim: '19:00', almoco_inicio: '12:00', almoco_fim: '13:00' },
@@ -79,12 +80,45 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
     const d = req.body || {};
 
-    // Pix de renovação / código vitalício funcionam mesmo bloqueado
+    // Assinar/contratar (novo usuário) e renovar funcionam mesmo bloqueado.
+    // Nova assinatura nasce PENDENTE: login/barbearia só são criados após
+    // o ADM confirmar o pagamento no Painel ADM.
+    if (d.acao === 'assinar_pix') {
+      const nomeBarbearia = String(d.nome_barbearia || '').trim().slice(0, 80);
+      const nomeMaster = String(d.nome_master || '').trim().slice(0, 80);
+      const login = String(d.login || '').trim().toLowerCase().slice(0, 40);
+      const senha = String(d.senha || '');
+      const whats = whatsappCanonico(d.whatsapp);
+      if (!nomeBarbearia || !nomeMaster || !/^[a-z0-9._-]{3,40}$/.test(login) || senha.length < 4 || whats.length < 12)
+        return json(res, 400, { erro: 'Preencha nome da barbearia, seu nome, WhatsApp com DDD, login (letras/números) e senha (mín. 4).' });
+      const slug = slugify(nomeBarbearia);
+      const [loginExiste, slugExiste] = await Promise.all([
+        sb('usuarios?login=eq.' + encodeURIComponent(login) + '&select=id&limit=1'),
+        sb('barbearias?slug=eq.' + encodeURIComponent(slug) + '&select=id&limit=1'),
+      ]);
+      if (loginExiste.length) return json(res, 409, { erro: 'Esse login já existe. Escolha outro login.' });
+      if (slugExiste.length) return json(res, 409, { erro: 'Já existe uma barbearia com esse nome/link. Ajuste o nome da barbearia.' });
+      const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
+      const plano = d.plano === 'anual' ? 'anual' : 'mensal';
+      const valor = (cfg.faixas[limite] || cfg.faixas[1])[plano];
+      const id = crypto.randomUUID();
+      const pendente = { id, status: 'pendente', nome_barbearia: nomeBarbearia, slug, nome_master: nomeMaster,
+        login, senha_hash: hash(senha), whatsapp: whats, limite_barbeiros: limite, plano, valor,
+        criado_em: new Date().toISOString() };
+      await salvarConfigChave('assinatura:' + id, pendente);
+      const msg = `Olá! Quero assinar o plano ${plano} (até ${limite} barbeiro${limite > 1 ? 's' : ''}) por R$ ${Number(valor).toFixed(2).replace('.', ',')}.\nBarbearia: ${nomeBarbearia}\nNome: ${nomeMaster}\nLogin: ${login}\nPedido: ${id}\nSegue o comprovante do Pix.`;
+      return json(res, 201, { ok: true, assinatura_id: id, valor, limite_barbeiros: limite, plano,
+        pix: cfg.pix, payload: pixPayload(cfg.pix, valor),
+        mensagem: 'Pedido de assinatura criado. Pague o Pix e envie o comprovante no WhatsApp. Após a confirmação do ADM, seu login master e o nome da barbearia são criados e liberados.',
+        link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msg) });
+    }
     if (d.acao === 'pix') {
       const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : (b.limite_barbeiros || 1);
       const faixa = cfg.faixas[limite] || cfg.faixas[1];
       const valor = d.plano === 'anual' ? faixa.anual : faixa.mensal;
-      return json(res, 200, { ok: true, valor, limite_barbeiros: limite, plano: d.plano === 'anual' ? 'anual' : 'mensal', pix: cfg.pix, payload: pixPayload(cfg.pix, valor) });
+      const planoPix = d.plano === 'anual' ? 'anual' : 'mensal';
+      const msgPix = `Olá! Paguei a renovação do plano ${planoPix} (até ${limite} barbeiro${limite > 1 ? 's' : ''}) da ${b.nome}. Segue o comprovante.`;
+      return json(res, 200, { ok: true, valor, limite_barbeiros: limite, plano: planoPix, pix: cfg.pix, payload: pixPayload(cfg.pix, valor), link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msgPix) });
     }
     if (d.acao === 'aplicar_codigo') {
       const c = (await sb('codigos_vitalicios?codigo=eq.' + encodeURIComponent(String(d.codigo || '').trim().toUpperCase()) + '&revogado=eq.false&select=*'))[0];

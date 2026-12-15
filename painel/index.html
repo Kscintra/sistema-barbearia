@@ -47,7 +47,7 @@ async function carregar(forcar) {
         <span class="selo-bloqueado">● BLOQUEADO</span>
         <a class="btn-renovar-plano" href="/">RENOVAR PLANO</a>
       </section>
-      <h2 class="secao-renovar">RENOVAR O PLANO</h2>
+      <h2 class="secao-renovar">ASSINAR OU RENOVAR PLANO</h2>
       ${planosHtml(d.faixas,null,null,'irRenovar',d.whatsapp_renovacao)}
       <p class="adm-rodape"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></p>`; return; }
     tok = ''; storeRemove('tok'); return telaLogin(d.erro);
@@ -401,7 +401,7 @@ function abaLink() {
 function irRenovar(){ location.href='/'; }
 function abaPlanos(){
   const b=D.barbearia, ativos=D.barbeiros.filter(x=>x.ativo).length;
-  $('aba-conteudo').innerHTML=`<section><h2 class="secao-renovar">RENOVAR O PLANO</h2>
+  $('aba-conteudo').innerHTML=`<section><h2 class="secao-renovar">ASSINAR OU RENOVAR PLANO</h2>
     ${D.dias_restantes!=null&&D.dias_restantes<=7&&b.plano!=='vitalicio'?`<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(b.vence_em)}). Renove para não bloquear.</div>`:''}
     <div class="grid-cards">
       <div class="stat"><div class="v">${esc(b.plano)}</div><div class="r">Plano atual</div></div>
