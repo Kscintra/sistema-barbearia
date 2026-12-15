@@ -5,8 +5,8 @@ preto/dourado/branco, responsivo para celular.
 
 ## Estrutura
 - `index.html` — cliente (link do barbeiro): só chat de agendamento e social
-  daquela barbearia, mais nada — barra inferior só Agendar/Social, sem
-  planos/assinar/entrar/painel e sem aba de serviços solta (serviços e
+  daquela barbearia, mais nada — barra inferior Agendar/Social, sem
+  planos/assinar/entrar e sem aba de serviços solta (serviços e
   preços ficam dentro do chat); abre no chatbot estilo WhatsApp
   (sem numeração/tesouras), agendamento guiado
   serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
@@ -56,8 +56,12 @@ preto/dourado/branco, responsivo para celular.
   cadastrar outros barbeiros); master com equipe — cadastra barbeiros,
   faturamento separado por barbeiro — só nos planos até 3 ou 5. Bruno Prado
   está na faixa 5: master com equipe, sem mudança.
-- Cliente não faz login: só nome e WhatsApp. Login do master (único no
-  plano 1, com equipe nos planos 3/5), dos barbeiros e do dono, com plano ativo.
+- Cliente não faz login: só nome e WhatsApp, e não vê botão Painel no chat.
+  O botão Painel só aparece no chat para barbeiro/master já logado neste
+  aparelho, da mesma barbearia do link e com plano ativo — a sessão é
+  validada no servidor (`/api/painel?sessao=1`), sem expor o token.
+  Login do master (único no plano 1, com equipe nos planos 3/5), dos
+  barbeiros e do dono, com plano ativo.
   No painel, o usuário fica salvo no celular e já vem preenchido no próximo
   acesso (caixa "Deixar meu usuário salvo neste celular"; só o login, nunca a
   senha em texto puro) e a sessão persistente é o token assinado. "Sair" limpa

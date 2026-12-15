@@ -19,6 +19,7 @@
 <nav class="barra" id="barra">
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
+  <a id="btn-painel" href="/painel/" style="display:none"><span class="ico">📋</span>Painel</a>
 </nav>
 <script src="/assets/comum.js?v=20261215-5"></script>
 <script>
@@ -63,6 +64,26 @@ async function carregar(forcar) {
     if (!S) telaErroCarregar('Não consegui carregar. Tente de novo.');
   } finally { carregando = false; }
 }
+/* Botão Painel no chat: nasce escondido e só aparece se o servidor validar
+   a sessão salva neste aparelho (barbeiro/master logado, da mesma barbearia
+   do link e com plano ativo). Cliente sem login/plano nunca vê o botão. */
+let _checandoPainel = false, _ultimaChecagemPainel = 0;
+async function verificarBotaoPainel(forcar) {
+  const btn = $('btn-painel'); if (!btn) return;
+  const tok = storeGet('tok');
+  if (!tok) { btn.style.display = 'none'; return; }
+  if (_checandoPainel || (!forcar && Date.now() - _ultimaChecagemPainel < 30000)) return;
+  _checandoPainel = true;
+  try {
+    const [r, d] = await api('/api/painel?sessao=1&slug=' + encodeURIComponent(slugAtual()), null, tok, { timeout: 8000 });
+    _ultimaChecagemPainel = Date.now();
+    if (r.status === 401) storeRemove('tok'); // sessão inválida/expirada
+    btn.style.display = r.ok && d && d.painel === true ? '' : 'none';
+  } catch { btn.style.display = 'none'; }
+  finally { _checandoPainel = false; }
+}
+window.addEventListener('focus', () => verificarBotaoPainel(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verificarBotaoPainel(false); });
 function aplicarDados() {
   S.barbearia = S.barbearia || { nome: 'Bruno Prado Barbearia' };
   S.servicos = S.servicos || []; S.barbeiros = S.barbeiros || [];
@@ -472,6 +493,7 @@ async function excluirMeuPost(postId) {
 }
 
 carregar();
+verificarBotaoPainel(true);
 </script>
 </body>
 </html>
