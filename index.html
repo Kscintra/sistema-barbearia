@@ -261,11 +261,16 @@ function telaSocial() {
   <section class="card"><h2>Social · @brunoprado_barbearia</h2>
     <input id="p-nome" placeholder="Seu nome" value="${esc(meuNome)}">
     <textarea id="p-texto" rows="3" placeholder="Escreva um post…"></textarea>
-    <input id="p-foto" placeholder="Link da foto (opcional)" inputmode="url">
+    <label class="foto-upload" for="p-arquivo">📷 Adicionar foto<small>Toque para escolher da galeria ou tirar foto</small></label>
+    <input id="p-arquivo" class="foto-arquivo" type="file" accept="image/*">
+    <div id="p-previa"></div>
+    <input id="p-foto" placeholder="…ou link da foto (opcional)" inputmode="url">
     <div id="p-msg"></div>
-    <button style="width:100%" onclick="postar()">Publicar</button>
+    <button id="p-publicar" style="width:100%" onclick="postar()">Publicar</button>
   </section>
   <div id="feed">${(S.posts || []).map(postHtml).join('') || '<div class="card mut">Nenhum post ainda. Seja o primeiro!</div>'}</div>`;
+  window.fotoSocial = null;
+  ligarFotoSocial('p-arquivo', 'p-previa', 'fotoSocial', 'p-msg');
 }
 function postHtml(p) {
   const fp = fingerprint();
@@ -297,8 +302,9 @@ async function recarregarFeed() {
 async function postar() {
   const nome = $('p-nome').value.trim();
   localStorage.setItem('socialNome', nome);
-  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'postar', nome, texto: $('p-texto').value, foto_url: $('p-foto').value.trim() || null, fingerprint: fingerprint() });
-  if (!r.ok) return aviso($('p-msg'), d.erro);
+  const btn = $('p-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'postar', nome, texto: $('p-texto').value, foto_url: window.fotoSocial || $('p-foto').value.trim() || null, fingerprint: fingerprint() });
+  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar'; } return aviso($('p-msg'), d.erro); }
   const meus = JSON.parse(localStorage.getItem('meusPosts') || '[]'); meus.push(d.post.id);
   localStorage.setItem('meusPosts', JSON.stringify(meus));
   recarregarFeed();

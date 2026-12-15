@@ -8,8 +8,9 @@ preto/dourado/branco, responsivo para celular.
   barra inferior Agendar/Serviços/Social/Entrar/Painel, agendamento guiado
   serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
-  social com posts/comentários/curtidas (clientes postam, só o master
-  remove/fixa/promove); aviso faltando 7 dias; bloqueio sem plano com Pix
+  social com posts/comentários/curtidas e upload de foto do celular
+  (galeria/câmera, prévia, compressão no navegador até ~300 KB, salva na
+  coluna `foto_url`; clientes postam, só o master remove/fixa/promove); aviso faltando 7 dias; bloqueio sem plano com Pix
   (QR + copia e cola) e campo de código vitalício.
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
 - `painel/index.html` — master/barbeiros: agenda com cancelar, faturamento

@@ -262,9 +262,12 @@ function abaSocial() {
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
     <p class="mut">${master() ? 'Você é o master: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
     <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
-    <input id="sp-foto" placeholder="Link da foto (opcional)">
+    <label class="foto-upload" for="sp-arquivo">📷 Adicionar foto<small>Toque para escolher da galeria ou tirar foto</small></label>
+    <input id="sp-arquivo" class="foto-arquivo" type="file" accept="image/*">
+    <div id="sp-previa"></div>
+    <input id="sp-foto" placeholder="…ou link da foto (opcional)" inputmode="url">
     <div id="sp-msg"></div>
-    <button style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
+    <button id="sp-publicar" style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
   ${(D.posts || []).map(p => `<article class="post">
       <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
         <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
@@ -280,10 +283,13 @@ function abaSocial() {
         <button class="perigo" onclick="if(confirm('Remover este post?'))socialAdmin('remover_post','${p.id}')">Remover post</button>
       </div>` : ''}
     </article>`).join('') || '<div class="card mut">Nenhum post ainda.</div>'}`;
+  window.fotoPainel = null;
+  ligarFotoSocial('sp-arquivo', 'sp-previa', 'fotoPainel', 'sp-msg');
 }
 async function postarPainel() {
-  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok);
-  if (!r.ok) return aviso($('sp-msg'), d.erro);
+  const btn = $('sp-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
+  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok);
+  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; } return aviso($('sp-msg'), d.erro); }
   carregar();
 }
 async function socialAdmin(operacao, id, valor) {

@@ -1,5 +1,15 @@
 const { sb, barbearia, planoAtivo, auth, uuidOk, json, erro } = require('./_lib');
 
+// Aceita foto enviada do celular (data URL JPEG/PNG/WebP comprimida no
+// navegador, salva na coluna foto_url) ou link http(s) antigo.
+function validarFoto(v) {
+  if (!v) return null;
+  const s = String(v);
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return s.length <= 500000 ? s : false;
+  if (/^https?:\/\/\S+$/.test(s) && s.length <= 2000) return s;
+  return false;
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
@@ -14,8 +24,10 @@ module.exports = async (req, res) => {
 
     if (d.acao === 'postar') {
       if (!nome) return json(res, 400, { erro: 'Informe seu nome para postar' });
-      if (!String(d.texto || '').trim() && !d.foto_url) return json(res, 400, { erro: 'Escreva algo ou envie uma foto' });
-      const base = { barbearia_id: b.id, autor_nome: nome, autor_tipo: tipo, texto: String(d.texto || '').slice(0, 1000), foto_url: d.foto_url || null };
+      const foto = validarFoto(d.foto_url);
+      if (foto === false) return json(res, 400, { erro: 'Foto inválida ou muito grande. Escolha outra foto.' });
+      if (!String(d.texto || '').trim() && !foto) return json(res, 400, { erro: 'Escreva algo ou envie uma foto' });
+      const base = { barbearia_id: b.id, autor_nome: nome, autor_tipo: tipo, texto: String(d.texto || '').slice(0, 1000), foto_url: foto };
       let r;
       try { r = await sb('posts', { method: 'POST', body: JSON.stringify({ ...base, autor_fingerprint: d.fingerprint || null }) }); }
       catch { r = await sb('posts', { method: 'POST', body: JSON.stringify(base) }); }

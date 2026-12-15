@@ -100,3 +100,6 @@ body.dono a{color:#b7a6ff}
   .card h2,.stat .v{color:#000}
   #pdf-faturamento{display:block!important}
 }
+.foto-upload{display:block;width:100%;text-align:center;background:#262626;color:#fff;border:1px dashed #d4af37;border-radius:14px;padding:16px;margin:8px 0;font-weight:700;cursor:pointer}
+.foto-upload small{display:block;color:#bdbdbd;font-weight:400;margin-top:4px}
+input[type=file].foto-arquivo{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
