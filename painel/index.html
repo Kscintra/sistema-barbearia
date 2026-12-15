@@ -23,6 +23,22 @@
 <script src="/assets/comum.js?v=20261215-3"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
+// Usuário lembrado neste celular (só o login, nunca a senha). A sessão
+// continua sendo o token assinado salvo em 'tok' (validade no servidor).
+const usuarioSalvo = () => (storeGet('painelUsuario') || '').trim();
+function lembrarUsuario(login, lembrar) {
+  const u = String(login || '').trim();
+  storeSet('painelLembrarUsuario', lembrar ? '1' : '0');
+  if (lembrar && u) storeSet('painelUsuario', u); else storeRemove('painelUsuario');
+}
+const querLembrarUsuario = () => storeGet('painelLembrarUsuario') !== '0';
+function sessaoExpirada(t) {
+  try {
+    const p = JSON.parse(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
+    return !p.exp || p.exp < Date.now();
+  } catch { return true; }
+}
+if (tok && sessaoExpirada(tok)) { tok = ''; storeRemove('tok'); }
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
 const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
@@ -64,6 +80,7 @@ async function carregar(forcar) {
   desenharRapido();
 }
 function desenharRapido() {
+  if (querLembrarUsuario() && D.usuario && D.usuario.login) lembrarUsuario(D.usuario.login, true);
   $('btn-sair').style.display = '';
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
   document.title = 'Painel — ' + D.barbearia.nome;
@@ -73,26 +90,49 @@ function desenharRapido() {
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
 }
-function sair() { tok = ''; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
+// Sair limpa a sessão (token + cache do painel). O usuário lembrado fica
+// preenchido para o próximo acesso; dá para apagar em "Esquecer usuário salvo".
+function sair() { tok = ''; D = null; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
+function esquecerUsuarioSalvo(ev) {
+  ev.preventDefault();
+  lembrarUsuario('', false);
+  telaLogin();
+}
 
 function telaLogin(erroMsg) {
+  $('btn-sair').style.display = 'none';
+  const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
     <h2>Entrar no painel</h2>
     <p class="mut">Login do master (único no plano até 1 barbeiro; com equipe nos planos até 3 ou 5) e dos barbeiros, com plano ativo.</p>
-    <input id="l-login" placeholder="Usuário" autocomplete="username">
-    <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+    <form onsubmit="entrar();return false">
+    <input id="l-login" name="username" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(salvo)}">
+    <input id="l-senha" name="password" type="password" placeholder="Senha" autocomplete="current-password">
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer">
+      <input id="l-lembrar" type="checkbox" style="width:auto;margin:0" ${querLembrarUsuario() ? 'checked' : ''}>
+      <span>Deixar meu usuário salvo neste celular</span>
+    </label>
     <div id="l-msg"></div>
-    <button style="width:100%" onclick="entrar()">Entrar</button>
+    <button type="submit" style="width:100%">Entrar</button>
+    </form>
+    ${salvo ? '<p style="text-align:center"><a href="#" onclick="esquecerUsuarioSalvo(event)">Esquecer usuário salvo</a></p>' : ''}
     <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>
     <div id="l-recuperar"></div>
     <p style="text-align:center"><a href="#" onclick="mostrarAssinar(event)">Ainda não tem plano? Assinar plano</a></p>
     <div id="l-assinar"></div></section>`;
   if (erroMsg) aviso($('l-msg'), erroMsg);
+  // Usuário já preenchido: vai direto para a senha.
+  const foco = $(salvo ? 'l-senha' : 'l-login');
+  if (foco) foco.focus({ preventScroll: true });
 }
 async function entrar() {
-  const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
+  const loginDigitado = $('l-login').value.trim();
+  const lembrar = !!($('l-lembrar') && $('l-lembrar').checked);
+  const [r, d] = await api('/api/auth', { login: loginDigitado, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
   if (d.usuario.papel === 'dono') { storeSet('donoTok', d.token); location.href = '/dono/'; return; }
+  // Salva só o usuário (nunca a senha); a sessão fica no token assinado.
+  lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado, lembrar);
   tok = d.token; storeSet('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; carregar(true);
 }
 function esqueci(ev) {
