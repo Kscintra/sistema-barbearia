@@ -10,7 +10,6 @@
 <header class="topo topo-muse">
   <div class="logo-tesoura">✂</div>
   <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub" id="sub-barbearia">Jaú/SP</div></div>
-  <div class="acoes"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></div>
 </header>
 <main>
   <div id="banner"></div>
@@ -89,7 +88,6 @@ function telaBloqueio(renovando) {
     <p class="mut" style="margin-top:14px">Já pagou? Envie o comprovante:
       <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do ADM</a></p>
     ${renovando&&S.ativo?'<p><button class="alt" onclick="ir(\'chat\')">Voltar</button></p>':''}
-    <p class="adm-rodape"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></p>
   </div>`;
 }
 async function pagarPix(limite, plano, btn) {
