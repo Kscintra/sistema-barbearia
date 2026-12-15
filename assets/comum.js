@@ -54,10 +54,10 @@ function cacheLimpar(prefixo) {
 }
 function botaoOcupado(btn, texto) {
   if (!btn) return () => {};
-  const original = btn.textContent;
+  const original = btn.innerHTML; // preserva ícone SVG ao restaurar
   btn.disabled = true; if (texto) btn.textContent = texto;
   return (novoTexto, manterDesabilitado) => {
-    btn.textContent = novoTexto || original;
+    btn.innerHTML = novoTexto || original;
     btn.disabled = !!manterDesabilitado;
   };
 }
