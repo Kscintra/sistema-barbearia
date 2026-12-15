@@ -1,0 +1,21 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel do Dono</title><style>body{margin:0;font-family:system-ui;background:#0d1020;color:#fff}main{max-width:820px;margin:auto;padding:16px}h1{color:#9db4ff}.card{background:#171b33;border:1px solid #39406e;border-radius:16px;padding:16px;margin:12px 0}button{background:#7c5cff;color:#fff;border:0;border-radius:999px;padding:11px 15px;font-weight:700;margin:4px}input,select{padding:11px;margin:5px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font-size:16px}@media print{button,input{display:none}}</style></head><body><main>
+<h1>Painel do Dono</h1><p>Central separada — só o dono acessa. Pix: +5514991920991</p>
+<section class="card"><input id="u" placeholder="Usuário do dono"><input id="s" type="password" placeholder="Senha"><button onclick="entrar()">Entrar</button><p id="msg"></p></section>
+<section class="card"><h2>Dashboard de faturamento</h2><div id="dash"></div><button onclick="window.print()">Baixar PDF (só faturamento)</button></section>
+<section class="card"><h2>Usuários / sistemas</h2><div id="lista"></div></section>
+<section class="card"><h2>Códigos vitalícios</h2><button onclick="acao({acao:'gerar_codigo'})">Gerar código vitalício</button><div id="codigos"></div></section>
+</main><script>
+const $=id=>document.getElementById(id);let tok=localStorage.getItem('donoTok')||'';
+async function entrar(){let r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('u').value,senha:$('s').value})});let d=await r.json();if(r.ok&&d.usuario.papel==='dono'){tok=d.token;localStorage.setItem('donoTok',tok);carregar()}else $('msg').textContent=d.erro||'Acesso restrito ao dono'}
+async function api(body){let r=await fetch('/api/dono',{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:body?JSON.stringify(body):undefined});return[r,await r.json()]}
+async function acao(body){let[r,d]=await api(body);alert(r.ok?JSON.stringify(d):d.erro);carregar()}
+async function carregar(){let[r,d]=await api();if(!r.ok){$('dash').textContent=d.erro;return}
+ $('dash').innerHTML=`<p>Mês: R$ ${d.faturamento.mes.toFixed(2)} · Ano: R$ ${d.faturamento.ano.toFixed(2)} · Total: R$ ${d.faturamento.total.toFixed(2)}</p><p>Ativos: ${d.ativos} · Bloqueados: ${d.bloqueados}</p><p>Faixas: até 1 R$30/R$240 · até 3 R$70/R$560 · até 5 R$100/R$800</p>`+(d.pagamentos||[]).map(p=>`<p>${String(p.pago_em).slice(0,10)} — R$ ${Number(p.valor).toFixed(2)} (${p.plano||''})</p>`).join('');
+ $('lista').innerHTML=(d.barbearias||[]).map(b=>`<div><b>${b.nome}</b> — ${b.plano} até ${b.limite_barbeiros} barbeiro(s), ${b.status}, vence ${b.vence_em||'vitalício'}
+ <button onclick="acao({acao:'renovar',barbearia_id:'${b.id}',plano:'mensal'})">Renovar plano mensal</button>
+ <button onclick="acao({acao:'renovar',barbearia_id:'${b.id}',plano:'anual'})">Renovar anual</button>
+ <button title="Cancelar plano" onclick="if(confirm('Cancelar/bloquear? Os dados ficam salvos.'))acao({acao:'cancelar',barbearia_id:'${b.id}'})">🗑️</button></div>`).join('')
+ +'<h3>Logins</h3>'+(d.usuarios||[]).map(u=>`<p>${u.nome} — login <b>${u.login}</b>, ${u.papel}, ${u.telefone||''} <button onclick="let s=prompt('Nova senha temporária');if(s)acao({acao:'redefinir_senha',usuario_id:'${u.id}',nova_senha:s})">Trocar senha</button></p>`).join('');
+ $('codigos').innerHTML=(d.codigos||[]).map(c=>`<p>${c.codigo} ${c.revogado?'(revogado)':c.usado_por?'(usado)':'(disponível)'}</p>`).join('');}
+if(tok)carregar();
+</script></body></html>

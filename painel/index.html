@@ -1,0 +1,20 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel — Bruno Prado Barbearia</title><style>body{margin:0;font-family:system-ui;background:#0b0b0b;color:#fff}main{max-width:760px;margin:auto;padding:16px}h1{color:#d4af37}.card{background:#171717;border:1px solid #333;border-radius:16px;padding:16px;margin:12px 0}button{background:#d4af37;border:0;border-radius:999px;padding:11px 15px;font-weight:700;margin:4px}input,select{padding:11px;margin:5px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font-size:16px}</style></head><body><main>
+<h1>Painel da Barbearia</h1>
+<section class="card" id="login"><input id="loginU" placeholder="Usuário"><input id="loginS" type="password" placeholder="Senha"><button onclick="entrar()">Entrar</button><button onclick="esqueci()">Esqueci minha senha</button><p id="msg"></p></section>
+<section class="card"><h2>Agenda e faturamento</h2><button onclick="carregar()">Atualizar</button><div id="dados"></div></section>
+<section class="card"><h2>Meu link</h2><p id="link"></p><button onclick="navigator.clipboard.writeText(location.origin+'/')">Copiar link para clientes</button></section>
+<section class="card"><h2>Barbeiros (master, até o limite do plano — máx. 5)</h2><input id="bnome" placeholder="Nome"><input id="blogin" placeholder="Login"><input id="bsenha" placeholder="Senha temporária"><input id="btel" placeholder="Telefone"><button onclick="criarBarbeiro()">Cadastrar barbeiro</button></section>
+<section class="card"><h2>Meus horários e serviços</h2><p>Cada barbeiro configura os próprios horários, almoço, folgas e serviços pelo painel (API /api/painel: salvar_horario, salvar_servico_barbeiro).</p></section>
+</main><script>
+const $=id=>document.getElementById(id);let tok=localStorage.getItem('tok')||'';
+$('link').textContent=location.origin+'/';
+async function entrar(){let r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('loginU').value,senha:$('loginS').value})});let d=await r.json();if(r.ok){tok=d.token;localStorage.setItem('tok',tok);carregar()}else $('msg').textContent=d.erro}
+async function esqueci(){let tel=prompt('Telefone/WhatsApp cadastrado');await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'esqueci',telefone:tel})});alert('Se o telefone estiver cadastrado, a recuperação será enviada pelo WhatsApp.')}
+async function api(body){let r=await fetch('/api/painel',{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:body?JSON.stringify(body):undefined});return[r,await r.json()]}
+async function carregar(){let[r,d]=await api();if(!r.ok){$('dados').textContent=d.erro;return}
+ let nomes={};(d.barbeiros||[]).forEach(b=>nomes[b.id]=b.nome);
+ $('dados').innerHTML='<h3>Faturamento por barbeiro</h3>'+Object.entries(d.faturamento_por_barbeiro||{}).map(([id,v])=>`<p>${nomes[id]||id}: R$ ${Number(v).toFixed(2)}</p>`).join('')+`<p><b>Total: R$ ${Number(d.faturamento_total||0).toFixed(2)}</b></p><h3>Agendamentos</h3>`+(d.agendamentos||[]).map(a=>`<p>${a.data} ${a.horario} — ${a.cliente_nome} (${nomes[a.barbeiro_id]||''}) ${a.status} ${a.status==='confirmado'?`<button onclick="cancelar('${a.id}')">Cancelar agendamento</button>`:''}</p>`).join('');}
+async function cancelar(id){if(confirm('Cancelar este agendamento?')){await api({acao:'cancelar_agendamento',id});carregar()}}
+async function criarBarbeiro(){let[r,d]=await api({acao:'criar_barbeiro',nome:$('bnome').value,login:$('blogin').value,senha:$('bsenha').value,telefone:$('btel').value});alert(r.ok?'Barbeiro cadastrado':d.erro);carregar()}
+if(tok)carregar();
+</script></body></html>
