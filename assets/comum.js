@@ -291,10 +291,48 @@ function ehVideoSocial(url) {
   const s = String(url || '');
   return /^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(s);
 }
-function midiaPostHtml(url) {
+/* Mídia do feed: foto com loading=lazy; vídeo SEM src no HTML (só data-src,
+   preload=none) — baixa só quando chega perto da tela (ativarMidiaLazy) e
+   pausa ao sair. Aceita o post leve da API ou uma URL solta (compat). */
+function midiaPostHtml(postOuUrl) {
+  const p = postOuUrl && typeof postOuUrl === 'object' ? postOuUrl : null;
+  const url = p ? (p.midia_url || p.foto_url) : postOuUrl;
   if (!url) return '';
-  if (ehVideoSocial(url)) return `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`;
-  return `<img src="${esc(url)}" alt="Foto do post" loading="lazy" decoding="async">`;
+  const video = p ? p.midia_tipo === 'video' : ehVideoSocial(url);
+  if (video) return `<div class="midia-wrap"><video class="midia-video" data-src="${esc(url)}" controls playsinline preload="none"></video><span class="midia-selo">▶ Vídeo</span></div>`;
+  return `<img src="${esc(url)}" alt="Foto do post" loading="lazy" decoding="async" fetchpriority="low">`;
+}
+let _midiaObserver = null;
+function ativarMidiaLazy(raiz) {
+  const videos = (raiz || document).querySelectorAll('video.midia-video:not([data-observado])');
+  if (!videos.length) return;
+  if (!window.IntersectionObserver) { videos.forEach(v => { if (!v.src) v.src = v.dataset.src; }); return; }
+  if (!_midiaObserver) _midiaObserver = new IntersectionObserver(entradas => {
+    for (const e of entradas) {
+      const v = e.target;
+      if (e.isIntersecting) {
+        if (!v.src && v.dataset.src) { v.preload = 'metadata'; v.src = v.dataset.src; }
+        const selo = v.parentElement && v.parentElement.querySelector('.midia-selo');
+        if (selo) selo.style.display = 'none';
+      } else if (!v.paused) v.pause(); // rolou para fora: pausa (economiza dados/bateria)
+    }
+  }, { rootMargin: '500px 0px', threshold: 0.01 });
+  videos.forEach(v => { v.dataset.observado = '1'; _midiaObserver.observe(v); });
+}
+/* Ordem do social: fixado sempre primeiro, depois destaque, depois recentes. */
+function ordenarPostsSocial(lista) {
+  return [...(lista || [])].sort((a, b) =>
+    (Number(!!b.fixado) - Number(!!a.fixado)) ||
+    (Number(!!b.promovido) - Number(!!a.promovido)) ||
+    (new Date(b.criado_em) - new Date(a.criado_em)));
+}
+function dataHoraSocial(iso) {
+  const d = new Date(iso); if (isNaN(d)) return '';
+  const min = Math.floor((Date.now() - d) / 60000);
+  if (min < 1) return 'agora';
+  if (min < 60) return 'há ' + min + ' min';
+  if (min < 1440) return 'há ' + Math.floor(min / 60) + ' h';
+  return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 function ligarMidiaSocial(inputId, previaId, destino, msgId) {
   const input = $(inputId); if (!input) return;

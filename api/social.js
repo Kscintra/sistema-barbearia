@@ -1,4 +1,4 @@
-const { sb, barbearia, planoAtivo, auth, uuidOk, json, erro } = require('./_lib');
+const { sb, barbearia, planoAtivo, auth, uuidOk, postLeve, comentariosPost, json, erro } = require('./_lib');
 
 // Aceita foto ou vídeo curto enviados do celular (data URL comprimida no
 // navegador, salva na coluna foto_url) ou link http(s) antigo.
@@ -40,7 +40,14 @@ module.exports = async (req, res) => {
       let r;
       try { r = await sb('posts', { method: 'POST', body: JSON.stringify({ ...base, autor_fingerprint: d.fingerprint || null }) }); }
       catch { r = await sb('posts', { method: 'POST', body: JSON.stringify(base) }); }
-      return json(res, 201, { ok: true, post: r[0] });
+      // Post leve na resposta: não ecoa a foto/vídeo em base64 de volta.
+      return json(res, 201, { ok: true, post: { ...postLeve(r[0], b.slug), comentarios_total: 0, curtidas: 0, curtido: false } });
+    }
+    if (d.acao === 'comentarios') { // sob demanda, paginado
+      if (!uuidOk(d.post_id)) return json(res, 400, { erro: 'Post inválido' });
+      const r = await comentariosPost(b.id, d.post_id, { pagina: d.pagina, limite: d.limite || 30 });
+      if (!r) return json(res, 404, { erro: 'Post não encontrado nesta barbearia' });
+      return json(res, 200, { ok: true, ...r });
     }
     if (d.acao === 'comentar') {
       if (!nome) return json(res, 400, { erro: 'Informe seu nome para comentar' });
@@ -64,7 +71,7 @@ module.exports = async (req, res) => {
     }
     if (d.acao === 'excluir_meu_post') {
       if (!uuidOk(d.post_id) || !d.fingerprint) return json(res, 400, { erro: 'Post inválido' });
-      const p = (await sb('posts?id=eq.' + d.post_id + '&barbearia_id=eq.' + b.id + '&select=*'))[0];
+      const p = (await sb('posts?id=eq.' + d.post_id + '&barbearia_id=eq.' + b.id + '&select=id,autor_fingerprint'))[0];
       if (!p || p.autor_fingerprint !== d.fingerprint) return json(res, 403, { erro: 'Só quem postou (ou o master) pode excluir' });
       await sb('posts?id=eq.' + p.id, { method: 'DELETE' });
       return json(res, 200, { ok: true });

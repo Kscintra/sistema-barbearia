@@ -11,7 +11,12 @@ preto/dourado/branco, responsivo para celular.
   (sem numeração/tesouras), agendamento guiado
   serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
-  social com posts/comentários/curtidas e upload de foto ou vídeo do celular
+  social otimizada para celular: feed paginado (8 posts/página, rolagem
+  infinita + botão), mídia fora do JSON (`api/midia.js` serve foto/vídeo
+  binário com cache e Range; vídeo só baixa perto da tela e pausa fora
+  dela, foto com lazy), comentários sob demanda paginados e curtir/
+  comentar/postar atualizam só o post, sem recarregar o feed; posts/
+  comentários/curtidas e upload de foto ou vídeo do celular
   (galeria/câmera, prévia/player, foto comprimida até ~300 KB; vídeo curto
   até 30 s e 2 MB finais em base64 — vídeos maiores até 30 MB são comprimidos
   no navegador quando o aparelho suporta, senão aviso do limite — tudo salvo

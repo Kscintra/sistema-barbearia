@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, servicoReal, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
   0: { folga: true }, 1: { inicio: '09:00', fim: '19:00', almoco_inicio: '12:00', almoco_fim: '13:00' },
@@ -11,22 +11,6 @@ const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
 };
 const min = h => { const [a, b] = String(h).slice(0, 5).split(':').map(Number); return a * 60 + (b || 0); };
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
-
-async function feed(bid) {
-  const posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,promovido.desc,criado_em.desc&limit=30');
-  if (!posts.length) return [];
-  const ids = posts.map(p => p.id).join(',');
-  const [comentarios, likes] = await Promise.all([
-    sb('comentarios?post_id=in.(' + ids + ')&select=id,post_id,autor_nome,texto,criado_em&order=criado_em').catch(() => []),
-    sb('post_likes?post_id=in.(' + ids + ')&select=post_id,fingerprint').catch(() => []),
-  ]);
-  return posts.map(p => ({
-    ...p,
-    comentarios: comentarios.filter(c => c.post_id === p.id),
-    curtidas: likes.filter(l => l.post_id === p.id).length,
-    curtido_por: likes.filter(l => l.post_id === p.id).map(l => l.fingerprint),
-  }));
-}
 
 module.exports = async (req, res) => {
   try {
@@ -47,16 +31,25 @@ module.exports = async (req, res) => {
       });
     }
     if (req.method === 'GET') {
+      const q = req.query || {};
+      // Social sozinha e paginada: abrir/rolar o feed não baixa serviços,
+      // agenda nem mídia (posts leves, 8 por página).
+      if ((q.social === '1' || q.social === 'true') && (q.so_social === '1' || q.so_social === 'true')) {
+        const feed = await feedSocial(b, { pagina: q.pagina, limite: q.limite || 8, fingerprint: q.fp });
+        if (res.setHeader) res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+        return json(res, 200, { ativo: true, barbearia: { nome: b.nome, slug: b.slug }, ...feed });
+      }
       const em60 = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
       const querSocial = req.query && (req.query.social === '1' || req.query.social === 'true');
       // Abertura leve: fotos/posts (pesados) só quando a aba Social é aberta.
-      const [servicosBrutos, barbeiros, ocupadosBrutos, posts, perfil] = await Promise.all([
+      let [servicosBrutos, barbeiros, ocupadosBrutos, posts, perfil] = await Promise.all([
         sb('servicos?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=id,nome,preco,duracao_min,ativo'),
         sb('barbeiros?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=id,nome'),
         sb('agendamentos?barbearia_id=eq.' + b.id + '&status=eq.confirmado&data=gte.' + hojeSP() + '&data=lte.' + em60 + '&select=barbeiro_id,servico_id,data,horario'),
-        querSocial ? feed(b.id) : Promise.resolve(null),
+        querSocial ? feedSocial(b, { pagina: req.query.pagina, limite: req.query.limite || 8, fingerprint: req.query.fp }) : Promise.resolve(null),
         perfilBarbearia(b),
       ]);
+      const feed = posts; posts = feed ? feed.posts : null;
       const { servicos, mapa } = normalizarServicos(servicosBrutos);
       const ocupados = ocupadosBrutos.map(o => ({ ...o, servico_id: mapa[o.servico_id] || o.servico_id }));
       const bIds = barbeiros.map(x => x.id);
@@ -74,6 +67,7 @@ module.exports = async (req, res) => {
         ativo, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts,
+        social_tem_mais: feed ? feed.tem_mais : false, social_proxima_pagina: feed ? feed.proxima_pagina : null,
         horario_padrao: HORARIO_PADRAO,
       });
     }

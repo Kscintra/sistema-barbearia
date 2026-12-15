@@ -211,8 +211,64 @@ function normalizarVinculos(vinculos, servicosNorm, mapa = {}) {
   }
   return [...vistos.values()];
 }
+/* ---- Social leve ----
+   A mídia (base64 na coluna foto_url) NUNCA vai no JSON do feed: post com
+   foto/vídeo enviado vira midia_url=/api/midia?... (binário com cache do
+   navegador/CDN e Range para vídeo). Link externo continua direto.
+   Feed paginado, comentários só contagem (lista sob demanda) e curtidas
+   só total + se ESTE aparelho curtiu (sem lista de fingerprints). */
+function tipoMidia(url) {
+  const s = String(url || '');
+  if (!s) return null;
+  if (/^data:video\//i.test(s) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(s)) return 'video';
+  return 'foto';
+}
+function postLeve(p, slug) {
+  const externa = /^https?:\/\//i.test(String(p.foto_url || ''));
+  return {
+    id: p.id, autor_nome: p.autor_nome, autor_tipo: p.autor_tipo, texto: p.texto || '',
+    fixado: !!p.fixado, promovido: !!p.promovido, criado_em: p.criado_em,
+    midia_tipo: tipoMidia(p.foto_url),
+    midia_url: !p.foto_url ? null : externa ? p.foto_url
+      : '/api/midia?slug=' + encodeURIComponent(slug || 'bruno-prado-barbearia') + '&post=' + p.id,
+    foto_url: externa ? p.foto_url : null,
+  };
+}
+async function feedSocial(b, opts = {}) {
+  const limite = Math.min(20, Math.max(1, Number(opts.limite) || 10));
+  const pagina = Math.max(0, Number(opts.pagina) || 0);
+  const rows = await sb('posts?barbearia_id=eq.' + b.id +
+    '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em' +
+    '&order=fixado.desc,promovido.desc,criado_em.desc&limit=' + (limite + 1) + '&offset=' + pagina * limite);
+  const temMais = rows.length > limite;
+  const posts = rows.slice(0, limite);
+  if (!posts.length) return { posts: [], pagina, tem_mais: false, proxima_pagina: null };
+  const ids = posts.map(p => p.id).join(',');
+  const fp = String(opts.fingerprint || '').slice(0, 80);
+  const [coms, likes, meus] = await Promise.all([
+    sb('comentarios?post_id=in.(' + ids + ')&select=post_id').catch(() => []),
+    sb('post_likes?post_id=in.(' + ids + ')&select=post_id').catch(() => []),
+    fp ? sb('post_likes?post_id=in.(' + ids + ')&fingerprint=eq.' + encodeURIComponent(fp) + '&select=post_id').catch(() => []) : Promise.resolve([]),
+  ]);
+  const conta = lista => lista.reduce((m, x) => (m[x.post_id] = (m[x.post_id] || 0) + 1, m), {});
+  const nCom = conta(coms), nLike = conta(likes), curti = new Set(meus.map(x => x.post_id));
+  return {
+    posts: posts.map(p => ({ ...postLeve(p, b.slug), comentarios_total: nCom[p.id] || 0, curtidas: nLike[p.id] || 0, curtido: curti.has(p.id) })),
+    pagina, tem_mais: temMais, proxima_pagina: temMais ? pagina + 1 : null,
+  };
+}
+async function comentariosPost(bid, postId, opts = {}) {
+  const post = (await sb('posts?id=eq.' + postId + '&barbearia_id=eq.' + bid + '&select=id'))[0];
+  if (!post) return null;
+  const limite = Math.min(50, Math.max(1, Number(opts.limite) || 30));
+  const pagina = Math.max(0, Number(opts.pagina) || 0);
+  const rows = await sb('comentarios?post_id=eq.' + postId +
+    '&select=id,post_id,autor_nome,texto,criado_em&order=criado_em&limit=' + (limite + 1) + '&offset=' + pagina * limite);
+  const temMais = rows.length > limite;
+  return { comentarios: rows.slice(0, limite), pagina, tem_mais: temMais, proxima_pagina: temMais ? pagina + 1 : null };
+}
 const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

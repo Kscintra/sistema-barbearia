@@ -1,4 +1,4 @@
-const { sb, auth, hash, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -20,6 +20,13 @@ module.exports = async (req, res) => {
     const meuBarbeiro = (await sb('barbeiros?usuario_id=eq.' + u.id + '&select=*'))[0] || null;
 
     if (req.method === 'GET') {
+      const q = req.query || {};
+      // Social sozinha e paginada: não baixa agenda/faturamento junto.
+      if ((q.social === '1' || q.social === 'true') && (q.so_social === '1' || q.so_social === 'true')) {
+        const feed = await feedSocial(b, { pagina: q.pagina, limite: q.limite || 8, fingerprint: q.fp });
+        if (res.setHeader) res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
+        return json(res, 200, feed);
+      }
       const querSocial = req.query && (req.query.social === '1' || req.query.social === 'true');
       const [agBrutos, barbeiros, servicosBrutos, usuarios] = await Promise.all([
         sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),
@@ -36,19 +43,11 @@ module.exports = async (req, res) => {
       const { servicos, mapa } = normalizarServicos(servicosBrutos);
       vinculos = normalizarVinculos(vinculos, servicos, mapa);
       const ag = agBrutos.map(a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, cliente_whatsapp: whatsappCanonico(a.cliente_whatsapp) }));
-      // Posts/fotos só na aba Social: painel abre leve no celular.
-      if (querSocial) posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,promovido.desc,criado_em.desc&limit=50');
-      if (posts.length) {
-        const ids = posts.map(p => p.id).join(',');
-        const [comentarios, likes] = await Promise.all([
-          sb('comentarios?post_id=in.(' + ids + ')&select=id,post_id,autor_nome,texto,criado_em&order=criado_em').catch(() => []),
-          sb('post_likes?post_id=in.(' + ids + ')&select=post_id').catch(() => []),
-        ]);
-        posts = posts.map(p => ({
-          ...p,
-          comentarios: comentarios.filter(c => c.post_id === p.id),
-          curtidas: likes.filter(l => l.post_id === p.id).length,
-        }));
+      // Posts só na aba Social, leves e paginados (sem mídia no JSON).
+      let socialMeta = { tem_mais: false, proxima_pagina: null };
+      if (querSocial) {
+        const feed = await feedSocial(b, { pagina: req.query.pagina, limite: req.query.limite || 8, fingerprint: req.query.fp });
+        posts = feed.posts; socialMeta = feed;
       }
       if (master) {
         try { resets = await sb('password_resets?usado=eq.false&expira_em=gt.' + new Date().toISOString() + '&select=telefone,codigo,expira_em,usuario_id&order=criado_em.desc&limit=20'); } catch {}
@@ -66,6 +65,7 @@ module.exports = async (req, res) => {
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
         agendamentos: visiveis, barbeiros, servicos, horarios, barbeiro_servicos: vinculos, usuarios, posts, resets,
+        social_tem_mais: socialMeta.tem_mais, social_proxima_pagina: socialMeta.proxima_pagina,
         faturamento_por_barbeiro: masterEquipe ? fat : (meuBarbeiro ? { [meuBarbeiro.id]: fat[meuBarbeiro.id] || 0 } : {}),
         faturamento_total: master ? total : (meuBarbeiro ? (fat[meuBarbeiro.id] || 0) : 0),
         faturamento_mes_por_barbeiro: masterEquipe ? fatMes : (meuBarbeiro ? { [meuBarbeiro.id]: fatMes[meuBarbeiro.id] || 0 } : {}),

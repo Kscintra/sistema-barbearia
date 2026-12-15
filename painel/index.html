@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-3">
-<link rel="preload" href="/assets/comum.js?v=20261215-3" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-4">
+<link rel="preload" href="/assets/comum.js?v=20261215-4" as="script">
 </head>
 <body>
 <header class="topo">
@@ -20,7 +20,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-3"></script>
+<script src="/assets/comum.js?v=20261215-4"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -46,7 +46,7 @@ const masterUnico = () => master() && Number(D.barbearia.limite_barbeiros) < 3;
 const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
 
-let socialCarregada = false, carregandoSocial = false;
+let socialCarregada = false, carregandoSocial = false, socialPagina = 0, socialTemMais = false, _sentinelaObs = null;
 async function carregar(forcar) {
   if (!tok) return telaLogin();
   if (!forcar && !D) {
@@ -75,7 +75,7 @@ async function carregar(forcar) {
   }
   const postsAntes = D && D.posts;
   D = normalizarDadosServicos(d);
-  if (!D.posts && postsAntes) D.posts = postsAntes;
+  if (!(D.posts || []).length && (postsAntes || []).length) D.posts = postsAntes;
   cacheGravar('painel', { ...D, posts: null });
   desenharRapido();
 }
@@ -133,7 +133,7 @@ async function entrar() {
   if (d.usuario.papel === 'dono') { storeSet('donoTok', d.token); location.href = '/dono/'; return; }
   // Salva só o usuário (nunca a senha); a sessão fica no token assinado.
   lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado, lembrar);
-  tok = d.token; storeSet('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; carregar(true);
+  tok = d.token; storeSet('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
@@ -384,15 +384,53 @@ async function trocarMinhaSenha() {
   aviso($('ms-msg'), r.ok ? 'Senha/telefone atualizados.' : d.erro, r.ok ? 'ok' : 'erro');
 }
 
-async function carregarSocialPainel() {
-  if (socialCarregada || carregandoSocial) return;
-  carregandoSocial = true;
-  const [r, d] = await api('/api/painel?social=1', null, tok);
+/* ---------- social da barbearia (leve: paginado, mídia lazy, comentários
+   sob demanda, ações atualizam só o post — sem recarregar o painel) ---------- */
+const SOCIAL_POR_PAGINA = 8;
+async function carregarSocialPainel(reiniciar) {
+  if (carregandoSocial || (!reiniciar && socialCarregada && !socialTemMais)) return;
+  if (reiniciar) { socialPagina = 0; socialTemMais = false; }
+  carregandoSocial = true; atualizarBotaoMaisPainel();
+  const url = '/api/painel?social=1&so_social=1&limite=' + SOCIAL_POR_PAGINA + '&pagina=' + socialPagina +
+    '&fp=' + encodeURIComponent(fingerprint());
+  const [r, d] = await api(url, null, tok, { timeout: 10000 });
   carregandoSocial = false;
-  if (r.ok) { D.posts = normalizarDadosServicos(d).posts || []; socialCarregada = true; if (aba === 'social') abaSocial(); }
+  if (!r.ok) { atualizarBotaoMaisPainel(); return; }
+  const novos = d.posts || [];
+  if (reiniciar || !socialCarregada) D.posts = novos;
+  else { const vistos = new Set((D.posts || []).map(x => x.id)); D.posts = (D.posts || []).concat(novos.filter(x => !vistos.has(x.id))); }
+  socialTemMais = !!d.tem_mais;
+  socialPagina = d.proxima_pagina != null ? d.proxima_pagina : socialPagina + 1;
+  socialCarregada = true;
+  if (aba === 'social') { if (reiniciar) preencherFeedPainel(); else acrescentarPostsPainel(novos); }
+  atualizarBotaoMaisPainel();
+}
+function atualizarBotaoMaisPainel() {
+  const btn = $('btn-mais-posts'); if (!btn) return;
+  btn.style.display = socialTemMais || carregandoSocial ? '' : 'none';
+  btn.disabled = carregandoSocial;
+  btn.textContent = carregandoSocial ? 'Carregando…' : 'Carregar mais posts';
+}
+function preencherFeedPainel() {
+  const feedEl = $('feed-painel'); if (!feedEl) return;
+  D.posts = ordenarPostsSocial(D.posts);
+  feedEl.innerHTML = D.posts.map(postPainelHtml).join('') || '<div class="card mut">Nenhum post ainda.</div>';
+  ativarMidiaLazy(feedEl); atualizarBotaoMaisPainel();
+}
+function acrescentarPostsPainel(novos) {
+  const feedEl = $('feed-painel'); if (!feedEl || !novos.length) return;
+  feedEl.insertAdjacentHTML('beforeend', novos.map(postPainelHtml).join(''));
+  ativarMidiaLazy(feedEl);
+}
+function observarSentinelaPainel() {
+  const sent = $('feed-sentinela'); if (!sent || !window.IntersectionObserver) return;
+  if (_sentinelaObs) _sentinelaObs.disconnect();
+  _sentinelaObs = new IntersectionObserver(e => {
+    if (e[0].isIntersecting && socialCarregada && socialTemMais && !carregandoSocial) carregarSocialPainel(false);
+  }, { rootMargin: '600px 0px' });
+  _sentinelaObs.observe(sent);
 }
 function abaSocial() {
-  if (!socialCarregada) setTimeout(carregarSocialPainel, 0);
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Social da barbearia</h2>
     <p class="mut">${masterUnico() ? 'Você é o master único: posta foto/vídeo com legenda e administra a social — fixar, destacar, editar legenda e remover posts/comentários.' : master() ? 'Você é o master com equipe: posta foto/vídeo com legenda e administra a social — fixar, destacar, editar legenda e remover posts/comentários.' : 'Você posta e comenta. Só o master fixa, destaca, edita legenda e remove posts/comentários.'}</p>
     <textarea id="sp-texto" rows="3" placeholder="Legenda do post…"></textarea>
@@ -402,33 +440,87 @@ function abaSocial() {
     <input id="sp-foto" placeholder="…ou link da foto/vídeo (opcional)" inputmode="url">
     <div id="sp-msg"></div>
     <button id="sp-publicar" style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
-  ${!socialCarregada && !(D.posts || []).length ? '<div class="card mut">Carregando posts…</div>' : ''}
-  ${(D.posts || []).map(p => `<article class="post">
-      <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
-        <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
-        ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
-        <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
-      ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-      ${midiaPostHtml(p.foto_url)}
-      <div class="mut" style="margin:8px 0">♥ ${p.curtidas || 0} curtida${(p.curtidas || 0) === 1 ? '' : 's'} · 💬 ${(p.comentarios || []).length} comentário${(p.comentarios || []).length === 1 ? '' : 's'}</div>
-      ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
-        ${master() ? `<div><button class="perigo" onclick="if(confirm('Remover este comentário?'))socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
-      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentarPainel('${p.id}',this)">Enviar</button></div>
-      ${master() ? `<div class="acoes-post">
-        <button onclick="socialAdmin('fixar','${p.id}',${!p.fixado})">${p.fixado ? 'Desfixar' : 'Fixar'}</button>
-        <button onclick="socialAdmin('promover','${p.id}',${!p.promovido})">${p.promovido ? 'Tirar destaque' : 'Destacar'}</button>
-        <button class="alt" onclick="editarLegenda('${p.id}')">Editar legenda</button>
-        <button class="perigo" onclick="if(confirm('Remover este post?'))socialAdmin('remover_post','${p.id}')">Remover post</button>
-      </div>` : ''}
-    </article>`).join('') || '<div class="card mut">Nenhum post ainda.</div>'}`;
+  <div class="linha"><span class="mut" style="flex:1">Posts da barbearia</span>
+    <button class="alt" style="flex:none;padding:8px 14px" onclick="carregarSocialPainel(true)">↻ Atualizar</button></div>
+  <div id="feed-painel">${socialCarregada ? '' : '<div class="card mut">Carregando posts…</div>'}</div>
+  <button id="btn-mais-posts" class="alt btn-mais" style="display:none" onclick="carregarSocialPainel(false)">Carregar mais posts</button>
+  <div id="feed-sentinela"></div>`;
   window.fotoPainel = null;
   ligarMidiaSocial('sp-arquivo', 'sp-previa', 'fotoPainel', 'sp-msg');
+  if (socialCarregada) preencherFeedPainel(); else setTimeout(() => carregarSocialPainel(true), 0);
+  observarSentinelaPainel();
+}
+const acharPostPainel = id => (D.posts || []).find(x => x.id === id);
+function selosPostHtml(p) {
+  return `${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}`;
+}
+function comentarioPainelHtml(c, postId) {
+  return `<div class="comentario" id="comentario-${c.id}"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
+    ${master() ? `<div><button class="perigo" onclick="if(confirm('Remover este comentário?'))socialAdmin('remover_comentario','${c.id}',undefined,undefined,'${postId}')">Remover comentário</button></div>` : ''}</div>`;
+}
+function postPainelHtml(p) {
+  const totalCom = p.comentarios_total != null ? p.comentarios_total : (p.comentarios || []).length;
+  return `<article class="post" id="post-${p.id}">
+    <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
+      <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
+      <span id="selos-${p.id}">${selosPostHtml(p)}</span>
+      <div class="mut">${dataHoraSocial(p.criado_em)}</div></div></div>
+    ${p.texto ? `<p id="texto-${p.id}">${esc(p.texto)}</p>` : `<p id="texto-${p.id}" style="display:none"></p>`}
+    ${midiaPostHtml(p)}
+    <div class="mut" id="contadores-${p.id}" style="margin:8px 0">♥ ${p.curtidas || 0} curtida${(p.curtidas || 0) === 1 ? '' : 's'} · 💬 ${totalCom} comentário${totalCom === 1 ? '' : 's'}</div>
+    <div class="acoes-post"><button id="btn-com-${p.id}" onclick="alternarComentariosPainel('${p.id}')">Comentários (${totalCom})</button></div>
+    <div id="com-${p.id}" class="comentarios-area" style="display:none">
+      <div id="com-lista-${p.id}">${(p._comentarios || []).map(c => comentarioPainelHtml(c, p.id)).join('')}</div>
+      <div id="com-mais-${p.id}"></div>
+      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentarPainel('${p.id}',this)">Enviar</button></div>
+    </div>
+    ${master() ? `<div class="acoes-post">
+      <button id="btn-fixar-${p.id}" onclick="socialAdmin('fixar','${p.id}',${!p.fixado})">${p.fixado ? 'Desfixar' : 'Fixar'}</button>
+      <button id="btn-promover-${p.id}" onclick="socialAdmin('promover','${p.id}',${!p.promovido})">${p.promovido ? 'Tirar destaque' : 'Destacar'}</button>
+      <button class="alt" onclick="editarLegenda('${p.id}')">Editar legenda</button>
+      <button class="perigo" onclick="if(confirm('Remover este post?'))socialAdmin('remover_post','${p.id}')">Remover post</button>
+    </div>` : ''}
+  </article>`;
+}
+function atualizarContadoresPainel(p) {
+  const totalCom = p.comentarios_total || 0;
+  const el = $('contadores-' + p.id);
+  if (el) el.textContent = `♥ ${p.curtidas || 0} curtida${(p.curtidas || 0) === 1 ? '' : 's'} · 💬 ${totalCom} comentário${totalCom === 1 ? '' : 's'}`;
+  const btn = $('btn-com-' + p.id); if (btn) btn.textContent = `Comentários (${totalCom})`;
+}
+async function alternarComentariosPainel(postId) {
+  const area = $('com-' + postId); if (!area) return;
+  const abrir = area.style.display === 'none';
+  area.style.display = abrir ? 'block' : 'none';
+  const p = acharPostPainel(postId);
+  if (abrir && p && !p._comCarregados) await carregarComentariosPainel(postId, true);
+}
+async function carregarComentariosPainel(postId, reiniciar) {
+  const p = acharPostPainel(postId); if (!p || p._comCarregando) return;
+  p._comCarregando = true;
+  if (reiniciar) { p._comPagina = 0; p._comentarios = []; }
+  const lista = $('com-lista-' + postId);
+  if (lista && reiniciar) lista.innerHTML = '<div class="mut">Carregando comentários…</div>';
+  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'comentarios', post_id: postId, pagina: p._comPagina || 0, limite: 30 }, tok);
+  p._comCarregando = false;
+  if (!r.ok) { if (lista) lista.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar comentários')}</div>`; return; }
+  p._comCarregados = true;
+  p._comentarios = (p._comentarios || []).concat(d.comentarios || []);
+  p._comPagina = d.proxima_pagina;
+  if (lista) lista.innerHTML = p._comentarios.map(c => comentarioPainelHtml(c, postId)).join('') || '<div class="mut">Nenhum comentário ainda.</div>';
+  const mais = $('com-mais-' + postId);
+  if (mais) mais.innerHTML = d.tem_mais ? `<button class="alt btn-mais" onclick="carregarComentariosPainel('${postId}',false)">Ver mais comentários</button>` : '';
 }
 async function postarPainel() {
   const btn = $('sp-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok, { timeout: 60000 });
-  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; } return aviso($('sp-msg'), d.erro); }
-  socialCarregada = false; cacheLimpar('painel'); carregar(true);
+  if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; }
+  if (!r.ok) return aviso($('sp-msg'), d.erro);
+  D.posts = ordenarPostsSocial([d.post].concat(D.posts || [])); socialCarregada = true;
+  $('sp-texto').value = ''; $('sp-foto').value = ''; removerMidiaSocial('sp-arquivo', 'sp-previa', 'fotoPainel');
+  aviso($('sp-msg'), 'Post publicado!', 'ok');
+  preencherFeedPainel();
+  const el = $('post-' + d.post.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function comentarPainel(postId, btn) {
   const campo = $('ct-' + postId);
@@ -436,19 +528,59 @@ async function comentarPainel(postId, btn) {
   if (!texto) return alert('Escreva o comentário');
   if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'comentar', post_id: postId, texto }, tok);
-  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; } return alert(d.erro); }
-  socialCarregada = false; cacheLimpar('painel'); carregar(true);
+  if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
+  if (!r.ok) return alert(d.erro);
+  if (campo) campo.value = '';
+  const p = acharPostPainel(postId);
+  if (p) {
+    p.comentarios_total = (p.comentarios_total || 0) + 1;
+    atualizarContadoresPainel(p);
+    if (p._comCarregados && d.comentario) {
+      p._comentarios = (p._comentarios || []).concat(d.comentario);
+      const lista = $('com-lista-' + postId);
+      if (lista) { if (p._comentarios.length === 1) lista.innerHTML = ''; lista.insertAdjacentHTML('beforeend', comentarioPainelHtml(d.comentario, postId)); }
+    }
+  }
 }
 async function editarLegenda(postId) {
-  const post = (D.posts || []).find(p => p.id === postId);
+  const post = acharPostPainel(postId);
   const texto = prompt('Legenda do post:', post ? (post.texto || '') : '');
   if (texto === null) return;
   socialAdmin('editar_texto', postId, undefined, texto);
 }
-async function socialAdmin(operacao, id, valor, texto) {
+async function socialAdmin(operacao, id, valor, texto, postId) {
   const [r, d] = await api('/api/painel', { acao: 'social_admin', operacao, id, valor, texto }, tok);
   if (!r.ok) return alert(d.erro);
-  socialCarregada = false; cacheLimpar('painel'); carregar(true);
+  // Atualiza só o post/comentário afetado, sem recarregar painel/feed.
+  if (operacao === 'remover_post') {
+    D.posts = (D.posts || []).filter(x => x.id !== id);
+    const el = $('post-' + id); if (el) el.remove();
+    if (!(D.posts || []).length) preencherFeedPainel();
+  } else if (operacao === 'remover_comentario') {
+    const el = $('comentario-' + id); if (el) el.remove();
+    const p = acharPostPainel(postId);
+    if (p) { p._comentarios = (p._comentarios || []).filter(c => c.id !== id); p.comentarios_total = Math.max(0, (p.comentarios_total || 0) - 1); atualizarContadoresPainel(p); }
+  } else {
+    const p = acharPostPainel(id); if (!p) return;
+    if (operacao === 'fixar') p.fixado = valor !== false;
+    if (operacao === 'promover') p.promovido = valor !== false;
+    if (operacao === 'editar_texto') {
+      p.texto = texto || '';
+      const el = $('texto-' + id);
+      if (el) { el.textContent = p.texto; el.style.display = p.texto ? '' : 'none'; }
+    }
+    const selos = $('selos-' + id); if (selos) selos.innerHTML = selosPostHtml(p);
+    if (operacao === 'fixar') {
+      D.posts = ordenarPostsSocial(D.posts);
+      const elPost = $('post-' + id), feedEl = $('feed-painel');
+      if (p.fixado && elPost && feedEl) feedEl.prepend(elPost); // fixado vai para o topo sem recarregar
+      else if (!p.fixado) preencherFeedPainel(); // desfixado volta para a posição da ordem
+    }
+    const bf = $('btn-fixar-' + id);
+    if (bf) { bf.textContent = p.fixado ? 'Desfixar' : 'Fixar'; bf.setAttribute('onclick', `socialAdmin('fixar','${id}',${!p.fixado})`); }
+    const bp = $('btn-promover-' + id);
+    if (bp) { bp.textContent = p.promovido ? 'Tirar destaque' : 'Destacar'; bp.setAttribute('onclick', `socialAdmin('promover','${id}',${!p.promovido})`); }
+  }
 }
 
 function abaLink() {

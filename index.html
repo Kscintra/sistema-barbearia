@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bruno Prado Barbearia — Agendamento</title>
 <style>body{margin:0;background:#0b0b0b;color:#fff;font-family:system-ui,sans-serif}.topo{position:sticky;top:0;background:#111;padding:12px 16px;display:flex;gap:12px;align-items:center}main{max-width:560px;margin:0 auto;padding:14px 14px 96px}.card{background:#171717;border:1px solid #2c2c2c;border-radius:16px;padding:16px;margin:12px 0}.bolha{max-width:86%;padding:11px 14px;border-radius:16px;background:#1f2c34}.barra{position:fixed;left:0;right:0;bottom:0;background:#111;display:flex;justify-content:space-around;padding:8px}</style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-3">
-<link rel="preload" href="/assets/comum.js?v=20261215-3" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-4">
+<link rel="preload" href="/assets/comum.js?v=20261215-4" as="script">
 </head>
 <body>
 <header class="topo topo-muse">
@@ -20,13 +20,14 @@
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
 </nav>
-<script src="/assets/comum.js?v=20261215-3"></script>
+<script src="/assets/comum.js?v=20261215-4"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
 let socialCarregada = false, carregandoSocial = false, carregando = false;
+let socialPagina = 0, socialTemMais = false, _meusPosts = null, _sentinelaObs = null;
 function telaErroCarregar(msg) {
   $('conteudo').innerHTML = `<div class="card"><div class="erro">${esc(msg || 'Não consegui carregar.')}</div>
     <button style="width:100%" onclick="carregar(true)">Tentar de novo</button></div>`;
@@ -288,19 +289,61 @@ function passoServicosPrecos() {
       <span class="preco">${money(s.preco)}</span></button>`).join('')}</div>`);
 }
 
-/* ---------- social ---------- */
-async function carregarSocial() {
-  if (socialCarregada || carregandoSocial) return;
-  carregandoSocial = true;
+/* ---------- social (leve: paginado, mídia lazy, comentários sob demanda) ---------- */
+const SOCIAL_POR_PAGINA = 8;
+const meusPostsSet = () => _meusPosts || (_meusPosts = new Set(JSON.parse(storeGet('meusPosts') || '[]')));
+async function carregarSocial(reiniciar) {
+  if (carregandoSocial || (!reiniciar && socialCarregada && !socialTemMais)) return;
+  if (reiniciar) { socialPagina = 0; socialTemMais = false; }
+  carregandoSocial = true; atualizarBotaoMais();
   const feedEl = $('feed');
-  if (feedEl && !(S.posts || []).length) feedEl.innerHTML = '<div class="card mut">Carregando posts…</div>';
-  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()) + '&social=1', null, null, { timeout: 10000 });
+  if (feedEl && reiniciar && !(S.posts || []).length) feedEl.innerHTML = '<div class="card mut">Carregando posts…</div>';
+  const url = '/api/publico?slug=' + encodeURIComponent(slugAtual()) + '&social=1&so_social=1&limite=' + SOCIAL_POR_PAGINA +
+    '&pagina=' + socialPagina + '&fp=' + encodeURIComponent(fingerprint());
+  const [r, d] = await api(url, null, null, { timeout: 10000 });
   carregandoSocial = false;
-  if (r.ok) { S.posts = d.posts || []; socialCarregada = true; if (view === 'social') telaSocial(); }
-  else if (feedEl) feedEl.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar a social')}</div><button class="alt" style="width:100%" onclick="carregarSocial()">Tentar de novo</button>`;
+  if (!r.ok) {
+    if (feedEl && reiniciar) feedEl.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar a social')}</div><button class="alt" style="width:100%" onclick="carregarSocial(true)">Tentar de novo</button>`;
+    atualizarBotaoMais(); return;
+  }
+  const novos = d.posts || [];
+  if (reiniciar || !socialCarregada) S.posts = novos;
+  else { const vistos = new Set((S.posts || []).map(x => x.id)); S.posts = (S.posts || []).concat(novos.filter(x => !vistos.has(x.id))); }
+  socialTemMais = !!d.tem_mais;
+  socialPagina = d.proxima_pagina != null ? d.proxima_pagina : socialPagina + 1;
+  socialCarregada = true;
+  if (view === 'social') {
+    if (reiniciar) preencherFeed();
+    else acrescentarPosts(novos);
+  }
+  atualizarBotaoMais();
+}
+function atualizarBotaoMais() {
+  const btn = $('btn-mais-posts'); if (!btn) return;
+  btn.style.display = socialTemMais || carregandoSocial ? '' : 'none';
+  btn.disabled = carregandoSocial;
+  btn.textContent = carregandoSocial ? 'Carregando…' : 'Carregar mais posts';
+}
+function preencherFeed() {
+  const feedEl = $('feed'); if (!feedEl) return;
+  S.posts = ordenarPostsSocial(S.posts);
+  feedEl.innerHTML = S.posts.map(postHtml).join('') || '<div class="card mut">Nenhum post ainda. Seja o primeiro!</div>';
+  ativarMidiaLazy(feedEl); atualizarBotaoMais();
+}
+function acrescentarPosts(novos) {
+  const feedEl = $('feed'); if (!feedEl || !novos.length) return;
+  feedEl.insertAdjacentHTML('beforeend', novos.map(postHtml).join(''));
+  ativarMidiaLazy(feedEl);
+}
+function observarSentinela() {
+  const sent = $('feed-sentinela'); if (!sent || !window.IntersectionObserver) return;
+  if (_sentinelaObs) _sentinelaObs.disconnect();
+  _sentinelaObs = new IntersectionObserver(e => {
+    if (e[0].isIntersecting && socialCarregada && socialTemMais && !carregandoSocial) carregarSocial(false);
+  }, { rootMargin: '600px 0px' });
+  _sentinelaObs.observe(sent);
 }
 function telaSocial() {
-  if (!socialCarregada) setTimeout(carregarSocial, 0);
   const meuNome = storeGet('socialNome') || fluxo.nome || '';
   $('conteudo').innerHTML = `
   <section class="card"><h2>Social · ${esc(S.barbearia.nome)}${S.barbearia.instagram ? ' · @' + esc(S.barbearia.instagram) : ''}</h2>
@@ -313,65 +356,119 @@ function telaSocial() {
     <div id="p-msg"></div>
     <button id="p-publicar" style="width:100%" onclick="postar()">Publicar</button>
   </section>
-  <div id="feed">${(S.posts || []).map(postHtml).join('') || '<div class="card mut">Nenhum post ainda. Seja o primeiro!</div>'}</div>`;
+  <div class="linha"><span class="mut" style="flex:1">Posts da barbearia</span>
+    <button class="alt" style="flex:none;padding:8px 14px" onclick="carregarSocial(true)">↻ Atualizar</button></div>
+  <div id="feed">${socialCarregada ? '' : '<div class="card mut">Carregando posts…</div>'}</div>
+  <button id="btn-mais-posts" class="alt btn-mais" style="display:none" onclick="carregarSocial(false)">Carregar mais posts</button>
+  <div id="feed-sentinela"></div>`;
   window.fotoSocial = null;
   ligarMidiaSocial('p-arquivo', 'p-previa', 'fotoSocial', 'p-msg');
+  if (socialCarregada) preencherFeed(); else setTimeout(() => carregarSocial(true), 0);
+  observarSentinela();
 }
+const acharPost = id => (S.posts || []).find(x => x.id === id);
+function comentarioHtml(c) { return `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}</div>`; }
 function postHtml(p) {
-  const fp = fingerprint();
-  const curtido = (p.curtido_por || []).includes(fp);
-  const meu = (JSON.parse(storeGet('meusPosts') || '[]')).includes(p.id);
+  const curtido = p.curtido != null ? p.curtido : (p.curtido_por || []).includes(fingerprint());
+  const totalCom = p.comentarios_total != null ? p.comentarios_total : (p.comentarios || []).length;
   return `<article class="post" id="post-${p.id}">
     <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
       <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
       ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
-      <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
+      <div class="mut">${dataHoraSocial(p.criado_em)}</div></div></div>
     ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-    ${midiaPostHtml(p.foto_url)}
+    ${midiaPostHtml(p)}
     <div class="acoes-post">
-      <button class="${curtido ? 'curtido' : ''}" onclick="curtir('${p.id}')">♥ ${p.curtidas || 0}</button>
-      <button onclick="$('com-${p.id}').style.display=$('com-${p.id}').style.display==='none'?'block':'none'">Comentários (${(p.comentarios || []).length})</button>
-      ${meu ? `<button class="perigo" onclick="excluirMeuPost('${p.id}')">Excluir meu post</button>` : ''}
+      <button id="curtir-${p.id}" class="${curtido ? 'curtido' : ''}" onclick="curtir('${p.id}')">♥ ${p.curtidas || 0}</button>
+      <button id="btn-com-${p.id}" onclick="alternarComentarios('${p.id}')">Comentários (${totalCom})</button>
+      ${meusPostsSet().has(p.id) ? `<button class="perigo" onclick="excluirMeuPost('${p.id}')">Excluir meu post</button>` : ''}
     </div>
-    <div id="com-${p.id}" style="display:none">
-      ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}</div>`).join('')}
+    <div id="com-${p.id}" class="comentarios-area" style="display:none">
+      <div id="com-lista-${p.id}">${(p._comentarios || []).map(comentarioHtml).join('')}</div>
+      <div id="com-mais-${p.id}"></div>
       <input id="cn-${p.id}" placeholder="Seu nome" value="${esc(storeGet('socialNome') || '')}">
-      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentar('${p.id}')">Enviar</button></div>
+      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentar('${p.id}',this)">Enviar</button></div>
     </div>
   </article>`;
 }
-async function recarregarFeed() {
-  socialCarregada = false;
-  await carregarSocial();
+async function alternarComentarios(postId) {
+  const area = $('com-' + postId); if (!area) return;
+  const abrir = area.style.display === 'none';
+  area.style.display = abrir ? 'block' : 'none';
+  const p = acharPost(postId);
+  if (abrir && p && !p._comCarregados) await carregarComentarios(postId, true);
+}
+async function carregarComentarios(postId, reiniciar) {
+  const p = acharPost(postId); if (!p || p._comCarregando) return;
+  p._comCarregando = true;
+  if (reiniciar) { p._comPagina = 0; p._comentarios = []; }
+  const lista = $('com-lista-' + postId);
+  if (lista && reiniciar) lista.innerHTML = '<div class="mut">Carregando comentários…</div>';
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'comentarios', post_id: postId, pagina: p._comPagina || 0, limite: 30 });
+  p._comCarregando = false;
+  if (!r.ok) { if (lista) lista.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar comentários')}</div>`; return; }
+  p._comCarregados = true;
+  p._comentarios = (p._comentarios || []).concat(d.comentarios || []);
+  p._comPagina = d.proxima_pagina;
+  if (lista) lista.innerHTML = p._comentarios.map(comentarioHtml).join('') || '<div class="mut">Nenhum comentário ainda.</div>';
+  const mais = $('com-mais-' + postId);
+  if (mais) mais.innerHTML = d.tem_mais ? `<button class="alt btn-mais" onclick="carregarComentarios('${postId}',false)">Ver mais comentários</button>` : '';
 }
 async function postar() {
   const nome = $('p-nome').value.trim();
   storeSet('socialNome', nome);
   const btn = $('p-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
   const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'postar', nome, texto: $('p-texto').value, foto_url: window.fotoSocial || $('p-foto').value.trim() || null, fingerprint: fingerprint() }, null, { timeout: 60000 });
-  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar'; } return aviso($('p-msg'), d.erro); }
-  const meus = JSON.parse(storeGet('meusPosts') || '[]'); meus.push(d.post.id);
-  storeSet('meusPosts', JSON.stringify(meus));
-  recarregarFeed();
+  if (btn) { btn.disabled = false; btn.textContent = 'Publicar'; }
+  if (!r.ok) return aviso($('p-msg'), d.erro);
+  meusPostsSet().add(d.post.id);
+  storeSet('meusPosts', JSON.stringify([...meusPostsSet()]));
+  // Sem recarregar o feed: entra no topo na hora.
+  S.posts = ordenarPostsSocial([d.post].concat(S.posts || [])); socialCarregada = true;
+  $('p-texto').value = ''; $('p-foto').value = ''; removerMidiaSocial('p-arquivo', 'p-previa', 'fotoSocial');
+  aviso($('p-msg'), 'Post publicado!', 'ok');
+  preencherFeed();
+  const el = $('post-' + d.post.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-async function comentar(postId) {
-  const campo = $('ct-' + postId); if (campo) campo.disabled = true;
+async function comentar(postId, btn) {
+  const campo = $('ct-' + postId);
   const nome = $('cn-' + postId).value.trim();
   storeSet('socialNome', nome);
-  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'comentar', post_id: postId, nome, texto: $('ct-' + postId).value });
-  if (!r.ok) { if (campo) campo.disabled = false; return alert(d.erro); }
-  recarregarFeed();
+  if (btn) btn.disabled = true;
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'comentar', post_id: postId, nome, texto: campo.value });
+  if (btn) btn.disabled = false;
+  if (!r.ok) return alert(d.erro);
+  campo.value = '';
+  const p = acharPost(postId);
+  if (p) {
+    p.comentarios_total = (p.comentarios_total || 0) + 1;
+    const b = $('btn-com-' + postId); if (b) b.textContent = `Comentários (${p.comentarios_total})`;
+    if (p._comCarregados && d.comentario) {
+      p._comentarios = (p._comentarios || []).concat(d.comentario);
+      const lista = $('com-lista-' + postId);
+      if (lista) { if (p._comentarios.length === 1) lista.innerHTML = ''; lista.insertAdjacentHTML('beforeend', comentarioHtml(d.comentario)); }
+    }
+  }
 }
 async function curtir(postId) {
+  const p = acharPost(postId); const btn = $('curtir-' + postId);
+  if (!p || p._curtindo) return;
+  p._curtindo = true;
+  const antes = { curtido: !!p.curtido, curtidas: p.curtidas || 0 };
+  p.curtido = !antes.curtido; p.curtidas = Math.max(0, antes.curtidas + (p.curtido ? 1 : -1));
+  if (btn) { btn.classList.toggle('curtido', p.curtido); btn.textContent = '♥ ' + p.curtidas; }
   const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'curtir', post_id: postId, fingerprint: fingerprint() });
-  if (!r.ok) return alert(d.erro);
-  recarregarFeed();
+  p._curtindo = false;
+  if (!r.ok) { Object.assign(p, antes); if (btn) { btn.classList.toggle('curtido', p.curtido); btn.textContent = '♥ ' + p.curtidas; } return alert(d.erro); }
+  if (d.curtido !== p.curtido) { p.curtidas = Math.max(0, p.curtidas + (d.curtido ? 1 : -1)); p.curtido = d.curtido; if (btn) { btn.classList.toggle('curtido', p.curtido); btn.textContent = '♥ ' + p.curtidas; } }
 }
 async function excluirMeuPost(postId) {
   if (!confirm('Excluir seu post?')) return;
   const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'excluir_meu_post', post_id: postId, fingerprint: fingerprint() });
   if (!r.ok) return alert(d.erro);
-  recarregarFeed();
+  S.posts = (S.posts || []).filter(x => x.id !== postId);
+  const el = $('post-' + postId); if (el) el.remove();
+  if (!(S.posts || []).length) preencherFeed();
 }
 
 carregar();
