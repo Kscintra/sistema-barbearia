@@ -8,22 +8,6 @@ module.exports = async (req, res) => {
     const bid = u.barbearia_id;
     const b = (await sb('barbearias?id=eq.' + bid + '&select=*'))[0];
     if (!b) return json(res, 404, { erro: 'Barbearia não encontrada' });
-    // Checagem leve para o chat decidir se mostra o botão Painel: valida a
-    // sessão no servidor (token assinado + usuário ainda ativo + mesma
-    // barbearia do link + plano ativo) sem devolver dados do painel/plano.
-    if (req.method === 'GET' && req.query && (req.query.sessao === '1' || req.query.sessao === 'true')) {
-      if (res.setHeader) res.setHeader('Cache-Control', 'private, no-store');
-      const atual = (await sb('usuarios?id=eq.' + encodeURIComponent(u.id) + '&ativo=eq.true&select=id,papel,barbearia_id'))[0];
-      if (!atual || atual.barbearia_id !== bid || !['master', 'barbeiro'].includes(atual.papel))
-        return json(res, 403, { painel: false });
-      const slugPedido = slugify(req.query.slug || b.slug);
-      if (slugPedido !== b.slug) {
-        const doLink = await barbeariaPorSlug(slugPedido);
-        if (!doLink || doLink.id !== bid) return json(res, 403, { painel: false });
-      }
-      if (!planoAtivo(b)) return json(res, 403, { painel: false, bloqueado: true });
-      return json(res, 200, { painel: true });
-    }
     if (!planoAtivo(b)) {
       const cfg = await config().catch(() => ({}));
       return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true,

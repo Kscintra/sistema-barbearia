@@ -56,10 +56,10 @@ preto/dourado/branco, responsivo para celular.
   cadastrar outros barbeiros); master com equipe — cadastra barbeiros,
   faturamento separado por barbeiro — só nos planos até 3 ou 5. Bruno Prado
   está na faixa 5: master com equipe, sem mudança.
-- Cliente não faz login: só nome e WhatsApp, e não vê botão Painel no chat.
-  O botão Painel só aparece no chat para barbeiro/master já logado neste
-  aparelho, da mesma barbearia do link e com plano ativo — a sessão é
-  validada no servidor (`/api/painel?sessao=1`), sem expor o token.
+- Cliente não faz login: só nome e WhatsApp. No link público criado no
+  painel (link da barbearia para clientes) NÃO aparece botão Painel para
+  ninguém — nem para quem tem plano/logado. O painel só é acessado pelo
+  link separado `/painel/`, por quem tem plano.
   Login do master (único no plano 1, com equipe nos planos 3/5), dos
   barbeiros e do dono, com plano ativo.
   No painel, o usuário fica salvo no celular e já vem preenchido no próximo
