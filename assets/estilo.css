@@ -145,3 +145,27 @@ body.dono .plano{background:#12162e;border-color:#39406e}body.dono .plano.atual{
 .adm-rodape{text-align:center;margin:20px 0 8px}
 body.dono .plano-card,body.dono .codigo-card,body.dono .bloqueio-hero{background:#12162e;border-color:#39406e}
 body.dono .plano-preco-grande{color:#b7a6ff}
+/* Agenda do painel: lista simples no celular */
+.agenda-topo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agenda-topo h2{margin:0}
+.agenda-topo button{flex:none;padding:9px 14px;font-size:14px}
+.agenda-filtros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 4px}
+.agenda-filtros button{background:#262626;color:#fff;border:1px solid #444;padding:12px 4px;font-size:15px}
+.agenda-filtros button.on{background:#d4af37;color:#111;border-color:#d4af37}
+.agenda-resumo{margin:8px 0 2px}
+.agenda-dia{margin:18px 0 8px;font-size:15px;color:#d4af37;text-transform:capitalize}
+.agenda-lista{display:flex;flex-direction:column}
+.agenda-item{display:grid;grid-template-columns:58px 1fr auto;gap:6px 12px;align-items:center;padding:14px 2px;border-bottom:1px solid #2a2a2a}
+.agenda-item:last-child{border-bottom:0}
+.agenda-hora{font-size:19px;font-weight:800;color:#d4af37;white-space:nowrap}
+.agenda-info{min-width:0}
+.agenda-cliente{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.agenda-meta{color:#bdbdbd;font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.agenda-item .badge{white-space:nowrap}
+.agenda-item.cancelado{opacity:.55}
+.agenda-item.cancelado .agenda-hora{color:#bdbdbd}
+.agenda-acoes{grid-column:2/-1;display:flex;gap:8px;margin-top:4px}
+.agenda-acoes>*{flex:1;padding:11px 8px;font-size:15px}
+.agenda-vazio{padding:18px 0 8px;text-align:center}
+.agenda-anteriores{margin-top:18px;border-top:1px solid #2a2a2a;padding-top:12px}
+.agenda-anteriores summary{cursor:pointer;color:#bdbdbd;font-weight:700;padding:6px 0}

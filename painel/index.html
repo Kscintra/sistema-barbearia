@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-5">
-<link rel="preload" href="/assets/comum.js?v=20261215-5" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-6">
+<link rel="preload" href="/assets/comum.js?v=20261215-6" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-5"></script>
+<script src="/assets/comum.js?v=20261215-6"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -157,23 +157,66 @@ function desenhar() {
   ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, social: abaSocial, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
 }
 
+/* Agenda simples no celular: filtro Hoje/Amanhã/Todos, lista limpa
+   agrupada por dia (horário · cliente · serviço · barbeiro · status). */
+let agendaFiltro = 'hoje';
+const dataISOlocal = (dias = 0) => {
+  const d = new Date(); d.setDate(d.getDate() + dias);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+const dataAg = a => String(a.data || '').slice(0, 10);
+function rotuloDia(iso) {
+  if (iso === dataISOlocal(0)) return 'Hoje · ' + fmtData(iso);
+  if (iso === dataISOlocal(1)) return 'Amanhã · ' + fmtData(iso);
+  const d = new Date(iso + 'T12:00:00');
+  return (isNaN(d) ? fmtData(iso) : DIAS[d.getDay()] + ' · ' + fmtData(iso));
+}
 function abaAgenda() {
-  const hoje = new Date().toISOString().slice(0, 10);
-  const lista = [...D.agendamentos].sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario));
-  const futuros = lista.filter(a => String(a.data).slice(0, 10) >= hoje);
-  const passados = lista.filter(a => String(a.data).slice(0, 10) < hoje).reverse();
-  const item = a => `<div class="item" id="ag-${a.id}">
-      <b>${fmtData(a.data)} às ${fmtHora(a.horario)}</b> · ${esc(nomeServico(a.servico_id))} · ${money(a.preco)}<br>
-      ${esc(a.cliente_nome)} (${esc(a.cliente_whatsapp)}) · Barbeiro: ${esc(nomeBarbeiro(a.barbeiro_id))} ·
-      <span class="badge ${a.status === 'confirmado' ? '' : 'cliente'}">${a.status === 'confirmado' ? 'Confirmado' : 'Cancelado'}</span>
-      ${a.status === 'confirmado' ? `<div class="linha" style="margin-top:8px">
-        <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar agendamento</button>
-        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp do cliente</a></div>` : ''}
+  const hoje = dataISOlocal(0), amanha = dataISOlocal(1);
+  const lista = [...(D.agendamentos || [])].sort((a, b) =>
+    (dataAg(a) + fmtHora(a.horario)).localeCompare(dataAg(b) + fmtHora(b.horario)));
+  const futuros = lista.filter(a => dataAg(a) >= hoje);
+  const anteriores = lista.filter(a => dataAg(a) < hoje).reverse();
+  const visiveis = agendaFiltro === 'hoje' ? futuros.filter(a => dataAg(a) === hoje)
+    : agendaFiltro === 'amanha' ? futuros.filter(a => dataAg(a) === amanha)
+    : futuros;
+  const confirmados = visiveis.filter(a => a.status === 'confirmado').length;
+  const item = a => {
+    const cancelado = a.status !== 'confirmado';
+    return `<div class="agenda-item${cancelado ? ' cancelado' : ''}" id="ag-${a.id}">
+      <div class="agenda-hora">${fmtHora(a.horario) || '—'}</div>
+      <div class="agenda-info">
+        <div class="agenda-cliente">${esc(a.cliente_nome || 'Cliente')}</div>
+        <div class="agenda-meta">${esc(nomeServico(a.servico_id))} · ${esc(nomeBarbeiro(a.barbeiro_id))}</div>
+        <div class="agenda-meta">${money(a.preco)}</div>
+      </div>
+      <span class="badge ${cancelado ? 'cliente' : ''}" id="ag-status-${a.id}">${cancelado ? 'Cancelado' : 'Confirmado'}</span>
+      ${cancelado ? '' : `<div class="agenda-acoes" id="ag-acoes-${a.id}">
+        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp</a>
+        <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar</button>
+      </div>`}
     </div>`;
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Agenda ${master() ? 'da barbearia' : 'minha'}</h2>
-    <button class="alt" onclick="atualizarAgenda(this)">Atualizar</button>
-    <h3>Próximos</h3>${futuros.map(item).join('') || '<p class="mut">Nenhum agendamento futuro.</p>'}
-    <h3>Anteriores</h3>${passados.slice(0, 30).map(item).join('') || '<p class="mut">Nenhum.</p>'}
+  };
+  const porDia = itens => {
+    const dias = [...new Set(itens.map(dataAg))];
+    return dias.map(dia => `<h3 class="agenda-dia">${rotuloDia(dia)}</h3>
+      <div class="agenda-lista">${itens.filter(a => dataAg(a) === dia).map(item).join('')}</div>`).join('');
+  };
+  const filtro = (id, txt, n) => `<button class="${agendaFiltro === id ? 'on' : ''}" onclick="agendaFiltro='${id}';abaAgenda()">${txt}${n ? ' (' + n + ')' : ''}</button>`;
+  const vazio = agendaFiltro === 'hoje' ? 'Nenhum agendamento hoje.'
+    : agendaFiltro === 'amanha' ? 'Nenhum agendamento amanhã.' : 'Nenhum agendamento próximo.';
+  $('aba-conteudo').innerHTML = `<section class="card agenda">
+    <div class="agenda-topo"><h2>Agenda ${master() ? 'da barbearia' : 'minha'}</h2>
+      <button class="alt" onclick="atualizarAgenda(this)">↻ Atualizar</button></div>
+    <div class="agenda-filtros">
+      ${filtro('hoje', 'Hoje', futuros.filter(a => dataAg(a) === hoje).length)}
+      ${filtro('amanha', 'Amanhã', futuros.filter(a => dataAg(a) === amanha).length)}
+      ${filtro('todos', 'Todos', futuros.length)}
+    </div>
+    <p class="mut agenda-resumo" data-total="${visiveis.length}" data-confirmados="${confirmados}">${visiveis.length} agendamento(s) · ${confirmados} confirmado(s)</p>
+    ${visiveis.length ? porDia(visiveis) : `<p class="mut agenda-vazio">${vazio}</p>`}
+    ${agendaFiltro === 'todos' && anteriores.length ? `<details class="agenda-anteriores">
+      <summary>Anteriores (${anteriores.length})</summary>${porDia(anteriores.slice(0, 30))}</details>` : ''}
   </section>`;
 }
 async function atualizarAgenda(btn) {
@@ -185,18 +228,24 @@ async function cancelarAg(id, btn) {
   const restaurar = botaoOcupado(btn, 'Cancelando…');
   try {
     const [r, d] = await api('/api/painel', { acao: 'cancelar_agendamento', id }, tok);
-    if (!r.ok) { restaurar('Cancelar agendamento'); return alert(d.erro || 'Não consegui cancelar. Atualize a agenda e tente de novo.'); }
-    restaurar('Cancelado ✓', true);
+    if (!r.ok) { restaurar('Cancelar'); return alert(d.erro || 'Não consegui cancelar. Atualize a agenda e tente de novo.'); }
     cacheLimpar('painel');
-    // Resposta imediata na tela, sem esperar recarregar o painel inteiro.
     const ag = D.agendamentos.find(a => a.id === id);
     if (ag) ag.status = 'cancelado';
-    const item = $('ag-' + id);
-    if (item) item.insertAdjacentHTML('beforeend', `<div class="ok" style="margin-top:8px">${esc(d.mensagem || 'Agendamento cancelado. Horário livre.')}
-      ${d.link_whatsapp_cliente ? `<div class="opcoes"><a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Avisar o cliente no WhatsApp</a></div>` : ''}</div>`);
-    if (btn) btn.remove();
+    // Atualiza só o item na tela: status vira Cancelado e sobra o aviso ao cliente.
+    const item = $('ag-' + id), status = $('ag-status-' + id), acoes = $('ag-acoes-' + id);
+    if (item) item.classList.add('cancelado');
+    if (status) { status.textContent = 'Cancelado'; status.classList.add('cliente'); }
+    if (acoes) acoes.innerHTML = d.link_whatsapp_cliente
+      ? `<a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Avisar o cliente no WhatsApp</a>` : '';
+    const resumo = document.querySelector('.agenda-resumo');
+    if (resumo) { // reconta sem recarregar (o botão de avisar continua no item)
+      const conf = Math.max(0, Number(resumo.dataset.confirmados || 0) - 1);
+      resumo.dataset.confirmados = conf;
+      resumo.textContent = resumo.dataset.total + ' agendamento(s) · ' + conf + ' confirmado(s)';
+    }
   } catch (e) {
-    restaurar('Cancelar agendamento');
+    restaurar('Cancelar');
     alert('Não consegui cancelar. Tente de novo.');
   }
 }
