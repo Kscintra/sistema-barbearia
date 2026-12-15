@@ -22,7 +22,10 @@ preto/dourado/branco, responsivo para celular.
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
   com equipe até o limite da faixa (máx. 5), horários/serviços próprios de
-  cada barbeiro, social (master administra), Meu link, esqueci minha senha;
+  cada barbeiro, aba Social da barbearia (master posta foto/vídeo com
+  legenda, fixa, destaca, edita legenda, remove posts/comentários e vê
+  curtidas/comentários; barbeiro comum só posta e comenta), Meu link,
+  esqueci minha senha;
   master edita nome/WhatsApp/Instagram da própria barbearia em
   “Meus horários e serviços” — reflete no chatbot/social/mensagens,
   gera slug/link novo e o slug antigo continua resolvendo (alias em

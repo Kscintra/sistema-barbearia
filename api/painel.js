@@ -37,11 +37,18 @@ module.exports = async (req, res) => {
       vinculos = normalizarVinculos(vinculos, servicos, mapa);
       const ag = agBrutos.map(a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, cliente_whatsapp: whatsappCanonico(a.cliente_whatsapp) }));
       // Posts/fotos só na aba Social: painel abre leve no celular.
-      if (querSocial) posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,criado_em.desc&limit=50');
+      if (querSocial) posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,promovido.desc,criado_em.desc&limit=50');
       if (posts.length) {
         const ids = posts.map(p => p.id).join(',');
-        const comentarios = await sb('comentarios?post_id=in.(' + ids + ')&select=*&order=criado_em').catch(() => []);
-        posts = posts.map(p => ({ ...p, comentarios: comentarios.filter(c => c.post_id === p.id) }));
+        const [comentarios, likes] = await Promise.all([
+          sb('comentarios?post_id=in.(' + ids + ')&select=id,post_id,autor_nome,texto,criado_em&order=criado_em').catch(() => []),
+          sb('post_likes?post_id=in.(' + ids + ')&select=post_id').catch(() => []),
+        ]);
+        posts = posts.map(p => ({
+          ...p,
+          comentarios: comentarios.filter(c => c.post_id === p.id),
+          curtidas: likes.filter(l => l.post_id === p.id).length,
+        }));
       }
       if (master) {
         try { resets = await sb('password_resets?usado=eq.false&expira_em=gt.' + new Date().toISOString() + '&select=telefone,codigo,expira_em,usuario_id&order=criado_em.desc&limit=20'); } catch {}
@@ -223,12 +230,23 @@ module.exports = async (req, res) => {
     }
 
     if (d.acao === 'social_admin') {
-      if (!master) return json(res, 403, { erro: 'Só o master administra a social' });
-      if (!uuidOk(d.id)) return json(res, 400, { erro: 'Post inválido' });
-      if (d.operacao === 'remover_post') await sb('posts?id=eq.' + d.id + '&barbearia_id=eq.' + bid, { method: 'DELETE' });
-      else if (d.operacao === 'remover_comentario') await sb('comentarios?id=eq.' + d.id, { method: 'DELETE' });
-      else if (d.operacao === 'fixar') await sb('posts?id=eq.' + d.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ fixado: d.valor !== false }) });
-      else if (d.operacao === 'promover') await sb('posts?id=eq.' + d.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ promovido: d.valor !== false }) });
+      if (!master) return json(res, 403, { erro: 'Só o master administra a social. Barbeiro comum só posta e comenta.' });
+      if (!uuidOk(d.id)) return json(res, 400, { erro: 'Post/comentário inválido' });
+      if (d.operacao === 'remover_comentario') {
+        // Só remove comentário de post desta barbearia.
+        const c = (await sb('comentarios?id=eq.' + d.id + '&select=id,post_id'))[0];
+        if (!c) return json(res, 404, { erro: 'Comentário não encontrado' });
+        const p = (await sb('posts?id=eq.' + c.post_id + '&barbearia_id=eq.' + bid + '&select=id'))[0];
+        if (!p) return json(res, 403, { erro: 'Comentário de outra barbearia' });
+        await sb('comentarios?id=eq.' + c.id, { method: 'DELETE' });
+        return json(res, 200, { ok: true, mensagem: 'Comentário removido.' });
+      }
+      const post = (await sb('posts?id=eq.' + d.id + '&barbearia_id=eq.' + bid + '&select=id'))[0];
+      if (!post) return json(res, 404, { erro: 'Post não encontrado nesta barbearia' });
+      if (d.operacao === 'remover_post') await sb('posts?id=eq.' + post.id + '&barbearia_id=eq.' + bid, { method: 'DELETE' });
+      else if (d.operacao === 'fixar') await sb('posts?id=eq.' + post.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ fixado: d.valor !== false }) });
+      else if (d.operacao === 'promover') await sb('posts?id=eq.' + post.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ promovido: d.valor !== false }) });
+      else if (d.operacao === 'editar_texto') await sb('posts?id=eq.' + post.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ texto: String(d.texto || '').slice(0, 1000) }) });
       else return json(res, 400, { erro: 'Operação inválida' });
       return json(res, 200, { ok: true });
     }

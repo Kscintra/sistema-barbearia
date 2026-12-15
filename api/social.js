@@ -45,11 +45,15 @@ module.exports = async (req, res) => {
     if (d.acao === 'comentar') {
       if (!nome) return json(res, 400, { erro: 'Informe seu nome para comentar' });
       if (!uuidOk(d.post_id) || !String(d.texto || '').trim()) return json(res, 400, { erro: 'Escreva o comentário' });
-      const r = await sb('comentarios', { method: 'POST', body: JSON.stringify({ post_id: d.post_id, autor_nome: nome, texto: String(d.texto).slice(0, 500) }) });
+      const post = (await sb('posts?id=eq.' + d.post_id + '&barbearia_id=eq.' + b.id + '&select=id'))[0];
+      if (!post) return json(res, 404, { erro: 'Post não encontrado nesta barbearia' });
+      const r = await sb('comentarios', { method: 'POST', body: JSON.stringify({ post_id: post.id, autor_nome: nome, texto: String(d.texto).slice(0, 500) }) });
       return json(res, 201, { ok: true, comentario: r[0] });
     }
     if (d.acao === 'curtir') {
       if (!uuidOk(d.post_id) || !d.fingerprint) return json(res, 400, { erro: 'Post inválido' });
+      const postCurtir = (await sb('posts?id=eq.' + d.post_id + '&barbearia_id=eq.' + b.id + '&select=id'))[0];
+      if (!postCurtir) return json(res, 404, { erro: 'Post não encontrado nesta barbearia' });
       const existente = await sb('post_likes?post_id=eq.' + d.post_id + '&fingerprint=eq.' + encodeURIComponent(d.fingerprint) + '&select=id');
       if (existente.length) {
         await sb('post_likes?id=eq.' + existente[0].id, { method: 'DELETE' });

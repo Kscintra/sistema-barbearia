@@ -393,9 +393,9 @@ async function carregarSocialPainel() {
 }
 function abaSocial() {
   if (!socialCarregada) setTimeout(carregarSocialPainel, 0);
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
-    <p class="mut">${masterUnico() ? 'Você é o master único: pode remover, fixar e promover posts.' : master() ? 'Você é o master com equipe: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
-    <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Social da barbearia</h2>
+    <p class="mut">${masterUnico() ? 'Você é o master único: posta foto/vídeo com legenda e administra a social — fixar, destacar, editar legenda e remover posts/comentários.' : master() ? 'Você é o master com equipe: posta foto/vídeo com legenda e administra a social — fixar, destacar, editar legenda e remover posts/comentários.' : 'Você posta e comenta. Só o master fixa, destaca, edita legenda e remove posts/comentários.'}</p>
+    <textarea id="sp-texto" rows="3" placeholder="Legenda do post…"></textarea>
     <label class="foto-upload" for="sp-arquivo">📷🎬 Adicionar foto ou vídeo<small>Foto da galeria/câmera ou vídeo curto até 30s e 2 MB (MP4/WebM)</small></label>
     <input id="sp-arquivo" class="foto-arquivo" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v">
     <div id="sp-previa"></div>
@@ -410,11 +410,14 @@ function abaSocial() {
         <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
       ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
       ${midiaPostHtml(p.foto_url)}
+      <div class="mut" style="margin:8px 0">♥ ${p.curtidas || 0} curtida${(p.curtidas || 0) === 1 ? '' : 's'} · 💬 ${(p.comentarios || []).length} comentário${(p.comentarios || []).length === 1 ? '' : 's'}</div>
       ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
-        ${master() ? `<div><button class="perigo" onclick="socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
+        ${master() ? `<div><button class="perigo" onclick="if(confirm('Remover este comentário?'))socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
+      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentarPainel('${p.id}',this)">Enviar</button></div>
       ${master() ? `<div class="acoes-post">
         <button onclick="socialAdmin('fixar','${p.id}',${!p.fixado})">${p.fixado ? 'Desfixar' : 'Fixar'}</button>
-        <button onclick="socialAdmin('promover','${p.id}',${!p.promovido})">${p.promovido ? 'Tirar destaque' : 'Promover'}</button>
+        <button onclick="socialAdmin('promover','${p.id}',${!p.promovido})">${p.promovido ? 'Tirar destaque' : 'Destacar'}</button>
+        <button class="alt" onclick="editarLegenda('${p.id}')">Editar legenda</button>
         <button class="perigo" onclick="if(confirm('Remover este post?'))socialAdmin('remover_post','${p.id}')">Remover post</button>
       </div>` : ''}
     </article>`).join('') || '<div class="card mut">Nenhum post ainda.</div>'}`;
@@ -427,8 +430,23 @@ async function postarPainel() {
   if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; } return aviso($('sp-msg'), d.erro); }
   socialCarregada = false; cacheLimpar('painel'); carregar(true);
 }
-async function socialAdmin(operacao, id, valor) {
-  const [r, d] = await api('/api/painel', { acao: 'social_admin', operacao, id, valor }, tok);
+async function comentarPainel(postId, btn) {
+  const campo = $('ct-' + postId);
+  const texto = campo ? campo.value.trim() : '';
+  if (!texto) return alert('Escreva o comentário');
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'comentar', post_id: postId, texto }, tok);
+  if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; } return alert(d.erro); }
+  socialCarregada = false; cacheLimpar('painel'); carregar(true);
+}
+async function editarLegenda(postId) {
+  const post = (D.posts || []).find(p => p.id === postId);
+  const texto = prompt('Legenda do post:', post ? (post.texto || '') : '');
+  if (texto === null) return;
+  socialAdmin('editar_texto', postId, undefined, texto);
+}
+async function socialAdmin(operacao, id, valor, texto) {
+  const [r, d] = await api('/api/painel', { acao: 'social_admin', operacao, id, valor, texto }, tok);
   if (!r.ok) return alert(d.erro);
   socialCarregada = false; cacheLimpar('painel'); carregar(true);
 }
