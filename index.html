@@ -4,12 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bruno Prado Barbearia — Agendamento</title>
 <link rel="stylesheet" href="/assets/estilo.css">
+<link rel="preload" href="/assets/comum.js" as="script">
 </head>
 <body>
 <header class="topo">
   <div class="avatar">BP</div>
   <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub">Jaú/SP · @brunoprado_barbearia</div></div>
-  <div class="acoes"><a class="btn alt" href="/dono/">Painel do Dono</a></div>
+  <div class="acoes"><a class="btn alt" href="/dono/">Painel ADM</a></div>
 </header>
 <main>
   <div id="banner"></div>
@@ -28,17 +29,33 @@ let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: localStorage.getItem('clienteNome') || '', whatsapp: localStorage.getItem('clienteWhats') || '', mesOffset: 0 };
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
-async function carregar() {
+let socialCarregada = false, carregandoSocial = false;
+async function carregar(forcar) {
+  const chaveCache = 'publico:' + slugAtual();
+  if (!forcar && !S) {
+    const emCache = cacheLer(chaveCache, 45000);
+    if (emCache) { S = normalizarDadosServicos(emCache); socialCarregada = false; aplicarDados(); }
+  }
   const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
-  if (!r.ok) { $('conteudo').innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar')}</div>`; return; }
-  S = d;
+  if (!r.ok) {
+    if (!S) $('conteudo').innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar')}</div>`;
+    return;
+  }
+  const postsAntes = S && S.posts;
+  S = normalizarDadosServicos(d);
+  if (!S.posts && postsAntes) S.posts = postsAntes;
+  cacheGravar(chaveCache, { ...S, posts: null });
+  aplicarDados();
+}
+function aplicarDados() {
   $('nome-barbearia').textContent = S.barbearia.nome;
   document.title = S.barbearia.nome + ' — Agendamento';
   if (S.ativo && S.dias_restantes != null && S.dias_restantes <= 7)
     $('banner').innerHTML = `<div class="aviso">Seu plano vence em ${S.dias_restantes} dia(s). Renove para não bloquear. <button class="alt" onclick="telaBloqueio(true)">Renovar plano</button></div>`;
   else $('banner').innerHTML = '';
   if (!S.ativo) return telaBloqueio(false);
-  ir(view);
+  const noMeioDoFluxo = view === 'chat' && $('chat') && (fluxo.servico || fluxo.barbeiro || fluxo.data);
+  if (!noMeioDoFluxo) ir(view);
 }
 function ir(v) {
   view = v;
@@ -66,8 +83,8 @@ function telaBloqueio(renovando) {
     <button class="alt" onclick="aplicarCodigo()">Aplicar código</button>
     <div id="bloqueio-msg"></div>
     <p class="mut" style="margin-top:14px">Já pagou? Envie o comprovante:
-      <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do dono</a></p>
-    <p><a href="/dono/">Painel do Dono</a></p>
+      <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do ADM</a></p>
+    <p><a href="/dono/">Painel ADM</a></p>
   </section>`;
 }
 async function pagarPix(limite, plano) {
@@ -114,7 +131,7 @@ function servicosDoBarbeiro(barbeiroId) {
   const vincs = (S.barbeiro_servicos || []).filter(v => v.barbeiro_id === barbeiroId);
   if (!vincs.length) return S.servicos;
   return S.servicos.filter(s => vincs.some(v => v.servico_id === s.id && v.ativo !== false))
-    .map(s => { const v = vincs.find(x => x.servico_id === s.id); return { ...s, preco: v.preco != null ? v.preco : s.preco, duracao_min: v.duracao_min || s.duracao_min }; });
+    .map(s => { const v = vincs.find(x => x.servico_id === s.id); const real = SERVICOS_REAIS.some(([n]) => chaveServico(n) === chaveServico(s.nome)); return { ...s, preco: real ? s.preco : (v.preco != null ? v.preco : s.preco), duracao_min: v.duracao_min || s.duracao_min }; });
 }
 function barbeirosDoServico(servicoId) {
   return S.barbeiros.filter(b => servicosDoBarbeiro(b.id).some(s => s.id === servicoId));
@@ -205,44 +222,71 @@ function resumo() {
       <div class="linha"><button onclick="confirmar(this)">Confirmar agendamento</button>
       <button class="alt" onclick="telaChat()">Recomeçar</button></div></div>`);
 }
+let confirmando = false;
 async function confirmar(btn) {
-  btn.disabled = true; btn.textContent = 'Confirmando…';
-  const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: fluxo.whatsapp, servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario });
-  if (!r.ok) { btn.disabled = false; btn.textContent = 'Confirmar agendamento'; return aviso($('r-msg'), d.erro); }
-  empurrar(bolha(`Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}`) + `
-    <div class="opcoes">
-      <a class="btn" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Enviar no WhatsApp da barbearia</a>
-      <a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Receber confirmação no meu WhatsApp</a>
-      <button class="alt" onclick="telaChat()">Novo agendamento</button>
-    </div>`);
-  const [r2, d2] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
-  if (r2.ok) S = d2;
+  if (confirmando) return;
+  confirmando = true;
+  const restaurar = botaoOcupado(btn, 'Confirmando…');
+  try {
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: whatsappCanonico(fluxo.whatsapp), servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario });
+    if (!r.ok) { restaurar('Confirmar agendamento'); return aviso($('r-msg'), d.erro || 'Não consegui confirmar. Tente de novo.'); }
+    restaurar('Confirmado ✓', true);
+    cacheLimpar('publico:');
+    empurrar(bolha(`Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}`) + `
+      <div class="opcoes">
+        <a class="btn" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Enviar no WhatsApp da barbearia</a>
+        <a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Receber confirmação no meu WhatsApp</a>
+        <button class="alt" onclick="telaChat()">Novo agendamento</button>
+      </div>`);
+    // Atualiza horários em segundo plano, sem segurar a tela de sucesso.
+    api('/api/publico?slug=' + encodeURIComponent(slugAtual())).then(([r2, d2]) => {
+      if (r2.ok) { const posts = S && S.posts; S = normalizarDadosServicos(d2); if (!S.posts) S.posts = posts; }
+    });
+  } finally { confirmando = false; }
 }
+let consultaSeq = 0;
 function passoConsultar(cancelar) {
+  const n = ++consultaSeq;
   empurrar(bolha(cancelar ? 'Cancelar agendamento' : 'Consultar agendamento', 'eu') +
     bolha('Me passa seu WhatsApp para eu localizar:') + `<div class="card" style="margin:4px 0">
-      <input id="q-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}">
-      <div id="q-msg"></div>
-      <button style="width:100%" onclick="consultar(${!!cancelar})">${cancelar ? 'Buscar para cancelar' : 'Consultar'}</button>
-      <div id="q-lista"></div></div>`);
+      <input id="q-whats-${n}" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel" value="${esc(fluxo.whatsapp)}">
+      <div id="q-msg-${n}"></div>
+      <button style="width:100%" onclick="consultar(${!!cancelar},${n},this)">${cancelar ? 'Buscar para cancelar' : 'Consultar'}</button>
+      <div id="q-lista-${n}"></div></div>`);
+  setTimeout(() => { const el = $('q-whats-' + n); if (el) el.focus({ preventScroll: true }); }, 50);
 }
-async function consultar(cancelar) {
-  const whats = $('q-whats').value.trim();
-  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'consultar', whatsapp: whats });
-  if (!r.ok) return aviso($('q-msg'), d.erro);
-  if (!d.agendamentos.length) { $('q-lista').innerHTML = '<p class="mut">Nenhum agendamento confirmado para esse WhatsApp.</p>'; return; }
-  $('q-lista').innerHTML = d.agendamentos.map(a => `<div class="item">
-      <b>${esc(a.servico_nome)}</b> com ${esc(a.barbeiro_nome)}<br>${fmtData(a.data)} às ${fmtHora(a.horario)} · ${money(a.preco)}
-      ${cancelar ? `<div style="margin-top:8px"><button class="perigo" onclick="cancelarAg('${a.id}','${esc(whats)}')">Cancelar este agendamento</button></div>` : ''}
-    </div>`).join('');
+async function consultar(cancelar, n, btn) {
+  const whats = whatsappCanonico($('q-whats-' + n).value);
+  const restaurar = botaoOcupado(btn, 'Buscando…');
+  try {
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'consultar', whatsapp: whats });
+    if (!r.ok) return aviso($('q-msg-' + n), d.erro || 'Não consegui buscar. Tente de novo.');
+    fluxo.whatsapp = whats; localStorage.setItem('clienteWhats', whats);
+    aviso($('q-msg-' + n), '');
+    if (!d.agendamentos.length) { $('q-lista-' + n).innerHTML = '<p class="mut">Nenhum agendamento confirmado para esse WhatsApp. Confira o DDD e o número.</p>'; return; }
+    $('q-lista-' + n).innerHTML = d.agendamentos.map(a => `<div class="item" id="ag-${a.id}">
+        <b>${esc(a.servico_nome)}</b> com ${esc(a.barbeiro_nome)}<br>${fmtData(a.data)} às ${fmtHora(a.horario)} · ${money(a.preco)}
+        ${cancelar ? `<div style="margin-top:8px"><button class="perigo" onclick="cancelarAg('${a.id}','${whats}',${n},this)">Cancelar este agendamento</button></div>` : ''}
+      </div>`).join('');
+  } finally { restaurar(); }
 }
-async function cancelarAg(id, whats) {
-  if (!confirm('Cancelar este agendamento?')) return;
-  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'cancelar', whatsapp: whats, id });
-  if (!r.ok) return aviso($('q-msg'), d.erro);
-  $('q-lista').innerHTML = `<div class="ok">Agendamento cancelado.</div>
-    <div class="opcoes"><a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Avisar a barbearia no WhatsApp</a>
-    <button class="alt" onclick="telaChat()">Voltar</button></div>`;
+async function cancelarAg(id, whats, n, btn) {
+  if (!confirm('Cancelar este agendamento? O horário fica livre.')) return;
+  const restaurar = botaoOcupado(btn, 'Cancelando…');
+  try {
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'cancelar', whatsapp: whats, id });
+    if (!r.ok) { restaurar('Cancelar este agendamento'); return aviso($('q-msg-' + n), d.erro || 'Não consegui cancelar. Tente de novo.'); }
+    restaurar('Cancelado ✓', true);
+    cacheLimpar('publico:');
+    const item = $('ag-' + id);
+    if (item) item.innerHTML = `<div class="ok">${esc(d.mensagem || 'Agendamento cancelado. Horário livre.')}</div>
+      ${d.link_whatsapp_barbearia ? `<div class="opcoes"><a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Avisar a barbearia no WhatsApp</a></div>` : ''}`;
+    // Libera o horário na tela sem recarregar tudo.
+    if (S && Array.isArray(S.ocupados)) S.ocupados = S.ocupados.filter(o => o.id !== id);
+  } catch (e) {
+    restaurar('Cancelar este agendamento');
+    aviso($('q-msg-' + n), 'Não consegui cancelar. Tente de novo.');
+  }
 }
 
 /* ---------- serviços ---------- */
@@ -255,7 +299,18 @@ function telaServicos() {
 }
 
 /* ---------- social ---------- */
+async function carregarSocial() {
+  if (socialCarregada || carregandoSocial) return;
+  carregandoSocial = true;
+  const feedEl = $('feed');
+  if (feedEl && !(S.posts || []).length) feedEl.innerHTML = '<div class="card mut">Carregando posts…</div>';
+  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()) + '&social=1');
+  carregandoSocial = false;
+  if (r.ok) { S.posts = d.posts || []; socialCarregada = true; if (view === 'social') telaSocial(); }
+  else if (feedEl) feedEl.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar a social')}</div>`;
+}
 function telaSocial() {
+  if (!socialCarregada) setTimeout(carregarSocial, 0);
   const meuNome = localStorage.getItem('socialNome') || fluxo.nome || '';
   $('conteudo').innerHTML = `
   <section class="card"><h2>Social · @brunoprado_barbearia</h2>
@@ -282,7 +337,7 @@ function postHtml(p) {
       ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
       <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
     ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-    ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy">` : ''}
+    ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy" decoding="async">` : ''}
     <div class="acoes-post">
       <button class="${curtido ? 'curtido' : ''}" onclick="curtir('${p.id}')">♥ ${p.curtidas || 0}</button>
       <button onclick="$('com-${p.id}').style.display=$('com-${p.id}').style.display==='none'?'block':'none'">Comentários (${(p.comentarios || []).length})</button>
@@ -296,8 +351,8 @@ function postHtml(p) {
   </article>`;
 }
 async function recarregarFeed() {
-  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
-  if (r.ok) { S = d; if (view === 'social') telaSocial(); }
+  socialCarregada = false;
+  await carregarSocial();
 }
 async function postar() {
   const nome = $('p-nome').value.trim();
@@ -310,10 +365,11 @@ async function postar() {
   recarregarFeed();
 }
 async function comentar(postId) {
+  const campo = $('ct-' + postId); if (campo) campo.disabled = true;
   const nome = $('cn-' + postId).value.trim();
   localStorage.setItem('socialNome', nome);
   const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'comentar', post_id: postId, nome, texto: $('ct-' + postId).value });
-  if (!r.ok) return alert(d.erro);
+  if (!r.ok) { if (campo) campo.disabled = false; return alert(d.erro); }
   recarregarFeed();
 }
 async function curtir(postId) {

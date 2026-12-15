@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
 <link rel="stylesheet" href="/assets/estilo.css">
+<link rel="preload" href="/assets/comum.js" as="script">
 </head>
 <body>
 <header class="topo">
@@ -11,7 +12,7 @@
   <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master e barbeiros</div></div>
   <div class="acoes">
     <a class="btn alt" href="/">Site do cliente</a>
-    <a class="btn alt" href="/dono/">Painel do Dono</a>
+    <a class="btn alt" href="/dono/">Painel ADM</a>
     <button class="alt" id="btn-sair" style="display:none" onclick="sair()">Sair</button>
   </div>
 </header>
@@ -27,14 +28,25 @@ const master = () => D && D.usuario.papel === 'master';
 const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
 
-async function carregar() {
+let socialCarregada = false, carregandoSocial = false;
+async function carregar(forcar) {
   if (!tok) return telaLogin();
+  if (!forcar && !D) {
+    const emCache = cacheLer('painel', 30000);
+    if (emCache) { D = normalizarDadosServicos(emCache); desenharRapido(); }
+  }
   const [r, d] = await api('/api/painel', null, tok);
   if (!r.ok) {
     if (d.bloqueado) { $('conteudo').innerHTML = `<div class="erro">Plano inativo. Renove para continuar.</div><p><a class="btn" href="/">Renovar plano</a></p>`; return; }
     tok = ''; localStorage.removeItem('tok'); return telaLogin(d.erro);
   }
-  D = d;
+  const postsAntes = D && D.posts;
+  D = normalizarDadosServicos(d);
+  if (!D.posts && postsAntes) D.posts = postsAntes;
+  cacheGravar('painel', { ...D, posts: null });
+  desenharRapido();
+}
+function desenharRapido() {
   $('btn-sair').style.display = '';
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
   $('subtitulo').textContent = `${D.usuario.nome} (${master() ? 'master' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
@@ -42,7 +54,7 @@ async function carregar() {
     ? `<div class="aviso">Seu plano vence em ${D.dias_restantes} dia(s). Renove para não bloquear. <a class="btn alt" href="/">Renovar plano</a></div>` : '';
   desenhar();
 }
-function sair() { tok = ''; localStorage.removeItem('tok'); location.reload(); }
+function sair() { tok = ''; localStorage.removeItem('tok'); cacheLimpar('painel'); location.reload(); }
 
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
@@ -60,7 +72,7 @@ async function entrar() {
   const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
   if (d.usuario.papel === 'dono') { localStorage.setItem('donoTok', d.token); location.href = '/dono/'; return; }
-  tok = d.token; localStorage.setItem('tok', tok); carregar();
+  tok = d.token; localStorage.setItem('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
@@ -88,26 +100,43 @@ function abaAgenda() {
   const lista = [...D.agendamentos].sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario));
   const futuros = lista.filter(a => String(a.data).slice(0, 10) >= hoje);
   const passados = lista.filter(a => String(a.data).slice(0, 10) < hoje).reverse();
-  const item = a => `<div class="item">
+  const item = a => `<div class="item" id="ag-${a.id}">
       <b>${fmtData(a.data)} às ${fmtHora(a.horario)}</b> · ${esc(nomeServico(a.servico_id))} · ${money(a.preco)}<br>
       ${esc(a.cliente_nome)} (${esc(a.cliente_whatsapp)}) · Barbeiro: ${esc(nomeBarbeiro(a.barbeiro_id))} ·
       <span class="badge ${a.status === 'confirmado' ? '' : 'cliente'}">${a.status === 'confirmado' ? 'Confirmado' : 'Cancelado'}</span>
       ${a.status === 'confirmado' ? `<div class="linha" style="margin-top:8px">
-        <button class="perigo" onclick="cancelarAg('${a.id}')">Cancelar agendamento</button>
-        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.cliente_whatsapp)}">WhatsApp do cliente</a></div>` : ''}
+        <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar agendamento</button>
+        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp do cliente</a></div>` : ''}
     </div>`;
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Agenda ${master() ? 'da barbearia' : 'minha'}</h2>
-    <button class="alt" onclick="carregar()">Atualizar</button>
+    <button class="alt" onclick="atualizarAgenda(this)">Atualizar</button>
     <h3>Próximos</h3>${futuros.map(item).join('') || '<p class="mut">Nenhum agendamento futuro.</p>'}
     <h3>Anteriores</h3>${passados.slice(0, 30).map(item).join('') || '<p class="mut">Nenhum.</p>'}
   </section>`;
 }
-async function cancelarAg(id) {
+async function atualizarAgenda(btn) {
+  const restaurar = botaoOcupado(btn, 'Atualizando…');
+  try { await carregar(true); } finally { restaurar(); }
+}
+async function cancelarAg(id, btn) {
   if (!confirm('Cancelar este agendamento? O horário fica livre.')) return;
-  const [r, d] = await api('/api/painel', { acao: 'cancelar_agendamento', id }, tok);
-  if (!r.ok) return alert(d.erro);
-  if (d.link_whatsapp_cliente && confirm('Cancelado. Avisar o cliente no WhatsApp?')) window.open(d.link_whatsapp_cliente, '_blank');
-  carregar();
+  const restaurar = botaoOcupado(btn, 'Cancelando…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'cancelar_agendamento', id }, tok);
+    if (!r.ok) { restaurar('Cancelar agendamento'); return alert(d.erro || 'Não consegui cancelar. Atualize a agenda e tente de novo.'); }
+    restaurar('Cancelado ✓', true);
+    cacheLimpar('painel');
+    // Resposta imediata na tela, sem esperar recarregar o painel inteiro.
+    const ag = D.agendamentos.find(a => a.id === id);
+    if (ag) ag.status = 'cancelado';
+    const item = $('ag-' + id);
+    if (item) item.insertAdjacentHTML('beforeend', `<div class="ok" style="margin-top:8px">${esc(d.mensagem || 'Agendamento cancelado. Horário livre.')}
+      ${d.link_whatsapp_cliente ? `<div class="opcoes"><a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Avisar o cliente no WhatsApp</a></div>` : ''}</div>`);
+    if (btn) btn.remove();
+  } catch (e) {
+    restaurar('Cancelar agendamento');
+    alert('Não consegui cancelar. Tente de novo.');
+  }
 }
 
 function abaFaturamento() {
@@ -258,7 +287,15 @@ async function trocarMinhaSenha() {
   aviso($('ms-msg'), r.ok ? 'Senha/telefone atualizados.' : d.erro, r.ok ? 'ok' : 'erro');
 }
 
+async function carregarSocialPainel() {
+  if (socialCarregada || carregandoSocial) return;
+  carregandoSocial = true;
+  const [r, d] = await api('/api/painel?social=1', null, tok);
+  carregandoSocial = false;
+  if (r.ok) { D.posts = normalizarDadosServicos(d).posts || []; socialCarregada = true; if (aba === 'social') abaSocial(); }
+}
 function abaSocial() {
+  if (!socialCarregada) setTimeout(carregarSocialPainel, 0);
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
     <p class="mut">${master() ? 'Você é o master: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
     <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
@@ -268,13 +305,14 @@ function abaSocial() {
     <input id="sp-foto" placeholder="…ou link da foto (opcional)" inputmode="url">
     <div id="sp-msg"></div>
     <button id="sp-publicar" style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
+  ${!socialCarregada && !(D.posts || []).length ? '<div class="card mut">Carregando posts…</div>' : ''}
   ${(D.posts || []).map(p => `<article class="post">
       <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
         <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
         ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
         <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
       ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-      ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy">` : ''}
+      ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy" decoding="async">` : ''}
       ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
         ${master() ? `<div><button class="perigo" onclick="socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
       ${master() ? `<div class="acoes-post">
@@ -290,12 +328,12 @@ async function postarPainel() {
   const btn = $('sp-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok);
   if (!r.ok) { if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; } return aviso($('sp-msg'), d.erro); }
-  carregar();
+  socialCarregada = false; cacheLimpar('painel'); carregar(true);
 }
 async function socialAdmin(operacao, id, valor) {
   const [r, d] = await api('/api/painel', { acao: 'social_admin', operacao, id, valor }, tok);
   if (!r.ok) return alert(d.erro);
-  carregar();
+  socialCarregada = false; cacheLimpar('painel'); carregar(true);
 }
 
 function abaLink() {

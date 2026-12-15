@@ -2,13 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Painel do Dono</title>
+<title>Painel ADM</title>
 <link rel="stylesheet" href="/assets/estilo.css">
 </head>
 <body class="dono">
 <header class="topo">
   <div class="avatar">D</div>
-  <div><h1>Painel do Dono</h1><div class="sub">Central separada — só o dono acessa</div></div>
+  <div><h1>Painel ADM</h1><div class="sub">Central separada — só o ADM acessa</div></div>
   <div class="acoes">
     <a class="btn alt" href="/">Site do cliente</a>
     <a class="btn alt" href="/painel/">Painel da barbearia</a>
@@ -36,9 +36,9 @@ function sair() { tok = ''; localStorage.removeItem('donoTok'); location.reload(
 
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
-    <h2>Entrar — Painel do Dono</h2>
-    <p class="mut">Área separada, só para o dono do sistema.</p>
-    <input id="l-login" placeholder="Usuário do dono" autocomplete="username">
+    <h2>Entrar — Painel ADM</h2>
+    <p class="mut">Área separada, só para o ADM do sistema.</p>
+    <input id="l-login" placeholder="Usuário ADM" autocomplete="username">
     <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
     <div id="l-msg"></div>
     <button style="width:100%" onclick="entrar()">Entrar</button>
@@ -49,7 +49,7 @@ function telaLogin(erroMsg) {
 async function entrar() {
   const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
-  if (d.usuario.papel !== 'dono') return aviso($('l-msg'), 'Acesso restrito ao dono');
+  if (d.usuario.papel !== 'dono') return aviso($('l-msg'), 'Acesso restrito ao ADM');
   tok = d.token; localStorage.setItem('donoTok', tok); carregar();
 }
 function esqueci(ev) {

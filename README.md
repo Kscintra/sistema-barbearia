@@ -17,7 +17,7 @@ preto/dourado/branco, responsivo para celular.
   separado por barbeiro + total, cadastro de barbeiros até o limite da faixa
   (máx. 5), horários/serviços próprios de cada barbeiro, social (master
   administra), Meu link, esqueci minha senha pelo telefone.
-- `dono/index.html` — Painel do Dono separado em `/dono/`: dashboard de
+- `dono/index.html` — Painel ADM separado em `/dono/`: dashboard de
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
   PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
   mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
@@ -32,7 +32,7 @@ preto/dourado/branco, responsivo para celular.
 
 ## Regras
 - Faixas: até 1 barbeiro R$30/mês ou R$240/ano; até 3 R$70/R$560;
-  até 5 R$100/R$800 (editáveis no Painel do Dono).
+  até 5 R$100/R$800 (editáveis no Painel ADM).
 - Cliente não faz login: só nome e WhatsApp. Login só para master/barbeiros
   com plano ativo e para o dono.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada

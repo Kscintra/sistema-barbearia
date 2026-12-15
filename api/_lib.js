@@ -93,8 +93,86 @@ function pixPayload(chave, valor, nome = 'KAUAN', cidade = 'JAU') {
 }
 
 const soDigitos = v => String(v || '').replace(/\D/g, '');
+// WhatsApp canônico BR com DDI: "(14) 99999-9999", "14999999999" e
+// "+55 14 99999-9999" precisam localizar o mesmo agendamento.
+function whatsappCanonico(v) {
+  let d = soDigitos(v).replace(/^0+/, '');
+  if ((d.length === 10 || d.length === 11) && !d.startsWith('55')) d = '55' + d;
+  return d;
+}
+const mesmoWhatsapp = (a, b) => {
+  const x = whatsappCanonico(a), y = whatsappCanonico(b);
+  return !!x && x === y;
+};
+
+// Catálogo real da Bruno Prado. Se o banco tiver duplicados/divergentes
+// (ex.: Barba R$ 30 e Barba R$ 40), a API expõe um item só, com preço real.
+const SERVICOS_REAIS = [
+  ['Corte', 40], ['Corte + sobrancelha + bigode', 50], ['Corte + sobrancelha', 45],
+  ['Corte & barba', 80], ['Barba', 40], ['Pigmentação', 25], ['Platinado', 200],
+  ['Luzes', 150], ['Progressiva', 60], ['Pezinho e sobrancelha', 20],
+  ['Combo corte & barba', null], ['Combo corte', null],
+];
+const chaveServico = nome => String(nome || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/&/g, ' e ').replace(/\+/g, ' + ')
+  .replace(/[^a-z0-9+]+/g, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/^combo corte e barba$/, 'combo corte & barba')
+  .replace(/^corte e barba$/, 'corte & barba')
+  .replace(/^pezinho \+ sobrancelha$/, 'pezinho e sobrancelha');
+const CATALOGO_SERVICOS = new Map(SERVICOS_REAIS.map(([nome, preco], ordem) => [chaveServico(nome), { nome, preco, ordem }]));
+function servicoReal(nome) { return CATALOGO_SERVICOS.get(chaveServico(nome)) || null; }
+// Retorna lista única + mapa de qualquer id duplicado -> id representante.
+function normalizarServicos(rows) {
+  const grupos = new Map();
+  for (const s of rows || []) {
+    const chave = chaveServico(s.nome);
+    if (!chave) continue;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(s);
+  }
+  const servicos = [], mapa = {};
+  for (const [chave, lista] of grupos) {
+    const real = CATALOGO_SERVICOS.get(chave);
+    const ordenada = [...lista].sort((a, b) => {
+      const pa = real && Number(a.preco) === real.preco ? 0 : 1;
+      const pb = real && Number(b.preco) === real.preco ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      if ((a.ativo !== false) !== (b.ativo !== false)) return a.ativo !== false ? -1 : 1;
+      return String(a.id).localeCompare(String(b.id));
+    });
+    const rep = ordenada[0];
+    const item = real
+      ? { ...rep, nome: real.nome, preco: real.preco, ativo: lista.some(x => x.ativo !== false) }
+      : { ...rep };
+    servicos.push(item);
+    for (const s of lista) mapa[s.id] = item.id;
+  }
+  servicos.sort((a, b) => {
+    const oa = (servicoReal(a.nome) || {}).ordem, ob = (servicoReal(b.nome) || {}).ordem;
+    if (oa != null || ob != null) return (oa ?? 999) - (ob ?? 999);
+    return String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+  });
+  return { servicos, mapa };
+}
+// Vínculos barbeiro×serviço também deduplicados; preço conhecido é o real.
+function normalizarVinculos(vinculos, servicosNorm, mapa = {}) {
+  const porId = new Map((servicosNorm || []).map(s => [s.id, s]));
+  const vistos = new Map();
+  for (const v of vinculos || []) {
+    const servicoId = mapa[v.servico_id] || v.servico_id;
+    const serv = porId.get(servicoId);
+    const chave = v.barbeiro_id + '|' + servicoId;
+    const atual = vistos.get(chave);
+    const item = serv && servicoReal(serv.nome)
+      ? { ...v, servico_id: servicoId, preco: serv.preco }
+      : { ...v, servico_id: servicoId };
+    if (!atual || (atual.ativo === false && item.ativo !== false)) vistos.set(chave, item);
+  }
+  return [...vistos.values()];
+}
 const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, diasRestantes, hojeSP, barbearia, config, pixPayload, soDigitos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, diasRestantes, hojeSP, barbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

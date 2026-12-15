@@ -1,4 +1,4 @@
-const { sb, auth, hash, planoAtivo, diasRestantes, soDigitos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, planoAtivo, diasRestantes, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -13,7 +13,8 @@ module.exports = async (req, res) => {
     const meuBarbeiro = (await sb('barbeiros?usuario_id=eq.' + u.id + '&select=*'))[0] || null;
 
     if (req.method === 'GET') {
-      const [ag, barbeiros, servicos, usuarios] = await Promise.all([
+      const querSocial = req.query && (req.query.social === '1' || req.query.social === 'true');
+      const [agBrutos, barbeiros, servicosBrutos, usuarios] = await Promise.all([
         sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),
         sb('barbeiros?barbearia_id=eq.' + bid + '&select=*&order=criado_em'),
         sb('servicos?barbearia_id=eq.' + bid + '&select=*'),
@@ -25,7 +26,11 @@ module.exports = async (req, res) => {
         horarios = await sb('barbeiro_horarios?barbeiro_id=in.(' + bIds.join(',') + ')&select=*');
         vinculos = await sb('barbeiro_servicos?barbeiro_id=in.(' + bIds.join(',') + ')&select=*');
       }
-      posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,criado_em.desc&limit=50');
+      const { servicos, mapa } = normalizarServicos(servicosBrutos);
+      vinculos = normalizarVinculos(vinculos, servicos, mapa);
+      const ag = agBrutos.map(a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, cliente_whatsapp: whatsappCanonico(a.cliente_whatsapp) }));
+      // Posts/fotos só na aba Social: painel abre leve no celular.
+      if (querSocial) posts = await sb('posts?barbearia_id=eq.' + bid + '&select=id,autor_nome,autor_tipo,texto,foto_url,fixado,promovido,criado_em&order=fixado.desc,criado_em.desc&limit=50');
       if (posts.length) {
         const ids = posts.map(p => p.id).join(',');
         const comentarios = await sb('comentarios?post_id=in.(' + ids + ')&select=*&order=criado_em').catch(() => []);
@@ -55,13 +60,18 @@ module.exports = async (req, res) => {
     const d = req.body || {};
 
     if (d.acao === 'cancelar_agendamento') {
+      if (!uuidOk(d.id)) return json(res, 400, { erro: 'Agendamento inválido. Atualize a agenda e tente de novo.' });
       const a = (await sb('agendamentos?id=eq.' + d.id + '&barbearia_id=eq.' + bid + '&select=*'))[0];
-      if (!a) return json(res, 404, { erro: 'Agendamento não encontrado' });
+      if (!a) return json(res, 404, { erro: 'Agendamento não encontrado. Atualize a agenda.' });
       if (!master && (!meuBarbeiro || a.barbeiro_id !== meuBarbeiro.id)) return json(res, 403, { erro: 'Você só cancela a sua agenda' });
-      await sb('agendamentos?id=eq.' + a.id, { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
       const serv = (await sb('servicos?id=eq.' + a.servico_id + '&select=nome'))[0] || {};
-      const msg = `Olá ${a.cliente_nome}, seu agendamento na ${b.nome} foi cancelado.\n${serv.nome || ''} em ${fmtData(a.data)} às ${String(a.horario).slice(0, 5)}.\nPara remarcar, é só chamar aqui.`;
-      return json(res, 200, { ok: true, link_whatsapp_cliente: 'https://wa.me/' + a.cliente_whatsapp + '?text=' + encodeURIComponent(msg) });
+      const nomeServ = (servicoReal(serv.nome) || {}).nome || serv.nome || '';
+      const msg = `Olá ${a.cliente_nome}, seu agendamento na ${b.nome} foi cancelado.\n${nomeServ} em ${fmtData(a.data)} às ${String(a.horario).slice(0, 5)}.\nPara remarcar, é só chamar aqui.`;
+      const link = 'https://wa.me/' + whatsappCanonico(a.cliente_whatsapp) + '?text=' + encodeURIComponent(msg);
+      if (a.status === 'cancelado') return json(res, 200, { ok: true, ja_cancelado: true, mensagem: 'Agendamento já estava cancelado. Horário livre.', link_whatsapp_cliente: link });
+      const atualizado = await sb('agendamentos?id=eq.' + a.id + '&barbearia_id=eq.' + bid + '&status=eq.confirmado', { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
+      if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Atualize a agenda e tente outra vez.' });
+      return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_cliente: link });
     }
 
     if (d.acao === 'criar_barbeiro') {
@@ -123,12 +133,23 @@ module.exports = async (req, res) => {
     if (d.acao === 'salvar_servicos_barbeiro') {
       const barbeiroId = await alvoBarbeiro();
       if (!barbeiroId || !Array.isArray(d.servicos)) return json(res, 400, { erro: 'Barbeiro ou serviços inválidos' });
+      const todos = await sb('servicos?barbearia_id=eq.' + bid + '&select=*');
+      const { servicos: servicosNorm, mapa } = normalizarServicos(todos);
+      const porId = new Map(servicosNorm.map(x => [x.id, x]));
+      const unicos = new Map();
+      for (const s of d.servicos.filter(x => uuidOk(x.servico_id))) {
+        const sid = mapa[s.servico_id] || s.servico_id;
+        const serv = porId.get(sid);
+        if (!serv) continue;
+        unicos.set(sid, {
+          barbeiro_id: barbeiroId, servico_id: sid,
+          // Catálogo real não aceita preço divergente pelo vínculo.
+          preco: servicoReal(serv.nome) ? serv.preco : (s.preco === '' || s.preco == null ? null : Number(s.preco)),
+          duracao_min: s.duracao_min ? Number(s.duracao_min) : null, ativo: s.ativo !== false,
+        });
+      }
       await sb('barbeiro_servicos?barbeiro_id=eq.' + barbeiroId, { method: 'DELETE' });
-      const linhas = d.servicos.filter(s => uuidOk(s.servico_id)).map(s => ({
-        barbeiro_id: barbeiroId, servico_id: s.servico_id,
-        preco: s.preco === '' || s.preco == null ? null : Number(s.preco),
-        duracao_min: s.duracao_min ? Number(s.duracao_min) : null, ativo: s.ativo !== false,
-      }));
+      const linhas = [...unicos.values()];
       if (linhas.length) {
         try { await sb('barbeiro_servicos', { method: 'POST', body: JSON.stringify(linhas) }); }
         catch { await sb('barbeiro_servicos', { method: 'POST', body: JSON.stringify(linhas.map(({ ativo, ...r }) => r)) }); }
@@ -137,9 +158,14 @@ module.exports = async (req, res) => {
     }
     if (d.acao === 'salvar_servico') {
       if (!master) return json(res, 403, { erro: 'Só o master edita a tabela de serviços' });
-      const dados = { nome: String(d.nome || '').trim(), preco: d.preco === '' || d.preco == null ? null : Number(d.preco), duracao_min: Number(d.duracao_min) || 30, ativo: d.ativo !== false };
+      const real = servicoReal(d.nome);
+      const dados = { nome: real ? real.nome : String(d.nome || '').trim(), preco: real ? real.preco : (d.preco === '' || d.preco == null ? null : Number(d.preco)), duracao_min: Number(d.duracao_min) || 30, ativo: d.ativo !== false };
       if (!dados.nome) return json(res, 400, { erro: 'Informe o nome do serviço' });
-      if (uuidOk(d.id)) await sb('servicos?id=eq.' + d.id + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify(dados) });
+      const existentes = await sb('servicos?barbearia_id=eq.' + bid + '&select=*');
+      const { mapa } = normalizarServicos(existentes);
+      const mesmoNome = existentes.find(x => chaveServico(x.nome) === chaveServico(dados.nome));
+      const alvoId = uuidOk(d.id) ? (mapa[d.id] || d.id) : (mesmoNome && (mapa[mesmoNome.id] || mesmoNome.id));
+      if (alvoId) await sb('servicos?id=eq.' + alvoId + '&barbearia_id=eq.' + bid, { method: 'PATCH', body: JSON.stringify(dados) });
       else await sb('servicos', { method: 'POST', body: JSON.stringify({ ...dados, barbearia_id: bid }) });
       return json(res, 200, { ok: true });
     }
