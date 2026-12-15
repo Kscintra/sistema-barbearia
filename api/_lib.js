@@ -72,9 +72,40 @@ function diasRestantes(b) {
   const ms = new Date(String(b.vence_em).slice(0, 10) + 'T12:00:00Z') - new Date(hojeSP() + 'T12:00:00Z');
   return Math.round(ms / 864e5);
 }
+const slugify = nome => String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'barbearia';
+const normalizarInstagram = v => String(v || '').trim()
+  .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/$/, '').split(/[/?#]/)[0].toLowerCase();
+async function configChave(chave) {
+  try {
+    const r = await sb('configuracoes?chave=eq.' + encodeURIComponent(chave) + '&select=valor&limit=1');
+    return r[0] ? r[0].valor : null;
+  } catch { return null; }
+}
+async function salvarConfigChave(chave, valor) {
+  await sb('configuracoes', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({ chave, valor }),
+  });
+}
+// Instagram fica em configuracoes (sem coluna nova): chave por barbearia.
+async function perfilBarbearia(b) {
+  const salvo = b && b.id ? await configChave('barbearia:' + b.id + ':perfil') : null;
+  const instagram = normalizarInstagram((salvo && salvo.instagram) || (b && b.instagram) ||
+    (b && b.slug === 'bruno-prado-barbearia' ? 'brunoprado_barbearia' : ''));
+  return { instagram };
+}
 async function barbearia(slug = 'bruno-prado-barbearia') {
-  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(slug || 'bruno-prado-barbearia') + '&select=*&limit=1');
-  return r[0] || null;
+  const buscado = slugify(slug || 'bruno-prado-barbearia');
+  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(buscado) + '&select=*&limit=1');
+  if (r[0]) return r[0];
+  // Link antigo: slug anterior continua resolvendo para a mesma barbearia.
+  const alias = await configChave('slug_alias:' + buscado);
+  const id = alias && (alias.barbearia_id || alias.id);
+  if (!id) return null;
+  const atual = await sb('barbearias?id=eq.' + encodeURIComponent(id) + '&select=*&limit=1');
+  return atual[0] || null;
 }
 async function config() {
   const cfg = { faixas: JSON.parse(JSON.stringify(FAIXAS_PADRAO)), pix: PIX_PADRAO, whatsapp_renovacao: '5514991920991' };
@@ -183,4 +214,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

@@ -9,7 +9,7 @@
 <body>
 <header class="topo topo-muse">
   <div class="logo-tesoura">✂</div>
-  <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub">Jaú/SP</div></div>
+  <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub" id="sub-barbearia">Jaú/SP</div></div>
   <div class="acoes"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></div>
 </header>
 <main>
@@ -49,6 +49,7 @@ async function carregar(forcar) {
 }
 function aplicarDados() {
   $('nome-barbearia').textContent = S.barbearia.nome;
+  $('sub-barbearia').textContent = 'Jaú/SP' + (S.barbearia.instagram ? ' · @' + S.barbearia.instagram : '');
   document.title = S.barbearia.nome + ' — Agendamento';
   if (S.ativo && S.dias_restantes != null && S.dias_restantes <= 7)
     $('banner').innerHTML = `<div class="aviso">Seu plano vence em ${S.dias_restantes} dia(s). Renove para não bloquear. <button class="alt" onclick="telaBloqueio(true)">Renovar plano</button></div>`;
@@ -316,7 +317,7 @@ function telaSocial() {
   if (!socialCarregada) setTimeout(carregarSocial, 0);
   const meuNome = localStorage.getItem('socialNome') || fluxo.nome || '';
   $('conteudo').innerHTML = `
-  <section class="card"><h2>Social · @brunoprado_barbearia</h2>
+  <section class="card"><h2>Social · ${esc(S.barbearia.nome)}${S.barbearia.instagram ? ' · @' + esc(S.barbearia.instagram) : ''}</h2>
     <input id="p-nome" placeholder="Seu nome" value="${esc(meuNome)}">
     <textarea id="p-texto" rows="3" placeholder="Escreva um post…"></textarea>
     <label class="foto-upload" for="p-arquivo">📷 Adicionar foto<small>Toque para escolher da galeria ou tirar foto</small></label>

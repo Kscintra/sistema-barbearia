@@ -1,4 +1,4 @@
-const { sb, auth, hash, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
       ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel },
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: (await perfilBarbearia(b)).instagram, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
@@ -78,6 +78,49 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_cliente: link });
     }
 
+    if (d.acao === 'salvar_perfil_barbearia') {
+      if (!master) return json(res, 403, { erro: 'Só o master edita o nome da barbearia' });
+      const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (nome.length < 2) return json(res, 400, { erro: 'Informe o nome da barbearia' });
+      const whatsapp = d.whatsapp ? whatsappCanonico(d.whatsapp) : (b.whatsapp || WHATS_BARBEARIA);
+      if (whatsapp.length < 12 || whatsapp.length > 13) return json(res, 400, { erro: 'Informe o WhatsApp da barbearia com DDD' });
+      const instagram = normalizarInstagram(d.instagram);
+      if (instagram && !/^[a-z0-9._]{1,30}$/.test(instagram)) return json(res, 400, { erro: 'Instagram inválido. Use só o @, sem link.' });
+      // Slug acompanha o nome; se colidir com outra barbearia/link antigo, usa sufixo.
+      let slugNovo = slugify(nome);
+      for (let n = 2; slugNovo !== b.slug; n++) {
+        const [outra, alias] = await Promise.all([
+          sb('barbearias?slug=eq.' + encodeURIComponent(slugNovo) + '&select=id&limit=1'),
+          configChave('slug_alias:' + slugNovo),
+        ]);
+        const donoAlias = alias && (alias.barbearia_id || alias.id);
+        if ((!outra.length || outra[0].id === bid) && (!donoAlias || donoAlias === bid)) break;
+        slugNovo = slugify(nome).slice(0, 55) + '-' + n;
+      }
+      const slugAntigo = b.slug;
+      // Grava o alias ANTES de trocar: se falhar, não troca o slug e o link
+      // antigo não quebra (nome/WhatsApp/Instagram ainda podem ser salvos).
+      let aliasOk = slugNovo === slugAntigo;
+      if (!aliasOk) {
+        try { await salvarConfigChave('slug_alias:' + slugAntigo, { barbearia_id: bid, slug_atual: slugNovo }); aliasOk = true; }
+        catch { slugNovo = slugAntigo; }
+      }
+      let instagramOk = true;
+      try { await salvarConfigChave('barbearia:' + bid + ':perfil', { instagram }); }
+      catch { instagramOk = false; }
+      const atualizado = await sb('barbearias?id=eq.' + bid, {
+        method: 'PATCH',
+        body: JSON.stringify({ nome, whatsapp, slug: slugNovo }),
+      });
+      const atual = (Array.isArray(atualizado) && atualizado[0]) || { ...b, nome, whatsapp, slug: slugNovo };
+      return json(res, 200, {
+        ok: true,
+        mensagem: 'Barbearia atualizada.' + (slugNovo !== slugAntigo ? ' Novo link gerado e o link antigo continua funcionando.' : '') +
+          (!aliasOk ? ' O identificador do link foi mantido para não quebrar o link atual.' : '') +
+          (!instagramOk ? ' Não consegui salvar o Instagram agora.' : ''),
+        barbearia: { nome: atual.nome, slug: atual.slug, slug_antigo: slugAntigo, whatsapp: atual.whatsapp || whatsapp, instagram },
+      });
+    }
     if (d.acao === 'criar_barbeiro') {
       if (!masterEquipe) return json(res, 403, { erro: masterUnico ? 'Plano individual: você é o master único, sem cadastrar outros barbeiros. Master com equipe só nos planos até 3 ou 5 barbeiros.' : 'Só o master com equipe (planos até 3 ou 5 barbeiros) cadastra barbeiros' });
       if (!d.nome || !d.login || !d.senha) return json(res, 400, { erro: 'Informe nome, login e senha temporária' });

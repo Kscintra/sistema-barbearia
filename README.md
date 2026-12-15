@@ -18,7 +18,11 @@ preto/dourado/branco, responsivo para celular.
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
   com equipe até o limite da faixa (máx. 5), horários/serviços próprios de
-  cada barbeiro, social (master administra), Meu link, esqueci minha senha
+  cada barbeiro, social (master administra), Meu link, esqueci minha senha;
+  master edita nome/WhatsApp/Instagram da própria barbearia em
+  “Meus horários e serviços” — reflete no chatbot/social/mensagens,
+  gera slug/link novo e o slug antigo continua resolvendo (alias em
+  `configuracoes`, sem migration nova além da já existente)
   pelo telefone.
 - `dono/index.html` — Painel ADM separado em `/dono/`: dashboard de
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,

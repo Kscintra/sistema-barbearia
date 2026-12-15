@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="topo">
-  <div class="avatar">BP</div>
+  <div class="avatar" id="avatar">BP</div>
   <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
   <div class="acoes">
     <a class="btn alt" href="/">Site do cliente</a>
@@ -61,6 +61,8 @@ async function carregar(forcar) {
 function desenharRapido() {
   $('btn-sair').style.display = '';
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
+  document.title = 'Painel — ' + D.barbearia.nome;
+  $('avatar').textContent = iniciais(D.barbearia.nome);
   $('subtitulo').textContent = `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
   $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
@@ -240,7 +242,17 @@ function abaConfig() {
         <input id="sv-dur-${s.id}" type="number" step="5" min="5" placeholder="Duração min (${s.duracao_min || 30})" value="${v && v.duracao_min ? v.duracao_min : ''}">
       </div></div>`;
   }).join('');
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Meus horários e serviços</h2>
+  $('aba-conteudo').innerHTML = `${master() ? `<section class="card"><h2>Minha barbearia</h2>
+    <p class="mut">Nome que aparece no topo do chatbot, na social, nas mensagens e no seu link. Ao trocar, o link novo é gerado e o antigo continua funcionando.</p>
+    <label>Nome da barbearia</label>
+    <input id="perfil-nome" maxlength="80" value="${esc(D.barbearia.nome)}" placeholder="Nome da sua barbearia" autocomplete="organization">
+    <label>WhatsApp da barbearia</label>
+    <input id="perfil-whats" value="${esc(D.barbearia.whatsapp || '')}" placeholder="WhatsApp com DDD" inputmode="tel" autocomplete="tel">
+    <label>Instagram (opcional)</label>
+    <input id="perfil-instagram" value="${esc(D.barbearia.instagram || '')}" placeholder="@sua_barbearia" autocapitalize="none" autocomplete="off">
+    <div id="perfil-msg"></div>
+    <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar nome da barbearia</button></section>` : ''}
+  <section class="card"><h2>Meus horários e serviços</h2>
     ${masterEquipe() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
       ${D.barbeiros.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select>` : ''}
     <h3>Horários</h3>${horarios}
@@ -262,6 +274,30 @@ function abaConfig() {
     <input id="ms-tel" placeholder="Telefone/WhatsApp para recuperação" inputmode="tel">
     <div id="ms-msg"></div>
     <button style="width:100%" onclick="trocarMinhaSenha()">Salvar</button></section>`;
+}
+async function salvarPerfilBarbearia() {
+  const btn = $('perfil-salvar');
+  const restaurar = botaoOcupado(btn, 'Salvando…');
+  try {
+    const [r, d] = await api('/api/painel', {
+      acao: 'salvar_perfil_barbearia',
+      nome: $('perfil-nome').value,
+      whatsapp: $('perfil-whats').value,
+      instagram: $('perfil-instagram').value,
+    }, tok);
+    if (!r.ok) { restaurar('Salvar nome da barbearia'); return aviso($('perfil-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
+    restaurar('Salvo ✓', true);
+    aviso($('perfil-msg'), d.mensagem || 'Barbearia atualizada.', 'ok');
+    cacheLimpar('painel'); cacheLimpar('publico:');
+    if (d.barbearia) D.barbearia = { ...D.barbearia, ...d.barbearia };
+    $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
+    document.title = 'Painel — ' + D.barbearia.nome;
+    $('avatar').textContent = iniciais(D.barbearia.nome);
+    setTimeout(() => carregar(true), 1200);
+  } catch (e) {
+    restaurar('Salvar nome da barbearia');
+    aviso($('perfil-msg'), 'Não consegui salvar. Tente de novo.');
+  }
 }
 async function salvarHorarios() {
   const horarios = DIAS.map((_, dow) => ({
@@ -359,7 +395,7 @@ function abaLink() {
       <button onclick="copiar($('meu-link').value,this)">Copiar link</button>
       <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Agende seu horário na ' + D.barbearia.nome + ': ' + link)}">Enviar no WhatsApp</a>
     </div>
-    <p class="mut">Identificador: ${esc(D.barbearia.slug)}</p></section>`;
+    <p class="mut">Identificador: ${esc(D.barbearia.slug)} · Trocar o nome em “Meus horários e serviços” gera o link novo e o antigo continua funcionando.</p></section>`;
 }
 
 function irRenovar(){ location.href='/'; }
