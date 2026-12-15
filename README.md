@@ -23,7 +23,7 @@ preto/dourado/branco, responsivo para celular.
   na coluna `foto_url`, sem migration nova; clientes postam, só o master remove/fixa/promove —
   master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no painel do master).
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
-- `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (individual ou todos, com contagem) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos), faturamento
+- `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (só individual) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos), faturamento
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
   com equipe até o limite da faixa (máx. 5), horários/serviços próprios de

@@ -164,13 +164,11 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 .agenda-item .badge{white-space:nowrap}
 .agenda-item.cancelado .agenda-hora,.agenda-item.cancelado .agenda-info,.agenda-item.cancelado .badge{opacity:.55}
 .agenda-item.cancelado .agenda-hora{color:#bdbdbd}
-.agenda-apagar-todos{display:flex;align-items:center;justify-content:center;gap:7px;width:fit-content;min-width:64px;margin:10px 0 0 auto;padding:11px 16px}
-.agenda-apagar-todos svg,.btn-lixeira svg{width:22px;height:22px;display:block}
-.lixeira-contagem{background:#ff9c9c;color:#3a1414;border-radius:999px;min-width:22px;padding:1px 6px;font-size:13px;font-weight:800;line-height:1.4}
+.btn-lixeira svg{width:22px;height:22px;display:block}
 .agenda-acoes{grid-column:2/-1;display:flex;gap:8px;margin-top:4px}
 .agenda-acoes>*{flex:1;padding:11px 8px;font-size:15px}
 .agenda-acoes .btn-lixeira{flex:0 0 52px;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;padding:11px 0}
-.btn-lixeira:active,.agenda-apagar-todos:active{background:#571d1d}
+.btn-lixeira:active{background:#571d1d}
 .agenda-vazio{padding:18px 0 8px;text-align:center}
 .agenda-anteriores{margin-top:18px;border-top:1px solid #2a2a2a;padding-top:12px}
 .agenda-anteriores summary{cursor:pointer;color:#bdbdbd;font-weight:700;padding:6px 0}

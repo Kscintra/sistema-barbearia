@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-8">
-<link rel="preload" href="/assets/comum.js?v=20261215-8" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-9">
+<link rel="preload" href="/assets/comum.js?v=20261215-9" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-8"></script>
+<script src="/assets/comum.js?v=20261215-9"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -183,7 +183,6 @@ function abaAgenda() {
     : agendaFiltro === 'amanha' ? futuros.filter(a => dataAg(a) === amanha)
     : futuros;
   const confirmados = visiveis.filter(a => a.status === 'confirmado').length;
-  const totalCancelados = lista.filter(a => a.status === 'cancelado').length;
   const item = a => {
     const cancelado = a.status !== 'confirmado';
     return `<div class="agenda-item${cancelado ? ' cancelado' : ''}" id="ag-${a.id}">
@@ -219,7 +218,6 @@ function abaAgenda() {
       ${filtro('todos', 'Todos', futuros.length)}
     </div>
     <p class="mut agenda-resumo" data-total="${visiveis.length}" data-confirmados="${confirmados}">${visiveis.length} agendamento(s) · ${confirmados} confirmado(s)</p>
-    ${totalCancelados ? `<button class="perigo agenda-apagar-todos" title="Apagar todos os cancelados" aria-label="Apagar todos os ${totalCancelados} agendamentos cancelados" onclick="apagarTodosCancelados(${totalCancelados},this)">${ICONE_LIXEIRA}<span class="lixeira-contagem">${totalCancelados}</span></button>` : ''}
     ${visiveis.length ? porDia(visiveis) : `<p class="mut agenda-vazio">${vazio}</p>`}
     ${agendaFiltro === 'todos' && anteriores.length ? `<details class="agenda-anteriores">
       <summary>Anteriores (${anteriores.length})</summary>${porDia(anteriores.slice(0, 30))}</details>` : ''}
@@ -271,22 +269,6 @@ async function apagarCancelado(id, btn) {
     alert('Não consegui apagar. Tente de novo.');
   }
 }
-async function apagarTodosCancelados(total, btn) {
-  if (!confirm('Apagar todos os ' + total + ' agendamento(s) cancelado(s)? Eles saem da agenda de vez. Os confirmados ficam.')) return;
-  const restaurar = botaoOcupado(btn, 'Apagando…');
-  try {
-    const [r, d] = await api('/api/painel', { acao: 'apagar_todos_cancelados' }, tok);
-    if (!r.ok) { restaurar(); return alert(d.erro || 'Não consegui apagar. Atualize a agenda e tente de novo.'); }
-    cacheLimpar('painel');
-    D.agendamentos = (D.agendamentos || []).filter(a => a.status !== 'cancelado');
-    abaAgenda();
-    alert(d.mensagem || 'Cancelados apagados.');
-  } catch (e) {
-    restaurar();
-    alert('Não consegui apagar. Tente de novo.');
-  }
-}
-
 function abaFaturamento() {
   const linhas = D.barbeiros.map(b => `<tr><td>${esc(b.nome)}</td>
     <td>${money(D.faturamento_mes_por_barbeiro[b.id] || 0)}</td>
