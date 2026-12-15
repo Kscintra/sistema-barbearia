@@ -1,26 +1,364 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bruno Prado Barbearia</title><style>body{margin:0;font-family:system-ui;background:#0b0b0b;color:#fff}main{max-width:520px;margin:auto;padding:16px}h1{color:#d4af37}.card{background:#171717;border:1px solid #333;border-radius:16px;padding:16px;margin:12px 0}button{background:#d4af37;border:0;border-radius:999px;padding:12px 16px;font-weight:700;margin:4px}button.alt{background:#262626;color:#fff;border:1px solid #444}input,select{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font-size:16px}.aviso{background:#3a2b00;border:1px solid #d4af37;padding:12px;border-radius:12px}a{color:#d4af37}nav{position:sticky;bottom:0;background:#111;padding:8px;text-align:center}</style></head><body><main>
-<h1>Bruno Prado Barbearia</h1><p>Jaú/SP · @brunoprado_barbearia</p><div id="aviso"></div>
-<section class="card"><h2>Agendar horário</h2><div id="servicos"></div><select id="barbeiro"></select><input type="date" id="data"><select id="horario"></select><input id="nome" placeholder="Seu nome"><input id="whats" placeholder="Seu WhatsApp" inputmode="tel"><button onclick="agendar()">Confirmar agendamento</button><p id="msg"></p></section>
-<section class="card"><h2>Serviços e preços</h2><div id="lista"></div></section>
-<section class="card"><h2>Consultar / cancelar</h2><input id="whats2" placeholder="Seu WhatsApp"><button class="alt" onclick="consultar()">Consultar agendamento</button><div id="meus"></div></section>
-<section class="card"><h2>Social</h2><div id="posts"></div><input id="pnome" placeholder="Seu nome"><input id="ptexto" placeholder="Escreva um post"><button class="alt" onclick="postar()">Publicar</button></section>
-<nav><a href="/painel/">Painel</a> · <a href="/dono/">Painel do Dono</a> · <a href="https://wa.me/5514991286052">WhatsApp (14) 99128-6052</a></nav></main>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bruno Prado Barbearia — Agendamento</title>
+<link rel="stylesheet" href="/assets/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="avatar">BP</div>
+  <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub">Jaú/SP · @brunoprado_barbearia</div></div>
+  <div class="acoes"><a class="btn alt" href="/dono/">Painel do Dono</a></div>
+</header>
+<main>
+  <div id="banner"></div>
+  <div id="conteudo"><div class="card">Carregando…</div></div>
+</main>
+<nav class="barra" id="barra">
+  <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
+  <button data-view="servicos" onclick="ir('servicos')"><span class="ico">✂</span>Serviços</button>
+  <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
+  <button data-view="entrar" onclick="ir('entrar')"><span class="ico">👤</span>Entrar</button>
+  <button onclick="location.href='/painel/'"><span class="ico">📋</span>Painel</button>
+</nav>
+<script src="/assets/comum.js"></script>
 <script>
-let S=null,servico=null;
-const $=id=>document.getElementById(id), money=v=>v==null?'valor a definir':'R$ '+Number(v).toFixed(2).replace('.',',');
-$('horario').innerHTML=Array.from({length:21},(_,i)=>{let h=9+Math.floor(i/2),m=i%2?'30':'00';return `<option>${String(h).padStart(2,'0')}:${m}</option>`}).join('');
-async function carregar(){let r=await fetch('/api/publico');S=await r.json();
- if(!S.ativo)$('aviso').innerHTML=`<div class="aviso">Sistema bloqueado por plano. Renove pelo Pix ${S.pix} — faixas: até 1 R$30/R$240, até 3 R$70/R$560, até 5 R$100/R$800.</div>`;
- else if(S.dias_restantes!=null&&S.dias_restantes<=7)$('aviso').innerHTML=`<div class="aviso">Seu plano vence em ${S.dias_restantes} dia(s). Renove pelo Pix ${S.pix} para não bloquear.</div>`;
- $('servicos').innerHTML=(S.servicos||[]).map(s=>`<button class="alt" onclick="servico='${s.id}';this.style.outline='2px solid #d4af37'">${s.nome} · ${money(s.preco)}</button>`).join('');
- $('lista').innerHTML=(S.servicos||[]).map(s=>`<p>${s.nome} — <b>${money(s.preco)}</b></p>`).join('');
- $('barbeiro').innerHTML=(S.barbeiros||[]).map(b=>`<option value="${b.id}">${b.nome}</option>`).join('');
- $('posts').innerHTML=(S.posts||[]).map(p=>`<p><b>${p.autor_nome}</b> ${p.fixado?'📌':''}<br>${p.texto||''}</p>`).join('')||'<p>Nenhum post ainda.</p>';}
-async function agendar(){let r=await fetch('/api/publico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({servico_id:servico,barbeiro_id:$('barbeiro').value,data:$('data').value,horario:$('horario').value,nome:$('nome').value,whatsapp:$('whats').value})});let d=await r.json();
- $('msg').innerHTML=r.ok?`Confirmado! <a href="${d.link_whatsapp_barbearia}">Enviar no WhatsApp da barbearia</a>`:(d.erro||'Erro');}
-async function consultar(){let r=await fetch('/api/publico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'consultar',whatsapp:$('whats2').value})});let d=await r.json();
- $('meus').innerHTML=(d.agendamentos||[]).map(a=>`<p>${a.data} ${a.horario} <button class="alt" onclick="cancelar('${a.id}')">Cancelar</button></p>`).join('')||'Nenhum agendamento.';}
-async function cancelar(id){await fetch('/api/publico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'cancelar',whatsapp:$('whats2').value,id})});consultar()}
-async function postar(){await fetch('/api/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:$('pnome').value,texto:$('ptexto').value})});carregar()}
+let S = null, view = 'chat';
+const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: localStorage.getItem('clienteNome') || '', whatsapp: localStorage.getItem('clienteWhats') || '', mesOffset: 0 };
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+
+async function carregar() {
+  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
+  if (!r.ok) { $('conteudo').innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar')}</div>`; return; }
+  S = d;
+  $('nome-barbearia').textContent = S.barbearia.nome;
+  document.title = S.barbearia.nome + ' — Agendamento';
+  if (S.ativo && S.dias_restantes != null && S.dias_restantes <= 7)
+    $('banner').innerHTML = `<div class="aviso">Seu plano vence em ${S.dias_restantes} dia(s). Renove para não bloquear. <button class="alt" onclick="telaBloqueio(true)">Renovar plano</button></div>`;
+  else $('banner').innerHTML = '';
+  if (!S.ativo) return telaBloqueio(false);
+  ir(view);
+}
+function ir(v) {
+  view = v;
+  document.querySelectorAll('#barra button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  if (!S || !S.ativo) return;
+  ({ chat: telaChat, servicos: telaServicos, social: telaSocial, entrar: telaEntrar }[v] || telaChat)();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- bloqueio / renovação ---------- */
+function telaBloqueio(renovando) {
+  const faixas = S.faixas || {};
+  $('conteudo').innerHTML = `
+  <section class="card">
+    <h2>${renovando ? 'Renovar plano' : 'Sistema bloqueado por plano'}</h2>
+    <p class="mut">Escolha a faixa de barbeiros e pague com Pix para ${renovando ? 'renovar' : 'liberar'} o sistema. Seus dados continuam salvos.</p>
+    ${[1,3,5].map(l => faixas[l] ? `<div class="item"><b>Até ${l} barbeiro${l>1?'s':''}</b>
+      <div class="linha" style="margin-top:8px">
+        <button onclick="pagarPix(${l},'mensal')">Mensal ${money(faixas[l].mensal)}</button>
+        <button class="alt" onclick="pagarPix(${l},'anual')">Anual ${money(faixas[l].anual)}</button>
+      </div></div>` : '').join('')}
+    <div id="pix-area"></div>
+    <h3>Tem um código vitalício?</h3>
+    <input id="codigo" placeholder="VIT-XXXXXXXX" autocomplete="off">
+    <button class="alt" onclick="aplicarCodigo()">Aplicar código</button>
+    <div id="bloqueio-msg"></div>
+    <p class="mut" style="margin-top:14px">Já pagou? Envie o comprovante:
+      <a href="https://wa.me/${esc(S.whatsapp_renovacao || '5514991920991')}?text=${encodeURIComponent('Olá, paguei a renovação do sistema da barbearia. Segue o comprovante.')}" target="_blank" rel="noopener">WhatsApp do dono</a></p>
+    <p><a href="/dono/">Painel do Dono</a></p>
+  </section>`;
+}
+async function pagarPix(limite, plano) {
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'pix', limite_barbeiros: limite, plano });
+  if (!r.ok) return aviso($('bloqueio-msg'), d.erro);
+  $('pix-area').innerHTML = `<div class="item" style="text-align:center">
+    <b>Pagar ${money(d.valor)} com Pix</b><p class="mut">Chave: ${esc(d.pix)}</p>
+    <img alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px"
+      src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
+    <textarea id="pix-copia" readonly rows="3">${esc(d.payload)}</textarea>
+    <button onclick="copiar($('pix-copia').value,this)">Copiar código Pix</button></div>`;
+  $('pix-area').scrollIntoView({ behavior: 'smooth' });
+}
+async function aplicarCodigo() {
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'aplicar_codigo', codigo: $('codigo').value });
+  if (!r.ok) return aviso($('bloqueio-msg'), d.erro);
+  aviso($('bloqueio-msg'), d.mensagem, 'ok'); setTimeout(carregar, 900);
+}
+
+/* ---------- chatbot ---------- */
+function bolha(texto, quem = 'bot') { return `<div class="bolha ${quem}">${esc(texto)}</div>`; }
+function opcoes(itens) {
+  return `<div class="opcoes">${itens.map(i => `<button onclick="${i.fn}">${esc(i.txt)}</button>`).join('')}</div>`;
+}
+function telaChat() {
+  fluxo.servico = fluxo.barbeiro = fluxo.data = fluxo.horario = null; fluxo.mesOffset = 0;
+  $('conteudo').innerHTML = `<div class="chat" id="chat">
+    ${bolha(`Olá! Bem-vindo à ${S.barbearia.nome}. Como posso ajudar?`)}
+    ${opcoes([
+      { txt: 'Agendar horário', fn: 'passoServico()' },
+      { txt: 'Consultar agendamento', fn: 'passoConsultar()' },
+      { txt: 'Cancelar agendamento', fn: 'passoConsultar(true)' },
+      { txt: 'Serviços e preços', fn: "ir('servicos')" },
+      { txt: 'Falar com atendente', fn: 'atendente()' },
+    ])}
+  </div><div id="chat-extra"></div>`;
+}
+function empurrar(html) { $('chat').insertAdjacentHTML('beforeend', html); window.scrollTo(0, document.body.scrollHeight); }
+function atendente() {
+  empurrar(bolha('Falar com atendente', 'eu') + bolha('É só chamar no WhatsApp da barbearia:') +
+    `<div class="opcoes"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(S.barbearia.whatsapp)}">WhatsApp (${esc(S.barbearia.whatsapp.slice(2,4))}) ${esc(S.barbearia.whatsapp.slice(4,9))}-${esc(S.barbearia.whatsapp.slice(9))}</a></div>`);
+}
+function servicosDoBarbeiro(barbeiroId) {
+  const vincs = (S.barbeiro_servicos || []).filter(v => v.barbeiro_id === barbeiroId);
+  if (!vincs.length) return S.servicos;
+  return S.servicos.filter(s => vincs.some(v => v.servico_id === s.id && v.ativo !== false))
+    .map(s => { const v = vincs.find(x => x.servico_id === s.id); return { ...s, preco: v.preco != null ? v.preco : s.preco, duracao_min: v.duracao_min || s.duracao_min }; });
+}
+function barbeirosDoServico(servicoId) {
+  return S.barbeiros.filter(b => servicosDoBarbeiro(b.id).some(s => s.id === servicoId));
+}
+function passoServico(servicoId) {
+  if (servicoId) { const s = S.servicos.find(x => x.id === servicoId); if (s) return escolherServico(s.id); }
+  empurrar(bolha('Agendar horário', 'eu') + bolha('Qual serviço você quer?') +
+    `<div>${S.servicos.map(s => `<button class="servico" onclick="escolherServico('${s.id}')"><span>${esc(s.nome)}</span><span class="preco">${money(s.preco)}</span></button>`).join('')}</div>`);
+}
+function escolherServico(id) {
+  fluxo.servico = S.servicos.find(s => s.id === id);
+  const barbeiros = barbeirosDoServico(id);
+  empurrar(bolha(`${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, 'eu') +
+    bolha(barbeiros.length ? 'Com qual barbeiro?' : 'Nenhum barbeiro atende esse serviço no momento.') +
+    opcoes(barbeiros.map(b => ({ txt: b.nome, fn: `escolherBarbeiro('${b.id}')` }))));
+}
+function escolherBarbeiro(id) {
+  fluxo.barbeiro = S.barbeiros.find(b => b.id === id);
+  const serv = servicosDoBarbeiro(id).find(s => s.id === fluxo.servico.id);
+  if (serv) fluxo.servico = serv;
+  empurrar(bolha(fluxo.barbeiro.nome, 'eu') + bolha('Escolha o dia:') + '<div id="cal-area"></div>');
+  desenharCalendario();
+}
+function regraDia(barbeiroId, dataISO) {
+  const dow = new Date(dataISO + 'T12:00:00Z').getUTCDay();
+  return (S.horarios || []).find(h => h.barbeiro_id === barbeiroId && h.dia_semana === dow) || S.horario_padrao[dow] || { folga: true };
+}
+function desenharCalendario() {
+  const base = new Date(S.hoje + 'T12:00:00Z');
+  const ref = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + fluxo.mesOffset, 1));
+  const ano = ref.getUTCFullYear(), mes = ref.getUTCMonth();
+  const diasNoMes = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+  const primeiroDow = ref.getUTCDay();
+  let celulas = ['D','S','T','Q','Q','S','S'].map(d => `<div class="dow">${d}</div>`).join('');
+  for (let i = 0; i < primeiroDow; i++) celulas += '<div class="vazio"></div>';
+  for (let dia = 1; dia <= diasNoMes; dia++) {
+    const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+    const regra = regraDia(fluxo.barbeiro.id, iso);
+    const desabilitado = iso < S.hoje || regra.folga;
+    celulas += `<button ${desabilitado ? 'disabled' : ''} class="${fluxo.data === iso ? 'sel' : ''}" onclick="escolherData('${iso}')">${dia}</button>`;
+  }
+  $('cal-area').innerHTML = `<div class="cal-cab">
+      <button class="alt" ${fluxo.mesOffset <= 0 ? 'disabled' : ''} onclick="fluxo.mesOffset--;desenharCalendario()">‹</button>
+      <b>${MESES[mes]} de ${ano}</b>
+      <button class="alt" ${fluxo.mesOffset >= 2 ? 'disabled' : ''} onclick="fluxo.mesOffset++;desenharCalendario()">›</button></div>
+    <div class="cal">${celulas}</div>`;
+}
+const paraMin = h => { const [a, b] = String(h).slice(0, 5).split(':').map(Number); return a * 60 + (b || 0); };
+const paraHora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function escolherData(iso) {
+  fluxo.data = iso; desenharCalendario();
+  const regra = regraDia(fluxo.barbeiro.id, iso);
+  const dur = fluxo.servico.duracao_min || 30;
+  const ocupados = (S.ocupados || []).filter(o => o.barbeiro_id === fluxo.barbeiro.id && String(o.data).slice(0, 10) === iso)
+    .map(o => { const s = S.servicos.find(x => x.id === o.servico_id); return [paraMin(o.horario), paraMin(o.horario) + ((s && s.duracao_min) || 30)]; });
+  const agora = new Date();
+  const minutosAgora = iso === S.hoje ? agora.getHours() * 60 + agora.getMinutes() : -1;
+  let botoes = '';
+  for (let t = paraMin(regra.inicio); t + dur <= paraMin(regra.fim); t += 30) {
+    const almoco = regra.almoco_inicio && t < paraMin(regra.almoco_fim) && t + dur > paraMin(regra.almoco_inicio);
+    const ocupado = ocupados.some(([a, b]) => t < b && t + dur > a);
+    const passou = t <= minutosAgora;
+    botoes += `<button ${almoco || ocupado || passou ? 'disabled' : ''} onclick="escolherHorario('${paraHora(t)}',this)">${paraHora(t)}</button>`;
+  }
+  empurrar(bolha(fmtData(iso), 'eu') + bolha('Horários disponíveis:') + `<div class="grade">${botoes || '<p class="mut">Sem horários nesse dia.</p>'}</div>`);
+}
+function escolherHorario(h, btn) {
+  fluxo.horario = h;
+  if (btn) { btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('sel')); btn.classList.add('sel'); }
+  empurrar(bolha(h, 'eu') + bolha('Para confirmar, me passa seu nome e WhatsApp:') + `
+    <div class="card" style="margin:4px 0">
+      <input id="c-nome" placeholder="Seu nome" value="${esc(fluxo.nome)}" autocomplete="name">
+      <input id="c-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}" autocomplete="tel">
+      <div id="c-msg"></div>
+      <button style="width:100%" onclick="resumo()">Ver resumo</button>
+    </div>`);
+}
+function resumo() {
+  fluxo.nome = $('c-nome').value.trim(); fluxo.whatsapp = $('c-whats').value.trim();
+  if (!fluxo.nome || soDigitos(fluxo.whatsapp).length < 10) return aviso($('c-msg'), 'Informe nome e WhatsApp com DDD');
+  localStorage.setItem('clienteNome', fluxo.nome); localStorage.setItem('clienteWhats', fluxo.whatsapp);
+  empurrar(bolha('Confira seu agendamento:') + `<div class="card" style="margin:4px 0">
+      <p><b>${esc(fluxo.servico.nome)}</b> · ${money(fluxo.servico.preco)}<br>
+      Barbeiro: ${esc(fluxo.barbeiro.nome)}<br>
+      ${fmtData(fluxo.data)} às ${esc(fluxo.horario)}<br>
+      ${esc(fluxo.nome)} · ${esc(fluxo.whatsapp)}</p>
+      <div id="r-msg"></div>
+      <div class="linha"><button onclick="confirmar(this)">Confirmar agendamento</button>
+      <button class="alt" onclick="telaChat()">Recomeçar</button></div></div>`);
+}
+async function confirmar(btn) {
+  btn.disabled = true; btn.textContent = 'Confirmando…';
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: fluxo.whatsapp, servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario });
+  if (!r.ok) { btn.disabled = false; btn.textContent = 'Confirmar agendamento'; return aviso($('r-msg'), d.erro); }
+  empurrar(bolha(`Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}`) + `
+    <div class="opcoes">
+      <a class="btn" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Enviar no WhatsApp da barbearia</a>
+      <a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Receber confirmação no meu WhatsApp</a>
+      <button class="alt" onclick="telaChat()">Novo agendamento</button>
+    </div>`);
+  const [r2, d2] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
+  if (r2.ok) S = d2;
+}
+function passoConsultar(cancelar) {
+  empurrar(bolha(cancelar ? 'Cancelar agendamento' : 'Consultar agendamento', 'eu') +
+    bolha('Me passa seu WhatsApp para eu localizar:') + `<div class="card" style="margin:4px 0">
+      <input id="q-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}">
+      <div id="q-msg"></div>
+      <button style="width:100%" onclick="consultar(${!!cancelar})">${cancelar ? 'Buscar para cancelar' : 'Consultar'}</button>
+      <div id="q-lista"></div></div>`);
+}
+async function consultar(cancelar) {
+  const whats = $('q-whats').value.trim();
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'consultar', whatsapp: whats });
+  if (!r.ok) return aviso($('q-msg'), d.erro);
+  if (!d.agendamentos.length) { $('q-lista').innerHTML = '<p class="mut">Nenhum agendamento confirmado para esse WhatsApp.</p>'; return; }
+  $('q-lista').innerHTML = d.agendamentos.map(a => `<div class="item">
+      <b>${esc(a.servico_nome)}</b> com ${esc(a.barbeiro_nome)}<br>${fmtData(a.data)} às ${fmtHora(a.horario)} · ${money(a.preco)}
+      ${cancelar ? `<div style="margin-top:8px"><button class="perigo" onclick="cancelarAg('${a.id}','${esc(whats)}')">Cancelar este agendamento</button></div>` : ''}
+    </div>`).join('');
+}
+async function cancelarAg(id, whats) {
+  if (!confirm('Cancelar este agendamento?')) return;
+  const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'cancelar', whatsapp: whats, id });
+  if (!r.ok) return aviso($('q-msg'), d.erro);
+  $('q-lista').innerHTML = `<div class="ok">Agendamento cancelado.</div>
+    <div class="opcoes"><a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Avisar a barbearia no WhatsApp</a>
+    <button class="alt" onclick="telaChat()">Voltar</button></div>`;
+}
+
+/* ---------- serviços ---------- */
+function telaServicos() {
+  $('conteudo').innerHTML = `<section class="card"><h2>Serviços e preços</h2>
+    ${S.servicos.map(s => `<button class="servico" onclick="ir('chat');passoServico('${s.id}')">
+      <span>${esc(s.nome)}<br><small class="mut">${s.duracao_min || 30} min</small></span>
+      <span class="preco">${money(s.preco)}</span></button>`).join('')}
+    <p class="mut">Toque em um serviço para agendar.</p></section>`;
+}
+
+/* ---------- social ---------- */
+function telaSocial() {
+  const meuNome = localStorage.getItem('socialNome') || fluxo.nome || '';
+  $('conteudo').innerHTML = `
+  <section class="card"><h2>Social · @brunoprado_barbearia</h2>
+    <input id="p-nome" placeholder="Seu nome" value="${esc(meuNome)}">
+    <textarea id="p-texto" rows="3" placeholder="Escreva um post…"></textarea>
+    <input id="p-foto" placeholder="Link da foto (opcional)" inputmode="url">
+    <div id="p-msg"></div>
+    <button style="width:100%" onclick="postar()">Publicar</button>
+  </section>
+  <div id="feed">${(S.posts || []).map(postHtml).join('') || '<div class="card mut">Nenhum post ainda. Seja o primeiro!</div>'}</div>`;
+}
+function postHtml(p) {
+  const fp = fingerprint();
+  const curtido = (p.curtido_por || []).includes(fp);
+  const meu = (JSON.parse(localStorage.getItem('meusPosts') || '[]')).includes(p.id);
+  return `<article class="post" id="post-${p.id}">
+    <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
+      <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
+      ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
+      <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
+    ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
+    ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy">` : ''}
+    <div class="acoes-post">
+      <button class="${curtido ? 'curtido' : ''}" onclick="curtir('${p.id}')">♥ ${p.curtidas || 0}</button>
+      <button onclick="$('com-${p.id}').style.display=$('com-${p.id}').style.display==='none'?'block':'none'">Comentários (${(p.comentarios || []).length})</button>
+      ${meu ? `<button class="perigo" onclick="excluirMeuPost('${p.id}')">Excluir meu post</button>` : ''}
+    </div>
+    <div id="com-${p.id}" style="display:none">
+      ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}</div>`).join('')}
+      <input id="cn-${p.id}" placeholder="Seu nome" value="${esc(localStorage.getItem('socialNome') || '')}">
+      <div class="linha"><input id="ct-${p.id}" placeholder="Escreva um comentário"><button style="flex:none" onclick="comentar('${p.id}')">Enviar</button></div>
+    </div>
+  </article>`;
+}
+async function recarregarFeed() {
+  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()));
+  if (r.ok) { S = d; if (view === 'social') telaSocial(); }
+}
+async function postar() {
+  const nome = $('p-nome').value.trim();
+  localStorage.setItem('socialNome', nome);
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'postar', nome, texto: $('p-texto').value, foto_url: $('p-foto').value.trim() || null, fingerprint: fingerprint() });
+  if (!r.ok) return aviso($('p-msg'), d.erro);
+  const meus = JSON.parse(localStorage.getItem('meusPosts') || '[]'); meus.push(d.post.id);
+  localStorage.setItem('meusPosts', JSON.stringify(meus));
+  recarregarFeed();
+}
+async function comentar(postId) {
+  const nome = $('cn-' + postId).value.trim();
+  localStorage.setItem('socialNome', nome);
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'comentar', post_id: postId, nome, texto: $('ct-' + postId).value });
+  if (!r.ok) return alert(d.erro);
+  recarregarFeed();
+}
+async function curtir(postId) {
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'curtir', post_id: postId, fingerprint: fingerprint() });
+  if (!r.ok) return alert(d.erro);
+  recarregarFeed();
+}
+async function excluirMeuPost(postId) {
+  if (!confirm('Excluir seu post?')) return;
+  const [r, d] = await api('/api/social', { slug: slugAtual(), acao: 'excluir_meu_post', post_id: postId, fingerprint: fingerprint() });
+  if (!r.ok) return alert(d.erro);
+  recarregarFeed();
+}
+
+/* ---------- entrar ---------- */
+function telaEntrar() {
+  $('conteudo').innerHTML = `<section class="card"><h2>Entrar</h2>
+    <p class="mut">Login só para master e barbeiros com plano ativo. Cliente agenda sem login, só nome e WhatsApp.</p>
+    <input id="e-login" placeholder="Usuário" autocomplete="username">
+    <input id="e-senha" type="password" placeholder="Senha" autocomplete="current-password">
+    <div id="e-msg"></div>
+    <button style="width:100%" onclick="entrar()">Entrar no painel</button>
+    <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>
+    <div id="e-recuperar"></div>
+  </section>`;
+}
+async function entrar() {
+  const [r, d] = await api('/api/auth', { login: $('e-login').value, senha: $('e-senha').value });
+  if (!r.ok) return aviso($('e-msg'), d.erro);
+  if (d.usuario.papel === 'dono') { localStorage.setItem('donoTok', d.token); location.href = '/dono/'; return; }
+  localStorage.setItem('tok', d.token); location.href = '/painel/';
+}
+function esqueci(ev) {
+  ev.preventDefault();
+  $('e-recuperar').innerHTML = `<h3>Recuperar senha pelo telefone</h3>
+    <input id="r-tel" placeholder="Telefone/WhatsApp cadastrado" inputmode="tel">
+    <button class="alt" style="width:100%" onclick="pedirCodigo()">Receber código</button>
+    <input id="r-codigo" placeholder="Código de 6 dígitos" inputmode="numeric">
+    <input id="r-nova" type="password" placeholder="Nova senha">
+    <div id="r-msg"></div>
+    <button style="width:100%" onclick="redefinirSenha()">Redefinir senha</button>`;
+}
+async function pedirCodigo() {
+  const [r, d] = await api('/api/auth', { acao: 'esqueci', telefone: $('r-tel').value });
+  aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro');
+}
+async function redefinirSenha() {
+  const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value });
+  aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro');
+}
 carregar();
-</script></body></html>
+</script>
+</body>
+</html>

@@ -1,20 +1,309 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel — Bruno Prado Barbearia</title><style>body{margin:0;font-family:system-ui;background:#0b0b0b;color:#fff}main{max-width:760px;margin:auto;padding:16px}h1{color:#d4af37}.card{background:#171717;border:1px solid #333;border-radius:16px;padding:16px;margin:12px 0}button{background:#d4af37;border:0;border-radius:999px;padding:11px 15px;font-weight:700;margin:4px}input,select{padding:11px;margin:5px;border-radius:10px;border:1px solid #444;background:#111;color:#fff;font-size:16px}</style></head><body><main>
-<h1>Painel da Barbearia</h1>
-<section class="card" id="login"><input id="loginU" placeholder="Usuário"><input id="loginS" type="password" placeholder="Senha"><button onclick="entrar()">Entrar</button><button onclick="esqueci()">Esqueci minha senha</button><p id="msg"></p></section>
-<section class="card"><h2>Agenda e faturamento</h2><button onclick="carregar()">Atualizar</button><div id="dados"></div></section>
-<section class="card"><h2>Meu link</h2><p id="link"></p><button onclick="navigator.clipboard.writeText(location.origin+'/')">Copiar link para clientes</button></section>
-<section class="card"><h2>Barbeiros (master, até o limite do plano — máx. 5)</h2><input id="bnome" placeholder="Nome"><input id="blogin" placeholder="Login"><input id="bsenha" placeholder="Senha temporária"><input id="btel" placeholder="Telefone"><button onclick="criarBarbeiro()">Cadastrar barbeiro</button></section>
-<section class="card"><h2>Meus horários e serviços</h2><p>Cada barbeiro configura os próprios horários, almoço, folgas e serviços pelo painel (API /api/painel: salvar_horario, salvar_servico_barbeiro).</p></section>
-</main><script>
-const $=id=>document.getElementById(id);let tok=localStorage.getItem('tok')||'';
-$('link').textContent=location.origin+'/';
-async function entrar(){let r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:$('loginU').value,senha:$('loginS').value})});let d=await r.json();if(r.ok){tok=d.token;localStorage.setItem('tok',tok);carregar()}else $('msg').textContent=d.erro}
-async function esqueci(){let tel=prompt('Telefone/WhatsApp cadastrado');await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'esqueci',telefone:tel})});alert('Se o telefone estiver cadastrado, a recuperação será enviada pelo WhatsApp.')}
-async function api(body){let r=await fetch('/api/painel',{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:body?JSON.stringify(body):undefined});return[r,await r.json()]}
-async function carregar(){let[r,d]=await api();if(!r.ok){$('dados').textContent=d.erro;return}
- let nomes={};(d.barbeiros||[]).forEach(b=>nomes[b.id]=b.nome);
- $('dados').innerHTML='<h3>Faturamento por barbeiro</h3>'+Object.entries(d.faturamento_por_barbeiro||{}).map(([id,v])=>`<p>${nomes[id]||id}: R$ ${Number(v).toFixed(2)}</p>`).join('')+`<p><b>Total: R$ ${Number(d.faturamento_total||0).toFixed(2)}</b></p><h3>Agendamentos</h3>`+(d.agendamentos||[]).map(a=>`<p>${a.data} ${a.horario} — ${a.cliente_nome} (${nomes[a.barbeiro_id]||''}) ${a.status} ${a.status==='confirmado'?`<button onclick="cancelar('${a.id}')">Cancelar agendamento</button>`:''}</p>`).join('');}
-async function cancelar(id){if(confirm('Cancelar este agendamento?')){await api({acao:'cancelar_agendamento',id});carregar()}}
-async function criarBarbeiro(){let[r,d]=await api({acao:'criar_barbeiro',nome:$('bnome').value,login:$('blogin').value,senha:$('bsenha').value,telefone:$('btel').value});alert(r.ok?'Barbeiro cadastrado':d.erro);carregar()}
-if(tok)carregar();
-</script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel — Bruno Prado Barbearia</title>
+<link rel="stylesheet" href="/assets/estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="avatar">BP</div>
+  <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master e barbeiros</div></div>
+  <div class="acoes">
+    <a class="btn alt" href="/">Site do cliente</a>
+    <a class="btn alt" href="/dono/">Painel do Dono</a>
+    <button class="alt" id="btn-sair" style="display:none" onclick="sair()">Sair</button>
+  </div>
+</header>
+<main class="largo">
+  <div id="banner"></div>
+  <div id="conteudo"><div class="card">Carregando…</div></div>
+</main>
+<script src="/assets/comum.js"></script>
+<script>
+let tok = localStorage.getItem('tok') || '', D = null, aba = 'agenda';
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const master = () => D && D.usuario.papel === 'master';
+const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
+const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
+
+async function carregar() {
+  if (!tok) return telaLogin();
+  const [r, d] = await api('/api/painel', null, tok);
+  if (!r.ok) {
+    if (d.bloqueado) { $('conteudo').innerHTML = `<div class="erro">Plano inativo. Renove para continuar.</div><p><a class="btn" href="/">Renovar plano</a></p>`; return; }
+    tok = ''; localStorage.removeItem('tok'); return telaLogin(d.erro);
+  }
+  D = d;
+  $('btn-sair').style.display = '';
+  $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
+  $('subtitulo').textContent = `${D.usuario.nome} (${master() ? 'master' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
+  $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
+    ? `<div class="aviso">Seu plano vence em ${D.dias_restantes} dia(s). Renove para não bloquear. <a class="btn alt" href="/">Renovar plano</a></div>` : '';
+  desenhar();
+}
+function sair() { tok = ''; localStorage.removeItem('tok'); location.reload(); }
+
+function telaLogin(erroMsg) {
+  $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
+    <h2>Entrar no painel</h2>
+    <p class="mut">Login só para master e barbeiros com plano ativo.</p>
+    <input id="l-login" placeholder="Usuário" autocomplete="username">
+    <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+    <div id="l-msg"></div>
+    <button style="width:100%" onclick="entrar()">Entrar</button>
+    <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>
+    <div id="l-recuperar"></div></section>`;
+  if (erroMsg) aviso($('l-msg'), erroMsg);
+}
+async function entrar() {
+  const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
+  if (!r.ok) return aviso($('l-msg'), d.erro);
+  if (d.usuario.papel === 'dono') { localStorage.setItem('donoTok', d.token); location.href = '/dono/'; return; }
+  tok = d.token; localStorage.setItem('tok', tok); carregar();
+}
+function esqueci(ev) {
+  ev.preventDefault();
+  $('l-recuperar').innerHTML = `<h3>Recuperar senha pelo telefone</h3>
+    <input id="r-tel" placeholder="Telefone/WhatsApp cadastrado" inputmode="tel">
+    <button class="alt" style="width:100%" onclick="pedirCodigo()">Receber código</button>
+    <input id="r-codigo" placeholder="Código de 6 dígitos" inputmode="numeric">
+    <input id="r-nova" type="password" placeholder="Nova senha">
+    <div id="r-msg"></div>
+    <button style="width:100%" onclick="redefinirSenha()">Redefinir senha</button>`;
+}
+async function pedirCodigo() { const [r, d] = await api('/api/auth', { acao: 'esqueci', telefone: $('r-tel').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
+async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
+
+function desenhar() {
+  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],['barbeiros','Barbeiros'],['config','Meus horários e serviços'],['social','Social'],['link','Meu link']];
+  $('conteudo').innerHTML = `
+    <nav class="abas">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
+    <div id="aba-conteudo"></div>`;
+  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, social: abaSocial, link: abaLink }[aba])();
+}
+
+function abaAgenda() {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const lista = [...D.agendamentos].sort((a, b) => (a.data + a.horario).localeCompare(b.data + b.horario));
+  const futuros = lista.filter(a => String(a.data).slice(0, 10) >= hoje);
+  const passados = lista.filter(a => String(a.data).slice(0, 10) < hoje).reverse();
+  const item = a => `<div class="item">
+      <b>${fmtData(a.data)} às ${fmtHora(a.horario)}</b> · ${esc(nomeServico(a.servico_id))} · ${money(a.preco)}<br>
+      ${esc(a.cliente_nome)} (${esc(a.cliente_whatsapp)}) · Barbeiro: ${esc(nomeBarbeiro(a.barbeiro_id))} ·
+      <span class="badge ${a.status === 'confirmado' ? '' : 'cliente'}">${a.status === 'confirmado' ? 'Confirmado' : 'Cancelado'}</span>
+      ${a.status === 'confirmado' ? `<div class="linha" style="margin-top:8px">
+        <button class="perigo" onclick="cancelarAg('${a.id}')">Cancelar agendamento</button>
+        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.cliente_whatsapp)}">WhatsApp do cliente</a></div>` : ''}
+    </div>`;
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Agenda ${master() ? 'da barbearia' : 'minha'}</h2>
+    <button class="alt" onclick="carregar()">Atualizar</button>
+    <h3>Próximos</h3>${futuros.map(item).join('') || '<p class="mut">Nenhum agendamento futuro.</p>'}
+    <h3>Anteriores</h3>${passados.slice(0, 30).map(item).join('') || '<p class="mut">Nenhum.</p>'}
+  </section>`;
+}
+async function cancelarAg(id) {
+  if (!confirm('Cancelar este agendamento? O horário fica livre.')) return;
+  const [r, d] = await api('/api/painel', { acao: 'cancelar_agendamento', id }, tok);
+  if (!r.ok) return alert(d.erro);
+  if (d.link_whatsapp_cliente && confirm('Cancelado. Avisar o cliente no WhatsApp?')) window.open(d.link_whatsapp_cliente, '_blank');
+  carregar();
+}
+
+function abaFaturamento() {
+  const linhas = D.barbeiros.map(b => `<tr><td>${esc(b.nome)}</td>
+    <td>${money(D.faturamento_mes_por_barbeiro[b.id] || 0)}</td>
+    <td>${money(D.faturamento_por_barbeiro[b.id] || 0)}</td></tr>`).join('');
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Faturamento ${master() ? 'separado por barbeiro' : 'meu'}</h2>
+    <div class="grid-cards">
+      <div class="stat"><div class="v">${money(D.faturamento_mes_total)}</div><div class="r">Neste mês</div></div>
+      <div class="stat"><div class="v">${money(D.faturamento_total)}</div><div class="r">Total geral</div></div>
+    </div>
+    <table><tr><th>Barbeiro</th><th>Mês</th><th>Total</th></tr>${linhas}
+    ${master() ? `<tr><td><b>Total geral</b></td><td><b>${money(D.faturamento_mes_total)}</b></td><td><b>${money(D.faturamento_total)}</b></td></tr>` : ''}</table>
+    <p class="mut">Somente agendamentos confirmados.</p></section>`;
+}
+
+function abaBarbeiros() {
+  const ativos = D.barbeiros.filter(b => b.ativo).length;
+  const limite = Math.min(D.barbearia.limite_barbeiros || 1, 5);
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Barbeiros (${ativos}/${limite} do plano)</h2>
+    ${D.barbeiros.map(b => {
+      const usr = D.usuarios.find(u => u.id === b.usuario_id) || {};
+      return `<div class="item"><b>${esc(b.nome)}</b> ${b.ativo ? '' : '<span class="badge cliente">desativado</span>'}
+        ${master() ? `<div class="mut">login: ${esc(usr.login || '—')} · ${esc(usr.papel || '')} · ${esc(usr.telefone || '')}</div>
+        <div class="linha" style="margin-top:8px">
+          ${usr.id ? `<button class="alt" onclick="redefinirSenhaBarbeiro('${usr.id}','${esc(b.nome)}')">Trocar senha</button>` : ''}
+          ${b.usuario_id !== D.usuario.id ? `<button class="${b.ativo ? 'perigo' : 'alt'}" onclick="alternarBarbeiro('${b.id}',${!b.ativo})">${b.ativo ? 'Desativar' : 'Reativar'}</button>` : ''}
+        </div>` : ''}</div>`;
+    }).join('')}
+    ${master() ? `<h3>Cadastrar barbeiro</h3>
+      ${ativos >= limite ? `<div class="aviso">Limite do plano atingido (${limite}). Faça upgrade de faixa para cadastrar mais.</div>` : `
+      <input id="b-nome" placeholder="Nome do barbeiro">
+      <input id="b-login" placeholder="Login">
+      <input id="b-senha" placeholder="Senha temporária">
+      <input id="b-tel" placeholder="Telefone/WhatsApp" inputmode="tel">
+      <div id="b-msg"></div>
+      <button style="width:100%" onclick="criarBarbeiro()">Cadastrar barbeiro</button>`}` : '<p class="mut">Só o master cadastra barbeiros.</p>'}
+  </section>
+  ${master() && D.resets && D.resets.length ? `<section class="card"><h2>Códigos de recuperação pendentes</h2>
+    <p class="mut">Envie o código pelo seu WhatsApp para quem pediu.</p>
+    ${D.resets.map(r => `<div class="item">${esc(r.telefone)} · código <b>${esc(r.codigo)}</b>
+      <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(r.telefone)}?text=${encodeURIComponent('Seu código de recuperação de senha é ' + r.codigo)}">Enviar no WhatsApp</a></div>`).join('')}
+  </section>` : ''}`;
+}
+async function criarBarbeiro() {
+  const [r, d] = await api('/api/painel', { acao: 'criar_barbeiro', nome: $('b-nome').value, login: $('b-login').value, senha: $('b-senha').value, telefone: $('b-tel').value }, tok);
+  if (!r.ok) return aviso($('b-msg'), d.erro);
+  carregar();
+}
+async function alternarBarbeiro(id, ativar) {
+  if (!confirm(ativar ? 'Reativar este barbeiro?' : 'Desativar? O login bloqueia, mas os dados ficam salvos.')) return;
+  const [r, d] = await api('/api/painel', { acao: ativar ? 'reativar_barbeiro' : 'desativar_barbeiro', barbeiro_id: id }, tok);
+  if (!r.ok) return alert(d.erro);
+  carregar();
+}
+async function redefinirSenhaBarbeiro(usuarioId, nome) {
+  const nova = prompt('Nova senha temporária para ' + nome + ':');
+  if (!nova) return;
+  const [r, d] = await api('/api/painel', { acao: 'redefinir_senha_barbeiro', usuario_id: usuarioId, nova_senha: nova }, tok);
+  alert(r.ok ? 'Senha trocada.' : d.erro);
+}
+
+let configBarbeiroId = null;
+function abaConfig() {
+  if (!configBarbeiroId) configBarbeiroId = master() ? (D.barbeiros[0] && D.barbeiros[0].id) : D.meu_barbeiro_id;
+  const bid = configBarbeiroId;
+  const padrao = { 0:{folga:true},1:{inicio:'09:00',fim:'19:00',almoco_inicio:'12:00',almoco_fim:'13:00'},2:{inicio:'09:00',fim:'19:00',almoco_inicio:'12:00',almoco_fim:'13:00'},3:{inicio:'09:00',fim:'19:00',almoco_inicio:'12:00',almoco_fim:'13:00'},4:{inicio:'09:00',fim:'19:00',almoco_inicio:'12:00',almoco_fim:'13:00'},5:{inicio:'09:00',fim:'19:00',almoco_inicio:'12:00',almoco_fim:'13:00'},6:{inicio:'08:00',fim:'17:00',almoco_inicio:'12:00',almoco_fim:'13:00'} };
+  const horarios = DIAS.map((nome, dow) => {
+    const h = D.horarios.find(x => x.barbeiro_id === bid && x.dia_semana === dow) || padrao[dow];
+    return `<div class="item"><b>${nome}</b>
+      <label class="check"><input type="checkbox" id="folga-${dow}" ${h.folga ? 'checked' : ''}> Folga</label>
+      <div class="horario-linha"><span>Atende</span>
+        <input type="time" id="ini-${dow}" value="${fmtHora(h.inicio) || '09:00'}">
+        <input type="time" id="fim-${dow}" value="${fmtHora(h.fim) || '19:00'}"></div>
+      <div class="horario-linha"><span>Almoço</span>
+        <input type="time" id="ai-${dow}" value="${fmtHora(h.almoco_inicio)}">
+        <input type="time" id="af-${dow}" value="${fmtHora(h.almoco_fim)}"></div></div>`;
+  }).join('');
+  const vincs = D.barbeiro_servicos.filter(v => v.barbeiro_id === bid);
+  const servicos = D.servicos.map(s => {
+    const v = vincs.find(x => x.servico_id === s.id);
+    const marcado = !vincs.length || (v && v.ativo !== false);
+    return `<div class="item"><label class="check" style="padding:0">
+        <input type="checkbox" id="sv-on-${s.id}" ${marcado ? 'checked' : ''}> <b>${esc(s.nome)}</b></label>
+      <div class="linha">
+        <input id="sv-preco-${s.id}" type="number" step="0.01" min="0" placeholder="Preço (${s.preco ?? 'a definir'})" value="${v && v.preco != null ? v.preco : ''}">
+        <input id="sv-dur-${s.id}" type="number" step="5" min="5" placeholder="Duração min (${s.duracao_min || 30})" value="${v && v.duracao_min ? v.duracao_min : ''}">
+      </div></div>`;
+  }).join('');
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Meus horários e serviços</h2>
+    ${master() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
+      ${D.barbeiros.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select>` : ''}
+    <h3>Horários</h3>${horarios}
+    <div id="h-msg"></div><button style="width:100%" onclick="salvarHorarios()">Salvar horários</button>
+    <h3>Serviços que atende</h3><p class="mut">Preço/duração em branco usa o padrão da barbearia.</p>${servicos}
+    <div id="s-msg"></div><button style="width:100%" onclick="salvarServicos()">Salvar serviços</button>
+  </section>
+  ${master() ? `<section class="card"><h2>Tabela de serviços da barbearia</h2>
+    ${D.servicos.map(s => `<div class="item"><b>${esc(s.nome)}</b> · ${money(s.preco)} · ${s.duracao_min || 30} min ${s.ativo ? '' : '(inativo)'}
+      <div class="linha" style="margin-top:8px"><button class="alt" onclick="editarServico('${s.id}')">Editar</button></div></div>`).join('')}
+    <h3>Novo serviço</h3>
+    <input id="ns-nome" placeholder="Nome"><div class="linha">
+    <input id="ns-preco" type="number" step="0.01" placeholder="Preço (vazio = a definir)">
+    <input id="ns-dur" type="number" step="5" placeholder="Duração (min)"></div>
+    <button style="width:100%" onclick="novoServico()">Adicionar serviço</button></section>` : ''}
+  <section class="card"><h2>Minha senha e telefone</h2>
+    <input id="ms-atual" type="password" placeholder="Senha atual">
+    <input id="ms-nova" type="password" placeholder="Nova senha">
+    <input id="ms-tel" placeholder="Telefone/WhatsApp para recuperação" inputmode="tel">
+    <div id="ms-msg"></div>
+    <button style="width:100%" onclick="trocarMinhaSenha()">Salvar</button></section>`;
+}
+async function salvarHorarios() {
+  const horarios = DIAS.map((_, dow) => ({
+    dia_semana: dow, folga: $('folga-' + dow).checked,
+    inicio: $('ini-' + dow).value, fim: $('fim-' + dow).value,
+    almoco_inicio: $('ai-' + dow).value || null, almoco_fim: $('af-' + dow).value || null,
+  }));
+  const [r, d] = await api('/api/painel', { acao: 'salvar_horarios', barbeiro_id: configBarbeiroId, horarios }, tok);
+  aviso($('h-msg'), r.ok ? 'Horários salvos.' : d.erro, r.ok ? 'ok' : 'erro');
+  if (r.ok) setTimeout(carregar, 700);
+}
+async function salvarServicos() {
+  const servicos = D.servicos.filter(s => $('sv-on-' + s.id).checked).map(s => ({
+    servico_id: s.id, preco: $('sv-preco-' + s.id).value, duracao_min: $('sv-dur-' + s.id).value, ativo: true,
+  }));
+  const [r, d] = await api('/api/painel', { acao: 'salvar_servicos_barbeiro', barbeiro_id: configBarbeiroId, servicos }, tok);
+  aviso($('s-msg'), r.ok ? 'Serviços salvos.' : d.erro, r.ok ? 'ok' : 'erro');
+  if (r.ok) setTimeout(carregar, 700);
+}
+async function novoServico() {
+  const [r, d] = await api('/api/painel', { acao: 'salvar_servico', nome: $('ns-nome').value, preco: $('ns-preco').value, duracao_min: $('ns-dur').value }, tok);
+  if (!r.ok) return alert(d.erro);
+  carregar();
+}
+async function editarServico(id) {
+  const s = D.servicos.find(x => x.id === id);
+  const nome = prompt('Nome do serviço:', s.nome); if (nome == null) return;
+  const preco = prompt('Preço (vazio = valor a definir):', s.preco ?? ''); if (preco == null) return;
+  const dur = prompt('Duração em minutos:', s.duracao_min || 30); if (dur == null) return;
+  const ativo = confirm('Serviço ativo? OK = ativo, Cancelar = inativo');
+  const [r, d] = await api('/api/painel', { acao: 'salvar_servico', id, nome, preco, duracao_min: dur, ativo }, tok);
+  if (!r.ok) return alert(d.erro);
+  carregar();
+}
+async function trocarMinhaSenha() {
+  const [r, d] = await api('/api/painel', { acao: 'trocar_minha_senha', senha_atual: $('ms-atual').value, nova_senha: $('ms-nova').value, telefone: $('ms-tel').value }, tok);
+  aviso($('ms-msg'), r.ok ? 'Senha/telefone atualizados.' : d.erro, r.ok ? 'ok' : 'erro');
+}
+
+function abaSocial() {
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Social</h2>
+    <p class="mut">${master() ? 'Você é o master: pode remover, fixar e promover posts.' : 'Barbeiros e clientes postam e comentam. Só o master remove/fixa/promove.'}</p>
+    <textarea id="sp-texto" rows="3" placeholder="Escreva um post…"></textarea>
+    <input id="sp-foto" placeholder="Link da foto (opcional)">
+    <div id="sp-msg"></div>
+    <button style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
+  ${(D.posts || []).map(p => `<article class="post">
+      <div class="cab"><div class="avatar">${esc(iniciais(p.autor_nome))}</div>
+        <div><b>${esc(p.autor_nome)}</b> <span class="badge ${p.autor_tipo === 'cliente' ? 'cliente' : ''}">${p.autor_tipo === 'master' ? 'Master' : p.autor_tipo === 'barbeiro' ? 'Equipe' : 'Cliente'}</span>
+        ${p.fixado ? '<span class="badge">Fixado</span>' : ''}${p.promovido ? '<span class="badge">Destaque</span>' : ''}
+        <div class="mut">${new Date(p.criado_em).toLocaleString('pt-BR')}</div></div></div>
+      ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
+      ${p.foto_url ? `<img src="${esc(p.foto_url)}" alt="Foto do post" loading="lazy">` : ''}
+      ${(p.comentarios || []).map(c => `<div class="comentario"><b>${esc(c.autor_nome)}</b><br>${esc(c.texto)}
+        ${master() ? `<div><button class="perigo" onclick="socialAdmin('remover_comentario','${c.id}')">Remover comentário</button></div>` : ''}</div>`).join('')}
+      ${master() ? `<div class="acoes-post">
+        <button onclick="socialAdmin('fixar','${p.id}',${!p.fixado})">${p.fixado ? 'Desfixar' : 'Fixar'}</button>
+        <button onclick="socialAdmin('promover','${p.id}',${!p.promovido})">${p.promovido ? 'Tirar destaque' : 'Promover'}</button>
+        <button class="perigo" onclick="if(confirm('Remover este post?'))socialAdmin('remover_post','${p.id}')">Remover post</button>
+      </div>` : ''}
+    </article>`).join('') || '<div class="card mut">Nenhum post ainda.</div>'}`;
+}
+async function postarPainel() {
+  const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok);
+  if (!r.ok) return aviso($('sp-msg'), d.erro);
+  carregar();
+}
+async function socialAdmin(operacao, id, valor) {
+  const [r, d] = await api('/api/painel', { acao: 'social_admin', operacao, id, valor }, tok);
+  if (!r.ok) return alert(d.erro);
+  carregar();
+}
+
+function abaLink() {
+  const link = location.origin + '/?b=' + encodeURIComponent(D.barbearia.slug);
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Meu link</h2>
+    <p class="mut">Link de agendamento da ${esc(D.barbearia.nome)} para mandar aos clientes. Cliente agenda sem login, só nome e WhatsApp.</p>
+    <input id="meu-link" readonly value="${esc(link)}">
+    <div class="linha">
+      <button onclick="copiar($('meu-link').value,this)">Copiar link</button>
+      <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Agende seu horário na ' + D.barbearia.nome + ': ' + link)}">Enviar no WhatsApp</a>
+    </div>
+    <p class="mut">Identificador: ${esc(D.barbearia.slug)}</p></section>`;
+}
+carregar();
+</script>
+</body>
+</html>

@@ -1,29 +1,55 @@
 # Barbearia na Vercel + Supabase (projeto sistema-barbearia)
 
-Pacote pronto para deploy. **Não foi feito deploy ainda.**
+Versão do servidor igual ao sistema aprovado no Muse: design simples/limpo
+preto/dourado/branco, responsivo para celular.
 
 ## Estrutura
-- `index.html` — cliente/chatbot (sem numeração/tesouras; agendamento nasce confirmado; cliente só nome + WhatsApp; endereço Neozor Mantovanelli, 701 só na mensagem de WhatsApp)
-- `painel/index.html` — painel do master/barbeiros (agenda, cancelar, faturamento separado por barbeiro, meu link, cadastro até o limite — máx. 5)
-- `dono/index.html` — Painel do Dono separado (faturamento, PDF só de faturamento via imprimir, ativos/bloqueados, renovar, 🗑️ cancelar sem apagar dados, códigos vitalícios, logins e troca de senha)
-- `api/publico.js`, `api/auth.js`, `api/painel.js`, `api/dono.js`, `api/social.js`, `api/_lib.js`
-- `seed.sql` — dados iniciais (Bruno Prado, serviços/preços reais, master e dono com senhas temporárias para trocar)
+- `index.html` — cliente: abre no chatbot estilo WhatsApp (sem numeração/tesouras),
+  barra inferior Agendar/Serviços/Social/Entrar/Painel, agendamento guiado
+  serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
+  confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
+  social com posts/comentários/curtidas (clientes postam, só o master
+  remove/fixa/promove); aviso faltando 7 dias; bloqueio sem plano com Pix
+  (QR + copia e cola) e campo de código vitalício.
+  Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
+- `painel/index.html` — master/barbeiros: agenda com cancelar, faturamento
+  separado por barbeiro + total, cadastro de barbeiros até o limite da faixa
+  (máx. 5), horários/serviços próprios de cada barbeiro, social (master
+  administra), Meu link, esqueci minha senha pelo telefone.
+- `dono/index.html` — Painel do Dono separado em `/dono/`: dashboard de
+  faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
+  PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
+  mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
+  lista de logins com troca de senha, faixas/Pix editáveis.
+- `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
+- `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
+  `api/dono.js`, `api/_lib.js` — APIs usando só env do servidor.
+- `seed.sql` — Bruno Prado, serviços/preços reais, master e dono iniciais.
+- `migration.sql` — rode no Supabase depois do schema: curtidas
+  (`post_likes`), recuperação de senha (`password_resets`), configurações
+  editáveis (`configuracoes`), fingerprint do autor e unicidade de horários.
 
-## Regras embutidas
-- Faixas: até 1 barbeiro R$30/mês ou R$240/ano; até 3 R$70/R$560; até 5 R$100/R$800
-- Bloqueio sem plano ativo (cliente, login e social); aviso faltando 7 dias até vencer; vitalício sem aviso
-- Pix de renovação: +5514991920991 · WhatsApp barbearia: +55 14 99128-6052
-- Social: clientes/barbeiros postam e comentam; só o master remove/fixa/promove
-- Cancelar plano/usuário só bloqueia; dados anteriores ficam salvos
+## Regras
+- Faixas: até 1 barbeiro R$30/mês ou R$240/ano; até 3 R$70/R$560;
+  até 5 R$100/R$800 (editáveis no Painel do Dono).
+- Cliente não faz login: só nome e WhatsApp. Login só para master/barbeiros
+  com plano ativo e para o dono.
+- Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
+  (duração do serviço considerada). Mensagens são links wa.me prontos;
+  envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.
+- Bloqueio sem plano (cliente, login, social e painel); aviso de renovação
+  faltando 7 dias até vencer; vitalício sem aviso.
+- Cancelar plano/usuário só bloqueia: agendamentos, clientes, posts e
+  histórico ficam salvos e voltam ao renovar/reativar.
+- Pix de renovação: +5514991920991 · WhatsApp barbearia: +55 14 99128-6052.
 
 ## Variáveis na Vercel (Settings → Environment Variables)
 - `SUPABASE_URL` — Project URL do Supabase (sistema-barbearia)
 - `SUPABASE_SERVICE_ROLE_KEY` — service_role (só no servidor, nunca no navegador/GitHub)
 - `SESSION_SECRET` — texto longo aleatório para assinar sessões
 
-## Falta para deploy
-1. Rodar `seed.sql` no SQL Editor do Supabase (trocar as senhas temporárias antes).
-2. Criar repositório no GitHub (ex.: `sistema-barbearia`) e subir esta pasta — sem chaves.
-3. Importar na Vercel (Root Directory = esta pasta), cadastrar as 3 envs acima e fazer deploy.
-4. Testar: abrir `/`, agendar, conferir no `/painel/`, entrar no `/dono/`, cancelar/renovar plano.
-5. Opcional depois: API oficial do WhatsApp (Meta) para envio automático e recuperação de senha automática; hoje as mensagens são links wa.me prontos e a recuperação é redefinida pelo dono/master.
+## Para publicar (deploy é decisão do Kauan)
+1. Rodar `migration.sql` no SQL Editor do Supabase (e `seed.sql` se ainda não rodou).
+2. Subir esta pasta no repositório `Kscintra/sistema-barbearia`.
+3. Vercel importa o repo, envs acima, deploy.
+4. Testar: `/` agendar → `/painel/` conferir/cancelar → `/dono/` cancelar/renovar.
