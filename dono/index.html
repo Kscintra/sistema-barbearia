@@ -4,11 +4,84 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel ADM</title>
 <link rel="stylesheet" href="/assets/estilo.css?v=20261215-2">
+<style>
+/* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
+html,body{overflow-x:hidden;max-width:100%}
+body.dono{background:#0b0b0b;color:#fff}
+body.dono .topo{background:#111;border-bottom:2px solid #d4af37;padding:12px 14px;gap:10px}
+body.dono .avatar{background:#d4af37;color:#111;border:2px solid #8a6d1f}
+body.dono .topo h1{font-size:20px;letter-spacing:.01em}
+body.dono .topo .sub{color:#cfcfcf;font-size:12.5px}
+body.dono .topo .acoes{gap:6px}
+body.dono .topo .acoes .btn,body.dono .topo .acoes button{padding:9px 13px;font-size:13.5px}
+body.dono main.largo{max-width:860px;padding:10px 12px 48px}
+body.dono .card{background:#141414;border:1px solid #8a6d1f;border-radius:18px;padding:18px 16px;margin:14px 0;min-width:0}
+body.dono .card h2{color:#e8c84a;font-size:20px;margin-bottom:6px}
+body.dono .card h3{color:#fff;font-size:16px;margin:20px 0 8px}
+body.dono a{color:#e8c84a}
+body.dono button,body.dono .btn{background:#d4af37;color:#111;border-radius:13px;padding:13px 16px;font-size:15px;min-height:48px}
+body.dono button.alt,body.dono .btn.alt{background:#222;color:#fff;border:1px solid #555}
+body.dono button.perigo{background:#3a1414;color:#ff9c9c;border:1px solid #6e2b2b}
+body.dono input,body.dono select{background:#1c1c1c;border:1px solid #4a4a4a;border-radius:13px;padding:14px;min-width:0}
+body.dono .abas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:visible;padding:6px 0 2px}
+body.dono .abas button{flex:none;width:100%;padding:12px 4px;font-size:13.5px;line-height:1.25;background:#1c1c1c;color:#e8e8e8;border:1px solid #444;border-radius:13px;min-height:52px}
+body.dono .abas button.on{background:#d4af37;color:#111;border-color:#d4af37;font-weight:800}
+body.dono .abas .n{display:inline-block;background:#3a1414;color:#ffb3b3;border-radius:999px;padding:0 7px;margin-left:4px;font-size:12px;font-weight:800}
+body.dono .abas button.on .n{background:#111;color:#e8c84a}
+body.dono .abas.filtro{grid-template-columns:repeat(3,1fr)}
+body.dono .grid-cards{grid-template-columns:repeat(2,1fr);gap:10px}
+body.dono .stat{background:#1a1a1a;border:1px solid #3a3a3a;border-top:3px solid #d4af37;border-radius:15px;padding:15px 13px;min-width:0}
+body.dono .stat .v{color:#e8c84a;font-size:clamp(19px,5.6vw,26px);overflow-wrap:anywhere;line-height:1.15}
+body.dono .stat .r{color:#cfcfcf;font-size:13px;line-height:1.4;margin-top:5px}
+body.dono .stat.destaque{grid-column:1/-1;background:linear-gradient(135deg,#241c05,#171717);border-color:#8a6d1f}
+body.dono .stat.destaque .v{font-size:clamp(30px,9vw,42px)}
+body.dono .barras{height:120px;gap:4px}
+body.dono .barras .barra-g{background:linear-gradient(180deg,#e8c84a,#8a6d1f)}
+body.dono .linhas{display:flex;flex-direction:column}
+body.dono .linha-dado{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid #2c2c2c;min-width:0}
+body.dono .linha-dado:last-child{border-bottom:0}
+body.dono .linha-dado .quem{min-width:0;overflow-wrap:anywhere}
+body.dono .linha-dado .quem small{display:block;color:#bdbdbd;margin-top:2px}
+body.dono .linha-dado .valor{color:#e8c84a;font-weight:800;white-space:nowrap}
+body.dono .item{background:#1a1a1a;border:1px solid #383838;border-radius:16px;padding:16px 14px;margin:12px 0;min-width:0;overflow-wrap:anywhere}
+body.dono .item-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+body.dono .item-cab b{font-size:17px;line-height:1.3;min-width:0}
+body.dono .badge{flex:none}
+body.dono .badge.ok{background:#12351c;color:#8fe3ab;border:1px solid #2e7d46}
+body.dono .badge.bloq{background:#3a1414;color:#ff9c9c;border:1px solid #6e2b2b}
+body.dono .meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:12px 0 2px}
+body.dono .meta div{min-width:0}
+body.dono .meta span{display:block;color:#9a9a9a;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+body.dono .meta strong{display:block;font-size:14.5px;font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+body.dono .acoes-item{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+body.dono .acoes-item>*{width:100%;min-width:0;margin:0}
+body.dono .acoes-item .cheio{grid-column:1/-1}
+body.dono .pendente{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
+body.dono .pendente .valor-grande{color:#e8c84a;font-size:26px;font-weight:800;margin:6px 0}
+body.dono .login-card{max-width:460px;margin:28px auto;text-align:left}
+body.dono .login-card h2{text-align:center}
+body.dono .login-card .mut{text-align:center}
+body.dono .plano{background:#1a1a1a;border-color:#8a6d1f}
+body.dono .plano.atual{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
+body.dono .plano-preco{color:#e8c84a}
+@media(min-width:640px){
+  body.dono .abas{grid-template-columns:repeat(6,1fr)}
+  body.dono .grid-cards{grid-template-columns:repeat(3,1fr)}
+  body.dono .stat.destaque{grid-column:auto}
+  body.dono .meta{grid-template-columns:repeat(3,1fr)}
+  body.dono .acoes-item{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:430px){
+  body.dono .topo{flex-wrap:wrap}
+  body.dono .topo .acoes{margin-left:0;width:100%;justify-content:stretch}
+  body.dono .topo .acoes>*{flex:1;text-align:center}
+}
+</style>
 </head>
 <body class="dono">
 <header class="topo">
-  <div class="avatar">D</div>
-  <div><h1>Painel ADM</h1><div class="sub">Central separada — só o ADM acessa</div></div>
+  <div class="avatar">🛡</div>
+  <div><h1>Painel ADM</h1><div class="sub">Central separada — só você acessa</div></div>
   <div class="acoes">
     <a class="btn alt" href="/">Site do cliente</a>
     <a class="btn alt" href="/painel/">Painel da barbearia</a>
@@ -36,7 +109,7 @@ async function carregar() {
 function sair() { tok = ''; storeRemove('donoTok'); location.reload(); }
 
 function telaLogin(erroMsg) {
-  $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
+  $('conteudo').innerHTML = `<section class="card login-card">
     <h2>Entrar — Painel ADM</h2>
     <p class="mut">Área separada, só para o ADM do sistema.</p>
     <input id="l-login" placeholder="Usuário ADM" autocomplete="username">
@@ -67,7 +140,8 @@ async function pedirCodigo() { const [r, d] = await api('/api/auth', { acao: 'es
 async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 'redefinir', telefone: $('r-tel').value, codigo: $('r-codigo').value, nova_senha: $('r-nova').value }); aviso($('r-msg'), d.mensagem || d.erro, r.ok ? 'ok' : 'erro'); }
 
 function desenhar() {
-  const abas = [['faturamento','Faturamento'],['planos','Planos'],['sistemas','Sistemas'],['codigos','Códigos vitalícios'],['logins','Logins'],['config','Configurações']];
+  const pendentes = (D.assinaturas || []).length;
+  const abas = [['faturamento','💰 Faturamento'],['planos','👑 Planos' + (pendentes ? `<span class="n">${pendentes}</span>` : '')],['sistemas','💈 Sistemas'],['codigos','🔑 Vitalícios'],['logins','👤 Logins'],['config','⚙️ Config.']];
   $('conteudo').innerHTML = `
     <nav class="abas nao-imprimir">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
@@ -88,13 +162,13 @@ function abaFaturamento() {
   const barras = f.mensal.map(m => `<div class="col">
       <div class="barra-g" style="height:${Math.max(3, m.total / max * 100)}%" title="${money(m.total)}"></div>
       <div class="rot">${MESES[Number(m.mes.slice(5)) - 1]}</div></div>`).join('');
-  const tabelaMensal = [...f.mensal].reverse().map(m => `<tr><td>${m.mes.split('-').reverse().join('/')}</td><td>${m.pagamentos}</td><td>${money(m.total)}</td></tr>`).join('');
-  const historico = D.pagamentos.map(p => `<tr><td>${fmtData(p.pago_em)}</td><td>${esc(nomeSistema(p.barbearia_id))}</td><td>${esc(p.plano || '')}</td><td>${money(p.valor)}</td></tr>`).join('');
+  const tabelaMensal = [...f.mensal].reverse().map(m => `<div class="linha-dado"><div class="quem"><b>${m.mes.split('-').reverse().join('/')}</b><small>${m.pagamentos} pagamento(s)</small></div><div class="valor">${money(m.total)}</div></div>`).join('');
+  const historico = D.pagamentos.map(p => `<div class="linha-dado"><div class="quem"><b>${esc(nomeSistema(p.barbearia_id))}</b><small>${fmtData(p.pago_em)}${p.plano ? ' · ' + esc(p.plano) : ''}</small></div><div class="valor">${money(p.valor)}</div></div>`).join('');
   $('aba-conteudo').innerHTML = `
   <div id="pdf-faturamento">
     <section class="card"><h2>Dashboard de faturamento</h2>
       <div class="grid-cards">
-        <div class="stat"><div class="v">${money(f.mes)}</div><div class="r">Recebido no mês</div></div>
+        <div class="stat destaque"><div class="v">${money(f.mes)}</div><div class="r">Recebido no mês</div></div>
         <div class="stat"><div class="v">${money(f.ano)}</div><div class="r">Recebido no ano</div></div>
         <div class="stat"><div class="v">${money(f.total)}</div><div class="r">Total recebido</div></div>
         <div class="stat"><div class="v">${money(f.previsao_proximo_mes)}</div><div class="r">Previsão próximo mês</div></div>
@@ -104,12 +178,12 @@ function abaFaturamento() {
       </div>
       <h3>Últimos 12 meses</h3><div class="barras">${barras}</div>
       <h3>Faturamento mensal</h3>
-      <table><tr><th>Mês</th><th>Pagamentos</th><th>Total</th></tr>${tabelaMensal}</table>
+      <div class="linhas">${tabelaMensal}</div>
       <h3>Histórico de pagamentos</h3>
-      <table><tr><th>Data</th><th>Sistema</th><th>Plano</th><th>Valor</th></tr>${historico || '<tr><td colspan="4">Nenhum pagamento registrado.</td></tr>'}</table>
+      <div class="linhas">${historico || '<p class="mut">Nenhum pagamento registrado.</p>'}</div>
     </section>
   </div>
-  <p class="nao-imprimir"><button onclick="window.print()">Baixar PDF (só faturamento)</button></p>`;
+  <p class="nao-imprimir"><button style="width:100%" onclick="window.print()">⬇ Baixar PDF (só faturamento)</button></p>`;
 }
 
 function abaSistemas() {
@@ -120,26 +194,30 @@ function abaSistemas() {
       <div class="stat"><div class="v">${D.contadores.ativos}</div><div class="r">Ativos</div></div>
       <div class="stat"><div class="v">${D.contadores.bloqueados}</div><div class="r">Bloqueados</div></div>
     </div>
-    <div class="abas">
+    <div class="abas filtro">
       ${[['todos','Todos'],['ativos','Ativos'],['bloqueados','Bloqueados']].map(([id, txt]) =>
         `<button class="${filtro === id ? 'on' : ''}" onclick="filtro='${id}';abaSistemas()">${txt}</button>`).join('')}
     </div>
     ${lista.map(b => `<div class="item">
-      <b>${esc(b.nome)}</b> <span class="badge ${b.ativo ? '' : 'cliente'}">${b.ativo ? 'Ativo' : 'Bloqueado'}</span><br>
-      <span class="mut">${esc(b.slug)} · plano ${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s) (${b.total_barbeiros} cadastrados) · ${Number(b.limite_barbeiros) >= 3 ? 'master com equipe' : 'master único'} ·
-      ${b.plano === 'vitalicio' ? 'vitalício' : 'vence ' + fmtData(b.vence_em) + (b.dias_restantes != null ? ` (${b.dias_restantes} dia(s))` : '')} · status ${esc(b.status)}</span>
-      <div class="linha" style="margin-top:10px">
-        <select id="ren-limite-${b.id}">
+      <div class="item-cab"><b>${esc(b.nome)}</b><span class="badge ${b.ativo ? 'ok' : 'bloq'}">${b.ativo ? '● Ativo' : '● Bloqueado'}</span></div>
+      <div class="meta">
+        <div><span>Plano</span><strong>${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s)</strong></div>
+        <div><span>Vencimento</span><strong>${b.plano === 'vitalicio' ? 'Vitalício' : fmtData(b.vence_em) + (b.dias_restantes != null ? ` (${b.dias_restantes} dia(s))` : '')}</strong></div>
+        <div><span>Master</span><strong>${Number(b.limite_barbeiros) >= 3 ? 'Com equipe' : 'Único'} · ${b.total_barbeiros} barbeiro(s)</strong></div>
+        <div><span>Link</span><strong>/?b=${esc(b.slug)}</strong></div>
+      </div>
+      <div class="acoes-item">
+        <select id="ren-limite-${b.id}" aria-label="Faixa do plano">
           ${[1,3,5].map(l => `<option value="${l}" ${b.limite_barbeiros === l ? 'selected' : ''}>Até ${l} barbeiro${l>1?'s':''}</option>`).join('')}
         </select>
-        <button onclick="renovar('${b.id}','mensal')">Renovar mensal ${money(D.faixas[b.limite_barbeiros].mensal)}</button>
-        <button class="alt" onclick="renovar('${b.id}','anual')">Renovar anual ${money(D.faixas[b.limite_barbeiros].anual)}</button>
+        <button onclick="renovar('${b.id}','mensal')">Renovar mensal<br>${money(D.faixas[b.limite_barbeiros].mensal)}</button>
+        <button class="alt" onclick="renovar('${b.id}','anual')">Renovar anual<br>${money(D.faixas[b.limite_barbeiros].anual)}</button>
         <button class="perigo" title="Cancelar plano (só bloqueia, dados ficam salvos)"
-          onclick="acao({acao:'cancelar',barbearia_id:'${b.id}'},'Cancelar o plano de ${esc(b.nome)}? Bloqueia na hora, mas nenhum dado é apagado.')">🗑️</button>
+          onclick="acao({acao:'cancelar',barbearia_id:'${b.id}'},'Cancelar o plano de ${esc(b.nome)}? Bloqueia na hora, mas nenhum dado é apagado.')">🗑️ Cancelar plano</button>
       </div>
-      <div class="linha" style="margin-top:8px">
+      <div class="acoes-item">
         <input id="cod-${b.id}" placeholder="Código vitalício (VIT-...)">
-        <button class="alt" style="flex:none" onclick="acao({acao:'aplicar_codigo',barbearia_id:'${b.id}',codigo:$('cod-${b.id}').value})">Aplicar código</button>
+        <button class="alt" onclick="acao({acao:'aplicar_codigo',barbearia_id:'${b.id}',codigo:$('cod-${b.id}').value})">Aplicar código</button>
       </div>
     </div>`).join('') || '<p class="mut">Nenhum sistema neste filtro.</p>'}
   </section>
@@ -171,10 +249,10 @@ function criarSistema() {
 function abaCodigos() {
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Códigos vitalícios</h2>
     <p class="mut">Só você libera. Sem vencimento, uso único. Revogar um código usado bloqueia o sistema vitalício.</p>
-    <button onclick="acao({acao:'gerar_codigo'})">Gerar código vitalício</button>
-    ${D.codigos.map(c => `<div class="item"><b>${esc(c.codigo)}</b>
-      <span class="badge ${c.revogado || c.usado_por ? 'cliente' : ''}">${c.revogado ? 'revogado' : c.usado_por ? 'usado por ' + esc(nomeSistema(c.usado_por)) : 'disponível'}</span>
-      <div class="linha" style="margin-top:8px">
+    <button style="width:100%" onclick="acao({acao:'gerar_codigo'})">🔑 Gerar código vitalício</button>
+    ${D.codigos.map(c => `<div class="item"><div class="item-cab"><b>${esc(c.codigo)}</b>
+      <span class="badge ${c.revogado || c.usado_por ? 'bloq' : 'ok'}">${c.revogado ? 'revogado' : c.usado_por ? 'usado por ' + esc(nomeSistema(c.usado_por)) : 'disponível'}</span></div>
+      <div class="acoes-item">
         <button class="alt" onclick="copiar('${esc(c.codigo)}',this)">Copiar</button>
         ${!c.revogado ? `<button class="perigo" onclick="acao({acao:'revogar_codigo',id:'${c.id}'},'Revogar este código?')">Revogar</button>` : ''}
       </div></div>`).join('') || '<p class="mut">Nenhum código ainda.</p>'}
@@ -184,10 +262,15 @@ function abaCodigos() {
 function abaLogins() {
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Logins de todos os usuários</h2>
     <p class="mut">A senha atual fica criptografada e não pode ser exibida — você define uma nova senha temporária.</p>
-    ${D.usuarios.map(u => `<div class="item"><b>${esc(u.nome)}</b>
-      <span class="badge ${u.ativo ? '' : 'cliente'}">${u.ativo ? 'ativo' : 'bloqueado'}</span><br>
-      <span class="mut">login: <b>${esc(u.login)}</b> · ${esc(papelTexto(u))} · ${esc(u.telefone || 'sem telefone')} · ${esc(nomeSistema(u.barbearia_id))}</span>
-      <div class="linha" style="margin-top:8px">
+    ${D.usuarios.map(u => `<div class="item">
+      <div class="item-cab"><b>${esc(u.nome)}</b><span class="badge ${u.ativo ? 'ok' : 'bloq'}">${u.ativo ? '● ativo' : '● bloqueado'}</span></div>
+      <div class="meta">
+        <div><span>Login</span><strong>${esc(u.login)}</strong></div>
+        <div><span>Papel</span><strong>${esc(papelTexto(u))}</strong></div>
+        <div><span>Telefone</span><strong>${esc(u.telefone || 'sem telefone')}</strong></div>
+        <div><span>Sistema</span><strong>${esc(nomeSistema(u.barbearia_id))}</strong></div>
+      </div>
+      <div class="acoes-item">
         <button class="alt" onclick="trocarSenha('${u.id}','${esc(u.nome)}')">Trocar senha</button>
         <button class="${u.ativo ? 'perigo' : 'alt'}" onclick="acao({acao:'${u.ativo ? 'cancelar_usuario' : 'reativar_usuario'}',usuario_id:'${u.id}'},'${u.ativo ? 'Cancelar este usuário? Só bloqueia o login, os dados ficam salvos.' : 'Reativar este usuário?'}')">${u.ativo ? '🗑️ Cancelar usuário' : 'Reativar usuário'}</button>
       </div></div>`).join('')}
@@ -207,9 +290,9 @@ function abaConfig() {
   $('aba-conteudo').innerHTML = `<section class="card"><h2>Configurações</h2>
     <h3>Faixas de plano (editáveis)</h3>
     ${[1,3,5].map(l => `<div class="item"><b>Até ${l} barbeiro${l>1?'s':''}</b>
-      <div class="linha">
-        <label>Mensal R$<input id="f-${l}-mensal" type="number" step="0.01" value="${f[l] ? f[l].mensal : ''}"></label>
-        <label>Anual R$<input id="f-${l}-anual" type="number" step="0.01" value="${f[l] ? f[l].anual : ''}"></label>
+      <div class="acoes-item">
+        <label>Mensal R$<input id="f-${l}-mensal" type="number" step="0.01" inputmode="decimal" value="${f[l] ? f[l].mensal : ''}"></label>
+        <label>Anual R$<input id="f-${l}-anual" type="number" step="0.01" inputmode="decimal" value="${f[l] ? f[l].anual : ''}"></label>
       </div></div>`).join('')}
     <label>Chave Pix de renovação</label>
     <input id="cfg-pix" value="${esc(D.pix)}">
@@ -233,11 +316,19 @@ function assinaturasHtml(){
   if (!lista.length) return '<section class="card"><h2>Assinaturas pendentes</h2><p class="mut">Nenhum pedido de assinatura aguardando confirmação.</p></section>';
   return `<section class="card"><h2>Assinaturas pendentes (${lista.length})</h2>
     <p class="mut">Confira o comprovante no WhatsApp e aprove: cria a barbearia ativa, o login master e registra o pagamento.</p>
-    ${lista.map(a => `<div class="item"><b>${esc(a.nome_barbearia)}</b> · ${esc(a.plano)} até ${a.limite_barbeiros} barbeiro(s) · ${money(a.valor)}<br>
-      <span class="mut">Master: ${esc(a.nome_master)} · login ${esc(a.login)} · WhatsApp ${esc(a.whatsapp)} · link /?b=${esc(a.slug)}</span>
-      <div class="linha" style="margin-top:8px">
-        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.whatsapp)}">WhatsApp</a>
-        <button onclick="acao({acao:'aprovar_assinatura',assinatura_id:'${a.id}'},'Confirmar pagamento e criar ${esc(a.nome_barbearia)} com login master ${esc(a.login)}?')">Confirmar pagamento e liberar</button>
+    ${lista.map(a => `<div class="item pendente">
+      <div class="item-cab"><b>${esc(a.nome_barbearia)}</b><span class="badge">⏳ pendente</span></div>
+      <div class="valor-grande">${money(a.valor)}</div>
+      <div class="meta">
+        <div><span>Plano</span><strong>${esc(a.plano)} · até ${a.limite_barbeiros} barbeiro(s)</strong></div>
+        <div><span>Master</span><strong>${esc(a.nome_master)}</strong></div>
+        <div><span>Login</span><strong>${esc(a.login)}</strong></div>
+        <div><span>WhatsApp</span><strong>${esc(a.whatsapp)}</strong></div>
+        <div><span>Link</span><strong>/?b=${esc(a.slug)}</strong></div>
+      </div>
+      <div class="acoes-item">
+        <button class="cheio" onclick="acao({acao:'aprovar_assinatura',assinatura_id:'${a.id}'},'Confirmar pagamento e criar ${esc(a.nome_barbearia)} com login master ${esc(a.login)}?')">✓ Confirmar pagamento e liberar</button>
+        <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.whatsapp)}">💬 WhatsApp</a>
         <button class="perigo" onclick="acao({acao:'recusar_assinatura',assinatura_id:'${a.id}'},'Recusar esta assinatura?')">Recusar</button>
       </div></div>`).join('')}
   </section>`;
@@ -253,7 +344,7 @@ function abaPlanos(){
     ${planosHtml(D.faixas,null,null,'editarPlanos',D.whatsapp_renovacao)}
     <p class="mut">Chave Pix de renovação: <b>${esc(D.pix)}</b> · WhatsApp: ${esc(D.whatsapp_renovacao)}</p>
     </section>${assinaturasHtml()}<section class="card">
-    <div class="linha"><button onclick="aba='config';desenhar()">Editar planos e Pix</button>
+    <div class="acoes-item"><button onclick="aba='config';desenhar()">Editar planos e Pix</button>
     <button class="alt" onclick="aba='sistemas';desenhar()">Assinar / renovar / cancelar sistemas</button>
     <button class="alt" onclick="aba='codigos';desenhar()">Códigos vitalícios</button></div>
   </section>`;
