@@ -16,6 +16,7 @@ const FAIXAS_PADRAO = {
 async function sb(path, opts = {}) {
   if (!SUPABASE_URL || !SERVICE_KEY) throw new Error('Supabase não configurado (SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY)');
   const r = await fetch(SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + path, {
+    signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(opts.timeout || 6000) : undefined,
     method: opts.method || 'GET',
     headers: {
       apikey: SERVICE_KEY,
@@ -98,19 +99,19 @@ async function perfilBarbearia(b) {
 }
 async function barbearia(slug = 'bruno-prado-barbearia') {
   const buscado = slugify(slug || 'bruno-prado-barbearia');
-  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(buscado) + '&select=*&limit=1');
+  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(buscado) + '&select=id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em&limit=1');
   if (r[0]) return r[0];
   // Link antigo: slug anterior continua resolvendo para a mesma barbearia.
   const alias = await configChave('slug_alias:' + buscado);
   const id = alias && (alias.barbearia_id || alias.id);
   if (!id) return null;
-  const atual = await sb('barbearias?id=eq.' + encodeURIComponent(id) + '&select=*&limit=1');
+  const atual = await sb('barbearias?id=eq.' + encodeURIComponent(id) + '&select=id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em&limit=1');
   return atual[0] || null;
 }
 async function config() {
   const cfg = { faixas: JSON.parse(JSON.stringify(FAIXAS_PADRAO)), pix: PIX_PADRAO, whatsapp_renovacao: '5514991920991' };
   try {
-    const rows = await sb('configuracoes?select=chave,valor');
+    const rows = await sb('configuracoes?chave=in.(faixas,pix,whatsapp_renovacao)&select=chave,valor');
     for (const r of rows || []) {
       if (r.chave === 'faixas' && r.valor) cfg.faixas = r.valor;
       if (r.chave === 'pix' && r.valor) cfg.pix = String(r.valor);

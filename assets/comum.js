@@ -1,4 +1,3 @@
-// Utilidades compartilhadas (cliente, painel e dono)
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = v => v == null || v === '' ? 'valor a definir' : 'R$ ' + Number(v).toFixed(2).replace('.', ',');
@@ -6,50 +5,53 @@ const soDigitos = v => String(v || '').replace(/\D/g, '');
 const fmtData = d => String(d || '').slice(0, 10).split('-').reverse().join('/');
 const fmtHora = h => String(h || '').slice(0, 5);
 const slugAtual = () => new URLSearchParams(location.search).get('b') || 'bruno-prado-barbearia';
+const _memStore = {};
+const storeGet = k => { try { return localStorage.getItem(k); } catch { return _memStore[k] ?? null; } };
+const storeSet = (k, v) => { _memStore[k] = v; try { localStorage.setItem(k, v); } catch {} };
+const storeRemove = k => { delete _memStore[k]; try { localStorage.removeItem(k); } catch {} };
 function fingerprint() {
-  let f = localStorage.getItem('fp');
-  if (!f) { f = 'fp-' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('fp', f); }
+  let f = storeGet('fp');
+  if (!f) { f = 'fp-' + Math.random().toString(36).slice(2) + Date.now().toString(36); storeSet('fp', f); }
   return f;
 }
 const _apiEmVoo = new Map();
-async function api(caminho, corpo, token) {
-  // GET repetido (toque duplo/atualizar) reaproveita a mesma requisição.
+async function api(caminho, corpo, token, opts = {}) {
   const chave = !corpo ? caminho + '|' + (token || '') : null;
   if (chave && _apiEmVoo.has(chave)) return _apiEmVoo.get(chave);
   const promessa = (async () => {
     const ctrl = window.AbortController ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 20000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeout || (corpo ? 15000 : 8000)) : null;
     try {
       const r = await fetch(caminho, {
         method: corpo ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: corpo ? JSON.stringify(corpo) : undefined,
+        cache: corpo ? 'no-store' : 'no-cache',
         signal: ctrl ? ctrl.signal : undefined,
       });
       let d = {}; try { d = await r.json(); } catch {}
       return [r, d];
     } catch (e) {
-      // Nunca deixa botão preso: erro de rede vira resposta tratável.
       return [{ ok: false, status: 0 }, { erro: e && e.name === 'AbortError' ? 'Demorou demais. Tente de novo.' : 'Sem conexão. Tente de novo.' }];
     } finally { if (timer) clearTimeout(timer); }
   })();
   if (chave) { _apiEmVoo.set(chave, promessa); promessa.finally(() => _apiEmVoo.delete(chave)); }
   return promessa;
 }
-// Cache leve (sessionStorage) para abrir rápido no celular.
+const CACHE_V = 'v3:';
+try { Object.keys(sessionStorage).filter(k => /^(publico:|painel)/.test(k)).forEach(k => sessionStorage.removeItem(k)); } catch {}
 function cacheLer(chave, ttlMs) {
   try {
-    const x = JSON.parse(sessionStorage.getItem(chave) || 'null');
+    const x = JSON.parse(sessionStorage.getItem(CACHE_V + chave) || 'null');
     return x && Date.now() - x.em < ttlMs ? x.dados : null;
   } catch { return null; }
 }
 function cacheGravar(chave, dados) {
-  try { sessionStorage.setItem(chave, JSON.stringify({ em: Date.now(), dados })); } catch {}
+  try { sessionStorage.setItem(CACHE_V + chave, JSON.stringify({ em: Date.now(), dados })); } catch {}
 }
 function cacheLimpar(prefixo) {
-  try { Object.keys(sessionStorage).filter(k => k.startsWith(prefixo)).forEach(k => sessionStorage.removeItem(k)); } catch {}
+  try { Object.keys(sessionStorage).filter(k => k.startsWith(prefixo) || k.startsWith(CACHE_V + prefixo)).forEach(k => sessionStorage.removeItem(k)); } catch {}
 }
-// Botão responde na hora e volta ao normal em qualquer desfecho.
 function botaoOcupado(btn, texto) {
   if (!btn) return () => {};
   const original = btn.textContent;
@@ -64,7 +66,6 @@ const whatsappCanonico = v => {
   if ((d.length === 10 || d.length === 11) && !d.startsWith('55')) d = '55' + d;
   return d;
 };
-// Mesma deduplicação da API, como defesa no frontend.
 const SERVICOS_REAIS = [
   ['Corte', 40], ['Corte + sobrancelha + bigode', 50], ['Corte + sobrancelha', 45],
   ['Corte & barba', 80], ['Barba', 40], ['Pigmentação', 25], ['Platinado', 200],
@@ -128,8 +129,6 @@ async function copiar(texto, btn) {
 }
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
-// Upload de foto da social: lê do celular, corrige orientação, redimensiona
-// (máx. 1280px) e comprime em JPEG até caber (~300 KB) para salvar no banco.
 async function prepararFotoSocial(arquivo) {
   if (!arquivo) return null;
   if (!/^image\//.test(arquivo.type || '')) throw new Error('Escolha uma imagem (foto da galeria ou câmera).');
@@ -169,7 +168,6 @@ async function prepararFotoSocial(arquivo) {
     if (url) URL.revokeObjectURL(url);
   }
 }
-// Liga um input file + prévia: guarda a foto pronta em window[destino].
 function ligarFotoSocial(inputId, previaId, destino, msgId) {
   const input = $(inputId); if (!input) return;
   input.addEventListener('change', async () => {
@@ -197,8 +195,6 @@ function removerFotoSocial(inputId, previaId, destino) {
   const previa = $(previaId); if (previa) previa.innerHTML = '';
 }
 
-// Planos igual aos prints do Muse: cards pretos borda dourada, mensal/anual,
-// Pix dourado, WhatsApp verde, faixas 1/3/5 selecionáveis sem quebrar o visual.
 const FAIXAS_PLANOS = { 1:{limite:1,mensal:30,anual:240}, 3:{limite:3,mensal:70,anual:560}, 5:{limite:5,mensal:100,anual:800} };
 function faixasPlanos(faixas){ const f={}; [1,3,5].forEach(l=>{ const x=(faixas&&(faixas[l]||faixas[String(l)]))||{}; f[l]={limite:l,mensal:Number(x.mensal??FAIXAS_PLANOS[l].mensal),anual:Number(x.anual??FAIXAS_PLANOS[l].anual)}; }); return f; }
 let _planosSeq = 0;
@@ -257,7 +253,6 @@ function pagarPlanoSelecionado(id, tipo, btn){
   const fn = window[ctx.acao];
   if (typeof fn === 'function') fn(ctx.selecionado || 1, tipo, btn);
 }
-// Card do código vitalício igual ao print do Muse.
 function codigoVitalicioHtml(nomePadrao, funcaoAplicar){
   return `<section class="codigo-card">
     <h3>👑 TEM UM CÓDIGO VITALÍCIO?</h3>

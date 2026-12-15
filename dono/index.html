@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-2">
 </head>
 <body class="dono">
 <header class="topo">
@@ -18,9 +18,9 @@
 <main class="largo">
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js"></script>
+<script src="/assets/comum.js?v=20261215-2"></script>
 <script>
-let tok = localStorage.getItem('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
+let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const nomeSistema = id => (D.barbearias.find(b => b.id === id) || {}).nome || '—';
 const papelTexto = u => u.papel !== 'master' ? u.papel : (Number((D.barbearias.find(b => b.id === u.barbearia_id) || {}).limite_barbeiros) >= 3 ? 'master com equipe' : 'master único');
@@ -28,12 +28,12 @@ const papelTexto = u => u.papel !== 'master' ? u.papel : (Number((D.barbearias.f
 async function carregar() {
   if (!tok) return telaLogin();
   const [r, d] = await api('/api/dono', null, tok);
-  if (!r.ok) { tok = ''; localStorage.removeItem('donoTok'); return telaLogin(d.erro); }
+  if (!r.ok) { tok = ''; storeRemove('donoTok'); return telaLogin(d.erro); }
   D = d;
   $('btn-sair').style.display = '';
   desenhar();
 }
-function sair() { tok = ''; localStorage.removeItem('donoTok'); location.reload(); }
+function sair() { tok = ''; storeRemove('donoTok'); location.reload(); }
 
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
@@ -51,7 +51,7 @@ async function entrar() {
   const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
   if (d.usuario.papel !== 'dono') return aviso($('l-msg'), 'Acesso restrito ao ADM');
-  tok = d.token; localStorage.setItem('donoTok', tok); carregar();
+  tok = d.token; storeSet('donoTok', tok); carregar();
 }
 function esqueci(ev) {
   ev.preventDefault();

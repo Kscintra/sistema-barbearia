@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css">
-<link rel="preload" href="/assets/comum.js" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261215-2">
+<link rel="preload" href="/assets/comum.js?v=20261215-2" as="script">
 </head>
 <body>
 <header class="topo">
@@ -20,9 +20,9 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js"></script>
+<script src="/assets/comum.js?v=20261215-2"></script>
 <script>
-let tok = localStorage.getItem('tok') || '', D = null, aba = 'agenda';
+let tok = storeGet('tok') || '', D = null, aba = 'agenda';
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
 const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
@@ -50,7 +50,7 @@ async function carregar(forcar) {
       <h2 class="secao-renovar">RENOVAR O PLANO</h2>
       ${planosHtml(d.faixas,null,null,'irRenovar',d.whatsapp_renovacao)}
       <p class="adm-rodape"><a class="btn btn-adm" href="/dono/">🛡 Painel ADM</a></p>`; return; }
-    tok = ''; localStorage.removeItem('tok'); return telaLogin(d.erro);
+    tok = ''; storeRemove('tok'); return telaLogin(d.erro);
   }
   const postsAntes = D && D.posts;
   D = normalizarDadosServicos(d);
@@ -68,7 +68,7 @@ function desenharRapido() {
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
 }
-function sair() { tok = ''; localStorage.removeItem('tok'); cacheLimpar('painel'); location.reload(); }
+function sair() { tok = ''; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
 
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
@@ -85,8 +85,8 @@ function telaLogin(erroMsg) {
 async function entrar() {
   const [r, d] = await api('/api/auth', { login: $('l-login').value, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
-  if (d.usuario.papel === 'dono') { localStorage.setItem('donoTok', d.token); location.href = '/dono/'; return; }
-  tok = d.token; localStorage.setItem('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; carregar(true);
+  if (d.usuario.papel === 'dono') { storeSet('donoTok', d.token); location.href = '/dono/'; return; }
+  tok = d.token; storeSet('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
