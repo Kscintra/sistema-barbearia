@@ -122,4 +122,8 @@ Planos > Assinaturas pendentes, ao confirmar o pagamento, a barbearia ativa
 é criada com o nome escolhido, login master liberado, barbeiro, serviços
 padrão e pagamento registrado (duplicidade é conferida antes e falha no
 meio não deixa conta parcial). Renovar fica no painel do master (aba Planos
-e tela de bloqueio do painel).
+e tela de bloqueio do painel). No Painel ADM > Vitalícios, os códigos ficam
+separados em **Disponíveis**, **Usados** e **Revogados**: dá para gerar mais
+códigos de uma vez (1, 5, 10 ou 20) e **excluir um código disponível**
+gerado sem querer; código usado/revogado não é apagado, fica no histórico
+(revogar um usado bloqueia o sistema vitalício dele).

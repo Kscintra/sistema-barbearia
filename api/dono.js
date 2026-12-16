@@ -121,9 +121,30 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true, mensagem: 'Plano cancelado e sistema bloqueado. Os dados ficam salvos.' });
     }
     if (d.acao === 'gerar_codigo') {
-      const codigo = 'VIT-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-      const r = await sb('codigos_vitalicios', { method: 'POST', body: JSON.stringify({ codigo }) });
-      return json(res, 201, { ok: true, codigo: r[0].codigo });
+      // Gerar 1 ou mais de uma vez (máx. 20 por vez).
+      const quantidade = Math.min(20, Math.max(1, Math.floor(Number(d.quantidade) || 1)));
+      const novos = [...new Set(Array.from({ length: quantidade },
+        () => 'VIT-' + crypto.randomBytes(4).toString('hex').toUpperCase()))]
+        .map(codigo => ({ codigo }));
+      const r = await sb('codigos_vitalicios', { method: 'POST', body: JSON.stringify(novos) });
+      const codigos = (r || []).map(c => c.codigo);
+      return json(res, 201, { ok: true, codigo: codigos[0], codigos,
+        mensagem: codigos.length === 1 ? 'Código gerado: ' + codigos[0]
+          : codigos.length + ' códigos gerados:\n' + codigos.join('\n') });
+    }
+    if (d.acao === 'excluir_codigo') {
+      // Só apaga código DISPONÍVEL gerado sem querer. Usado/revogado fica
+      // no histórico e nunca é apagado por aqui.
+      if (!uuidOk(d.id)) return json(res, 400, { erro: 'Código inválido. Atualize a lista e tente de novo.' });
+      const c = (await sb('codigos_vitalicios?id=eq.' + d.id + '&select=*'))[0];
+      if (!c) return json(res, 404, { erro: 'Código não encontrado. Atualize a lista.' });
+      if (c.usado_por) return json(res, 409, { erro: 'Este código já foi usado e não pode ser apagado — ele fica no histórico dos códigos usados.' });
+      if (c.revogado) return json(res, 409, { erro: 'Este código está revogado e fica no histórico. Só código disponível pode ser excluído.' });
+      // Filtros repetidos no DELETE: se for usado/revogado nesse meio-tempo, não apaga.
+      const apagados = await sb('codigos_vitalicios?id=eq.' + c.id + '&usado_por=is.null&revogado=eq.false', { method: 'DELETE' });
+      if (!Array.isArray(apagados) || !apagados.length)
+        return json(res, 409, { erro: 'Não excluí: o código deixou de estar disponível. Atualize a lista.' });
+      return json(res, 200, { ok: true, mensagem: 'Código ' + c.codigo + ' excluído.' });
     }
     if (d.acao === 'revogar_codigo') {
       const c = (await sb('codigos_vitalicios?id=eq.' + d.id + '&select=*'))[0];

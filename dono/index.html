@@ -151,8 +151,8 @@ async function acao(corpo, confirmar) {
   if (confirmar && !confirm(confirmar)) return;
   const [r, d] = await api('/api/dono', corpo, tok);
   if (!r.ok) return alert(d.erro);
-  if (d.codigo) alert('Código gerado: ' + d.codigo);
   if (d.mensagem) alert(d.mensagem);
+  else if (d.codigo) alert('Código gerado: ' + d.codigo);
   carregar();
 }
 
@@ -247,16 +247,47 @@ function criarSistema() {
 }
 
 function abaCodigos() {
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Códigos vitalícios</h2>
-    <p class="mut">Só você libera. Sem vencimento, uso único. Revogar um código usado bloqueia o sistema vitalício.</p>
-    <button style="width:100%" onclick="acao({acao:'gerar_codigo'})">🔑 Gerar código vitalício</button>
-    ${D.codigos.map(c => `<div class="item"><div class="item-cab"><b>${esc(c.codigo)}</b>
-      <span class="badge ${c.revogado || c.usado_por ? 'bloq' : 'ok'}">${c.revogado ? 'revogado' : c.usado_por ? 'usado por ' + esc(nomeSistema(c.usado_por)) : 'disponível'}</span></div>
+  const disponiveis = D.codigos.filter(c => !c.usado_por && !c.revogado);
+  const usados = D.codigos.filter(c => c.usado_por && !c.revogado);
+  const revogados = D.codigos.filter(c => c.revogado);
+  const itemDisponivel = c => `<div class="item"><div class="item-cab"><b>${esc(c.codigo)}</b>
+      <span class="badge ok">disponível</span></div>
       <div class="acoes-item">
         <button class="alt" onclick="copiar('${esc(c.codigo)}',this)">Copiar</button>
-        ${!c.revogado ? `<button class="perigo" onclick="acao({acao:'revogar_codigo',id:'${c.id}'},'Revogar este código?')">Revogar</button>` : ''}
-      </div></div>`).join('') || '<p class="mut">Nenhum código ainda.</p>'}
+        <button class="perigo" onclick="acao({acao:'excluir_codigo',id:'${c.id}'},'Excluir o código ${esc(c.codigo)}? Ele foi gerado e ainda não foi usado — depois de excluir, não dá para recuperar.')">Excluir código</button>
+      </div></div>`;
+  const itemUsado = c => `<div class="item"><div class="item-cab"><b>${esc(c.codigo)}</b>
+      <span class="badge bloq">usado por ${esc(nomeSistema(c.usado_por))}</span></div>
+      ${c.usado_em ? `<p class="mut">Usado em ${fmtData(c.usado_em)} · fica no histórico, não pode ser apagado nem usado de novo.</p>` : '<p class="mut">Fica no histórico, não pode ser apagado nem usado de novo.</p>'}
+      <div class="acoes-item">
+        <button class="alt" onclick="copiar('${esc(c.codigo)}',this)">Copiar</button>
+        <button class="perigo" onclick="acao({acao:'revogar_codigo',id:'${c.id}'},'Revogar este código? O sistema vitalício dele será bloqueado.')">Revogar</button>
+      </div></div>`;
+  const itemRevogado = c => `<div class="item"><div class="item-cab"><b>${esc(c.codigo)}</b>
+      <span class="badge bloq">revogado${c.usado_por ? ' · usado por ' + esc(nomeSistema(c.usado_por)) : ''}</span></div>
+      <div class="acoes-item">
+        <button class="alt" onclick="copiar('${esc(c.codigo)}',this)">Copiar</button>
+      </div></div>`;
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>Códigos vitalícios</h2>
+    <p class="mut">Só você libera. Sem vencimento, uso único: código usado não pode ser usado de novo — para outra pessoa, gere outro. Revogar um código usado bloqueia o sistema vitalício.</p>
+    <div class="acoes-item">
+      <select id="cod-quantidade" aria-label="Quantidade de códigos para gerar">
+        <option value="1">Gerar 1 código</option>
+        <option value="5">Gerar 5 códigos</option>
+        <option value="10">Gerar 10 códigos</option>
+        <option value="20">Gerar 20 códigos</option>
+      </select>
+      <button onclick="gerarCodigos()">🔑 Gerar código(s)</button>
+    </div>
+    <h3>Disponíveis (${disponiveis.length})</h3>
+    ${disponiveis.map(itemDisponivel).join('') || '<p class="mut">Nenhum código disponível. Gere um novo acima.</p>'}
+    <h3>Usados (${usados.length})</h3>
+    ${usados.map(itemUsado).join('') || '<p class="mut">Nenhum código usado ainda.</p>'}
+    ${revogados.length ? `<h3>Revogados (${revogados.length})</h3>${revogados.map(itemRevogado).join('')}` : ''}
   </section>`;
+}
+function gerarCodigos() {
+  acao({ acao: 'gerar_codigo', quantidade: Number($('cod-quantidade').value) || 1 });
 }
 
 function abaLogins() {
