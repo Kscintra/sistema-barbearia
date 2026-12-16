@@ -370,7 +370,7 @@ const FAIXAS_PLANOS = { 1:{limite:1,mensal:30,anual:240}, 3:{limite:3,mensal:70,
 function faixasPlanos(faixas){ const f={}; [1,3,5].forEach(l=>{ const x=(faixas&&(faixas[l]||faixas[String(l)]))||{}; f[l]={limite:l,mensal:Number(x.mensal??FAIXAS_PLANOS[l].mensal),anual:Number(x.anual??FAIXAS_PLANOS[l].anual)}; }); return f; }
 let _planosSeq = 0;
 function planosHtml(faixas, atualLimite, atualPlano, acao, whatsapp, modo){
-  const verbo = modo === 'assinar' ? 'Assinar' : 'Renovar';
+  const verbo = modo === 'assinar' ? 'Assinar' : modo === 'cadastrar' ? 'Cadastrar' : 'Renovar';
   const f = faixasPlanos(faixas);
   const sel = [1,3,5].includes(Number(atualLimite)) ? Number(atualLimite) : 1;
   const id = 'planos-' + (++_planosSeq);
@@ -387,7 +387,7 @@ function planosHtml(faixas, atualLimite, atualPlano, acao, whatsapp, modo){
       <div class="plano-nome">PLANO ${mensal ? 'MENSAL' : 'ANUAL'}</div>
       <div class="plano-preco-grande"><span data-preco>${money(valor)}</span><small>/${mensal ? 'mês' : 'ano'}</small></div>
       <p class="plano-desc" data-desc>${mensal ? '30' : '365'} dias de acesso · agendamento, painel e área social · ${sel === 1 ? 'master único, sem cadastrar outros barbeiros' : 'master com equipe: cadastra barbeiros e vê o faturamento separado'}</p>
-      <button class="btn-pix" data-pix onclick="pagarPlanoSelecionado('${id}','${tipo}',this)">${verbo === 'Assinar' ? '✦' : '↻'} ${verbo} ${tipo} · ${money(valor)} com Pix</button>
+      <button class="btn-pix" data-pix onclick="pagarPlanoSelecionado('${id}','${tipo}',this)">${verbo === 'Renovar' ? '↻' : '✦'} ${verbo} ${tipo} · ${money(valor)} com Pix</button>
       <a class="btn-whats" data-whats target="_blank" rel="noopener" href="${whatsHref}">💬 Falar no WhatsApp</a>
     </div>`;
   };
@@ -410,7 +410,7 @@ function selecionarFaixaPlano(id, limite){
     const valor = tipo === 'mensal' ? f.mensal : f.anual;
     cardEl.querySelector('[data-preco]').textContent = money(valor);
     const btn = cardEl.querySelector('[data-pix]');
-    btn.innerHTML = `${ctx.verbo === 'Assinar' ? '✦' : '↻'} ${ctx.verbo || 'Renovar'} ${tipo} · ${money(valor)} com Pix`;
+    btn.innerHTML = `${ctx.verbo === 'Renovar' || !ctx.verbo ? '↻' : '✦'} ${ctx.verbo || 'Renovar'} ${tipo} · ${money(valor)} com Pix`;
     const whats = cardEl.querySelector('[data-whats]');
     whats.href = 'https://wa.me/' + ctx.whatsapp + '?text=' + encodeURIComponent(`Olá! Quero ${(ctx.verbo || 'Renovar').toLowerCase()} o plano ${tipo} (até ${limite} barbeiro${limite>1?'s':''}) por ${money(valor)}.`);
     const desc = cardEl.querySelector('[data-desc]');

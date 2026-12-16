@@ -68,10 +68,10 @@ preto/dourado/branco, responsivo para celular.
   Login do master (único no plano 1, com equipe nos planos 3/5), dos
   barbeiros e do dono, com plano ativo.
   O link do painel sempre abre na página de login e senha — não entra direto
-  por sessão salva. O usuário pode ficar salvo no celular e já vem preenchido
-  (caixa "Deixar meu usuário salvo neste celular"; só o login, nunca a senha);
-  o token fica só na memória da aba depois de entrar. "Esquecer usuário
-  salvo" apaga o login lembrado.
+  por sessão salva. Se já fez login naquele aparelho, o usuário fica salvo
+  nele e já vem preenchido (só o login, nunca a senha); o token fica só na
+  memória da aba depois de entrar. "Esquecer usuário salvo" apaga o login
+  lembrado daquele aparelho.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Mensagens são links wa.me prontos;
   envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.
@@ -101,6 +101,17 @@ preto/dourado/branco, responsivo para celular.
 3. Vercel importa o repo, envs acima, deploy.
 4. Testar: `/` agendar → `/painel/` conferir/cancelar → `/dono/` cancelar/renovar.
 
-## Assinar plano (novo usuário)
-Na tela de login do painel (`/painel/` > “Ainda não tem plano? Assinar
-plano”) — nunca no site do cliente — novo usuário escolhe faixa 1/3/5 e mensal/anual, informa nome da barbearia, nome, WhatsApp, login e senha, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. O pedido nasce pendente em `configuracoes` (`assinatura:<id>`, senha só em hash); no Painel ADM > Planos > Assinaturas pendentes, confirmar o pagamento cria a barbearia ativa com o nome escolhido, login master, barbeiro, serviços padrão e registra o pagamento. Renovar fica no painel do master (aba Planos e tela de bloqueio do painel).
+## Cadastrar-se / assinar plano (novo usuário)
+Na tela de login do painel (`/painel/` > “Não tem conta? Cadastrar-se e
+escolher plano”) — nunca no site do cliente — novo usuário informa nome da
+barbearia, nome, WhatsApp, login e senha (com confirmação), escolhe faixa
+1/3/5 e mensal/anual, paga o Pix (QR/copia e cola) e envia o comprovante no
+WhatsApp. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
+senha só em hash): nenhuma barbearia/login é criado e ele não entra no
+painel antes do pagamento. Repetir o cadastro com mesmo login/WhatsApp
+devolve o mesmo pedido pendente/Pix, sem duplicar. Só no Painel ADM >
+Planos > Assinaturas pendentes, ao confirmar o pagamento, a barbearia ativa
+é criada com o nome escolhido, login master liberado, barbeiro, serviços
+padrão e pagamento registrado (duplicidade é conferida antes e falha no
+meio não deixa conta parcial). Renovar fica no painel do master (aba Planos
+e tela de bloqueio do painel).

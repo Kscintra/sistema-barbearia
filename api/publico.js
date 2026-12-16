@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
   0: { folga: true }, 1: { inicio: '09:00', fim: '19:00', almoco_inicio: '12:00', almoco_fim: '13:00' },
@@ -15,9 +15,15 @@ const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 module.exports = async (req, res) => {
   try {
     const slug = (req.query && req.query.slug) || (req.body && req.body.slug) || 'bruno-prado-barbearia';
-    const [b, cfg] = await Promise.all([barbearia(slug), config()]);
-    if (!b) return json(res, 404, { erro: 'Barbearia não encontrada' });
-    const ativo = planoAtivo(b);
+    const cfg = await config();
+    // Planos/cadastro não dependem de uma barbearia existente: quem ainda
+    // não tem conta precisa ver as faixas e gerar o Pix do cadastro.
+    if (req.method === 'GET' && req.query && (req.query.planos === '1' || req.query.planos === 'true'))
+      return json(res, 200, { faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
+    const ehCadastro = req.method === 'POST' && req.body && req.body.acao === 'assinar_pix';
+    const b = ehCadastro ? null : await barbearia(slug);
+    if (!b && !ehCadastro) return json(res, 404, { erro: 'Barbearia não encontrada' });
+    const ativo = b ? planoAtivo(b) : false;
 
     if (req.method === 'GET' && !ativo) {
       const perfil = await perfilBarbearia(b);
@@ -80,18 +86,42 @@ module.exports = async (req, res) => {
     if (d.acao === 'assinar_pix') {
       const nomeBarbearia = String(d.nome_barbearia || '').trim().slice(0, 80);
       const nomeMaster = String(d.nome_master || '').trim().slice(0, 80);
-      const login = String(d.login || '').trim().toLowerCase().slice(0, 40);
+      const login = normalizarLogin(d.login);
       const senha = String(d.senha || '');
       const whats = whatsappCanonico(d.whatsapp);
       if (!nomeBarbearia || !nomeMaster || !/^[a-z0-9._-]{3,40}$/.test(login) || senha.length < 4 || whats.length < 12)
-        return json(res, 400, { erro: 'Preencha nome da barbearia, seu nome, WhatsApp com DDD, login (letras/números) e senha (mín. 4).' });
+        return json(res, 400, { erro: 'Preencha nome da barbearia, seu nome, WhatsApp com DDD, login (letras/números, sem acento/espaço) e senha (mín. 4).' });
+      if (d.senha_confirmacao != null && String(d.senha_confirmacao) !== senha)
+        return json(res, 400, { erro: 'As senhas não conferem. Digite a mesma senha nos dois campos.' });
       const slug = slugify(nomeBarbearia);
-      const [loginExiste, slugExiste] = await Promise.all([
-        sb('usuarios?login=eq.' + encodeURIComponent(login) + '&select=id&limit=1'),
-        sb('barbearias?slug=eq.' + encodeURIComponent(slug) + '&select=id&limit=1'),
+      const [usuariosExistentes, slugExiste, pedidos] = await Promise.all([
+        sb('usuarios?select=login&limit=500'),
+        barbearia(slug),
+        sb('configuracoes?chave=like.assinatura:*&select=valor').catch(() => []),
       ]);
-      if (loginExiste.length) return json(res, 409, { erro: 'Esse login já existe. Escolha outro login.' });
-      if (slugExiste.length) return json(res, 409, { erro: 'Já existe uma barbearia com esse nome/link. Ajuste o nome da barbearia.' });
+      if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === login))
+        return json(res, 409, { erro: 'Esse login já existe. Escolha outro login.' });
+      if (slugExiste) return json(res, 409, { erro: 'Já existe uma barbearia com esse nome/link. Ajuste o nome da barbearia.' });
+      // Cadastro repetido não cria outro pedido nem libera login: se já há
+      // pedido pendente deste login/WhatsApp, devolve o mesmo Pix/comprovante
+      // para a pessoa terminar de pagar; login/nome pendente de outra pessoa
+      // fica reservado até o ADM confirmar ou recusar.
+      const pendentes = (pedidos || []).map(x => x.valor).filter(x => x && x.status === 'pendente');
+      const meuPendente = pendentes.find(x => normalizarLogin(x.login) === login && whatsappCanonico(x.whatsapp) === whats);
+      if (meuPendente) {
+        const limiteP = [1, 3, 5].includes(Number(meuPendente.limite_barbeiros)) ? Number(meuPendente.limite_barbeiros) : 1;
+        const planoP = meuPendente.plano === 'anual' ? 'anual' : 'mensal';
+        const valorP = Number(meuPendente.valor || (cfg.faixas[limiteP] || cfg.faixas[1])[planoP]);
+        const msgP = `Olá! Quero assinar o plano ${planoP} (até ${limiteP} barbeiro${limiteP > 1 ? 's' : ''}) por R$ ${valorP.toFixed(2).replace('.', ',')}.\nBarbearia: ${meuPendente.nome_barbearia}\nNome: ${meuPendente.nome_master}\nLogin: ${meuPendente.login}\nPedido: ${meuPendente.id}\nSegue o comprovante do Pix.`;
+        return json(res, 200, { ok: true, pendente: true, assinatura_id: meuPendente.id, valor: valorP, limite_barbeiros: limiteP, plano: planoP,
+          pix: cfg.pix, payload: pixPayload(cfg.pix, valorP),
+          mensagem: 'Seu cadastro já está pendente aguardando pagamento/confirmação do ADM. Pague o Pix abaixo e envie o comprovante no WhatsApp — só depois da confirmação seu login e senha são liberados.',
+          link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msgP) });
+      }
+      if (pendentes.some(x => normalizarLogin(x.login) === login))
+        return json(res, 409, { erro: 'Esse login já tem um cadastro pendente aguardando confirmação. Escolha outro login ou fale com o ADM.' });
+      if (pendentes.some(x => slugify(x.slug || x.nome_barbearia) === slug))
+        return json(res, 409, { erro: 'Já existe um cadastro pendente com esse nome de barbearia. Ajuste o nome ou fale com o ADM.' });
       const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
       const plano = d.plano === 'anual' ? 'anual' : 'mensal';
       const valor = (cfg.faixas[limite] || cfg.faixas[1])[plano];
@@ -103,7 +133,7 @@ module.exports = async (req, res) => {
       const msg = `Olá! Quero assinar o plano ${plano} (até ${limite} barbeiro${limite > 1 ? 's' : ''}) por R$ ${Number(valor).toFixed(2).replace('.', ',')}.\nBarbearia: ${nomeBarbearia}\nNome: ${nomeMaster}\nLogin: ${login}\nPedido: ${id}\nSegue o comprovante do Pix.`;
       return json(res, 201, { ok: true, assinatura_id: id, valor, limite_barbeiros: limite, plano,
         pix: cfg.pix, payload: pixPayload(cfg.pix, valor),
-        mensagem: 'Pedido de assinatura criado. Pague o Pix e envie o comprovante no WhatsApp. Após a confirmação do ADM, seu login master e o nome da barbearia são criados e liberados.',
+        mensagem: 'Cadastro pendente criado. Pague o Pix e envie o comprovante no WhatsApp. Só depois do pagamento confirmado pelo ADM seu login e senha são liberados e a barbearia é criada — antes disso não entra no painel.',
         link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msg) });
     }
     if (d.acao === 'pix') {

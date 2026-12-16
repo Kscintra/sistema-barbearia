@@ -81,22 +81,40 @@ module.exports = async (req, res) => {
       const limite = [1, 3, 5].includes(Number(pendente.limite_barbeiros)) ? Number(pendente.limite_barbeiros) : 1;
       const plano = pendente.plano === 'anual' ? 'anual' : 'mensal';
       const valor = Number(pendente.valor || (cfg.faixas[limite] || cfg.faixas[1])[plano]);
+      const loginNovo = normalizarLogin(pendente.login);
+      const slugNovo = slugify(pendente.slug || pendente.nome_barbearia);
+      // Só aqui, com pagamento confirmado pelo ADM, login/senha são liberados.
+      // Confere duplicidade antes de criar qualquer coisa.
+      const [slugExiste, usuariosExistentes] = await Promise.all([
+        sb('barbearias?slug=eq.' + encodeURIComponent(slugNovo) + '&select=id,nome&limit=1'),
+        sb('usuarios?select=login&limit=500'),
+      ]);
+      if (slugExiste.length) return json(res, 409, { erro: 'Não aprovei: já existe barbearia com o link "' + slugNovo + '". Recuse o pedido ou ajuste o cadastro.' });
+      if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === loginNovo))
+        return json(res, 409, { erro: 'Não aprovei: o login "' + loginNovo + '" já existe. Recuse o pedido ou peça outro login.' });
       const base = new Date(hojeSP() + 'T12:00:00Z');
       base.setUTCDate(base.getUTCDate() + (plano === 'anual' ? 365 : 30));
       const vence = base.toISOString().slice(0, 10);
       const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
-        nome: pendente.nome_barbearia, slug: slugify(pendente.slug || pendente.nome_barbearia), whatsapp: pendente.whatsapp,
+        nome: pendente.nome_barbearia, slug: slugNovo, whatsapp: pendente.whatsapp,
         plano, limite_barbeiros: limite, status: 'ativo', vence_em: vence }) }))[0];
-      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
-        barbearia_id: b.id, nome: pendente.nome_master, login: normalizarLogin(pendente.login),
-        senha_hash: pendente.senha_hash, telefone: pendente.whatsapp, papel: 'master', ativo: true }) }))[0];
-      await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: pendente.nome_master, ativo: true }) });
-      await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nome, preco]) =>
-        ({ barbearia_id: b.id, nome, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
-      await sb('pagamentos', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, valor, plano }) });
+      try {
+        const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
+          barbearia_id: b.id, nome: pendente.nome_master, login: loginNovo,
+          senha_hash: pendente.senha_hash, telefone: pendente.whatsapp, papel: 'master', ativo: true }) }))[0];
+        await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: pendente.nome_master, ativo: true }) });
+        await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nome, preco]) =>
+          ({ barbearia_id: b.id, nome, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
+        await sb('pagamentos', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, valor, plano }) });
+      } catch (e) {
+        // Sem conta parcial: se falhar no meio, apaga a barbearia recém-criada
+        // e o pedido continua pendente para o ADM tentar de novo/recusar.
+        try { await sb('barbearias?id=eq.' + b.id, { method: 'DELETE' }); } catch {}
+        throw e;
+      }
       await salvarConfigChave('assinatura:' + pendente.id, { ...pendente, status: 'aprovada', barbearia_id: b.id, aprovada_em: new Date().toISOString() });
       return json(res, 201, { ok: true, barbearia: b, vence_em: vence,
-        mensagem: `Assinatura aprovada: ${b.nome} ativa, login master ${pendente.login} criado. Link: /?b=${b.slug}` });
+        mensagem: `Pagamento confirmado: ${b.nome} ativa e login master ${loginNovo} liberado. Link do cliente: /?b=${b.slug} · Painel: /painel/` });
     }
     if (d.acao === 'cancelar') { // lixo: só bloqueia, NÃO apaga dados anteriores
       await sb('barbearias?id=eq.' + d.barbearia_id, { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });

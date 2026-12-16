@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-2">
-<link rel="preload" href="/assets/comum.js?v=20261216-2" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-3">
+<link rel="preload" href="/assets/comum.js?v=20261216-3" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,20 +19,20 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-2"></script>
+<script src="/assets/comum.js?v=20261216-3"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
 // salva entra direto. O token fica só na memória desta aba, depois de entrar.
-// Usuário lembrado neste celular (só o login, nunca a senha) pode vir preenchido.
+// Se já fez login neste aparelho, o usuário fica salvo nele e já vem
+// preenchido na próxima vez (só o login, nunca a senha/token).
 storeRemove('tok');
 const usuarioSalvo = () => (storeGet('painelUsuario') || '').trim();
-function lembrarUsuario(login, lembrar) {
+function lembrarUsuario(login) {
   const u = String(login || '').trim();
-  storeSet('painelLembrarUsuario', lembrar ? '1' : '0');
-  if (lembrar && u) storeSet('painelUsuario', u); else storeRemove('painelUsuario');
+  if (u) storeSet('painelUsuario', u);
 }
-const querLembrarUsuario = () => storeGet('painelLembrarUsuario') !== '0';
+function esquecerUsuario() { storeRemove('painelUsuario'); storeRemove('painelLembrarUsuario'); }
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
 const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
@@ -84,7 +84,7 @@ async function carregar(forcar) {
   desenharRapido();
 }
 function desenharRapido() {
-  if (querLembrarUsuario() && D.usuario && D.usuario.login) lembrarUsuario(D.usuario.login, true);
+  if (D.usuario && D.usuario.login) lembrarUsuario(D.usuario.login);
   $('btn-sair').style.display = '';
   $('btn-chat').href = '/?b=' + encodeURIComponent(D.barbearia.slug);
   atualizarTopoPainel(D.barbearia,
@@ -99,7 +99,7 @@ function desenharRapido() {
 function sair() { tok = ''; D = null; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
 function esquecerUsuarioSalvo(ev) {
   ev.preventDefault();
-  lembrarUsuario('', false);
+  esquecerUsuario();
   telaLogin();
 }
 
@@ -112,18 +112,15 @@ function telaLogin(erroMsg) {
     <form onsubmit="entrar();return false">
     <input id="l-login" name="username" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(salvo)}">
     <input id="l-senha" name="password" type="password" placeholder="Senha" autocomplete="current-password">
-    <label style="display:flex;align-items:center;gap:8px;margin:10px 0;cursor:pointer">
-      <input id="l-lembrar" type="checkbox" style="width:auto;margin:0" ${querLembrarUsuario() ? 'checked' : ''}>
-      <span>Deixar meu usuário salvo neste celular</span>
-    </label>
+    ${salvo ? '<p class="mut" style="margin:8px 0">Usuário salvo neste aparelho — é só digitar a senha.</p>' : ''}
     <div id="l-msg"></div>
     <button type="submit" style="width:100%">Entrar</button>
     </form>
     ${salvo ? '<p style="text-align:center"><a href="#" onclick="esquecerUsuarioSalvo(event)">Esquecer usuário salvo</a></p>' : ''}
     <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>
     <div id="l-recuperar"></div>
-    <p style="text-align:center"><a href="#" onclick="mostrarAssinar(event)">Ainda não tem plano? Assinar plano</a></p>
-    <div id="l-assinar"></div></section>`;
+    <p style="text-align:center"><a href="#" onclick="mostrarCadastro(event)">Não tem conta? <b>Cadastrar-se e escolher plano</b></a></p>
+    <div id="l-cadastro"></div></section>`;
   if (erroMsg) aviso($('l-msg'), erroMsg);
   // Usuário já preenchido: vai direto para a senha.
   const foco = $(salvo ? 'l-senha' : 'l-login');
@@ -131,13 +128,12 @@ function telaLogin(erroMsg) {
 }
 async function entrar() {
   const loginDigitado = $('l-login').value.trim();
-  const lembrar = !!($('l-lembrar') && $('l-lembrar').checked);
   const [r, d] = await api('/api/auth', { login: loginDigitado, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
   if (d.usuario.papel === 'dono') { storeSet('donoTok', d.token); location.href = '/dono/'; return; }
   // Salva só o usuário (nunca a senha). O token não é salvo: ao reabrir ou
   // recarregar o link do painel, volta para a página de login e senha.
-  lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado, lembrar);
+  lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado);
   tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; socialCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
 }
 function esqueci(ev) {
@@ -681,31 +677,36 @@ async function aplicarCodigoBloqueado(btn) {
   aviso($('planos-msg'), r.ok ? d.mensagem : d.erro, r.ok ? 'ok' : 'erro');
   if (r.ok) setTimeout(() => carregar(true), 900);
 }
-async function mostrarAssinar(ev) {
+async function mostrarCadastro(ev) {
   ev.preventDefault();
-  const area = $('l-assinar');
+  const area = $('l-cadastro');
   area.innerHTML = '<p class="mut">Carregando planos…</p>';
-  const [r, d] = await api('/api/publico?slug=bruno-prado-barbearia');
-  area.innerHTML = `<h3>Assinar plano</h3>
-    <p class="mut">Novo por aqui? Escolha até 1, 3 ou 5 barbeiros, mensal ou anual, pague no Pix e envie o comprovante no WhatsApp. Depois da confirmação do ADM, seu <b>login master</b> e o <b>nome da sua barbearia</b> são criados e liberados.</p>
+  const [r, d] = await api('/api/publico?planos=1');
+  area.innerHTML = `<h3>Cadastrar-se</h3>
+    <p class="mut"><b>1.</b> Preencha seus dados e escolha o login e a senha.<br>
+    <b>2.</b> Escolha o plano: até 1, 3 ou 5 barbeiros, mensal ou anual.<br>
+    <b>3.</b> Pague no Pix e envie o comprovante no WhatsApp.<br>
+    <b>4.</b> Só depois do pagamento confirmado pelo ADM o seu <b>login e senha são liberados</b> e a barbearia é criada. Antes disso, o cadastro fica pendente e não entra no painel.</p>
     <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
     <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
     <input id="a-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
-    <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username">
-    <input id="a-senha" type="password" placeholder="Senha do login master" autocomplete="new-password">
-    ${planosHtml(r.ok ? d.faixas : null, null, null, 'assinarPixPainel', r.ok ? d.whatsapp_renovacao : null, 'assinar')}
-    <div id="assinar-pix-area"></div><div id="assinar-msg"></div>`;
+    <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username" autocapitalize="none">
+    <input id="a-senha" type="password" placeholder="Senha desejada (mín. 4)" autocomplete="new-password">
+    <input id="a-senha2" type="password" placeholder="Repita a senha" autocomplete="new-password">
+    ${planosHtml(r.ok ? d.faixas : null, null, null, 'cadastrarPixPainel', r.ok ? d.whatsapp_renovacao : null, 'cadastrar')}
+    <div id="cadastro-pix-area"></div><div id="cadastro-msg"></div>`;
   area.scrollIntoView({ behavior: 'smooth' });
 }
-async function assinarPixPainel(limite, plano, btn) {
+async function cadastrarPixPainel(limite, plano, btn) {
+  if ($('a-senha').value !== $('a-senha2').value) return aviso($('cadastro-msg'), 'As senhas não conferem. Digite a mesma senha nos dois campos.');
   const restaurar = botaoOcupado(btn, 'Gerando Pix…');
   const [r, d] = await api('/api/publico', { acao: 'assinar_pix', limite_barbeiros: limite, plano,
     nome_barbearia: $('a-barbearia').value, nome_master: $('a-nome').value, whatsapp: $('a-whats').value,
-    login: $('a-login').value, senha: $('a-senha').value });
-  restaurar(); if (!r.ok) return aviso($('assinar-msg'), d.erro);
-  aviso($('assinar-msg'), d.mensagem, 'ok');
-  $('assinar-pix-area').innerHTML = pixHtml(d);
-  $('assinar-pix-area').scrollIntoView({ behavior: 'smooth' });
+    login: $('a-login').value, senha: $('a-senha').value, senha_confirmacao: $('a-senha2').value });
+  restaurar(); if (!r.ok) return aviso($('cadastro-msg'), d.erro);
+  aviso($('cadastro-msg'), d.mensagem, 'ok');
+  $('cadastro-pix-area').innerHTML = pixHtml(d);
+  $('cadastro-pix-area').scrollIntoView({ behavior: 'smooth' });
 }
 function abaPlanos(){
   const b=D.barbearia, ativos=D.barbeiros.filter(x=>x.ativo).length;
