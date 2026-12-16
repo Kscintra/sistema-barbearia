@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-10">
-<link rel="preload" href="/assets/comum.js?v=20261216-10" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-11">
+<link rel="preload" href="/assets/comum.js?v=20261216-11" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-10"></script>
+<script src="/assets/comum.js?v=20261216-11"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -745,8 +745,10 @@ async function socialAdmin(operacao, id, valor, texto, postId) {
 /* ---------- WhatsApp Business da barbearia ----------
    Número + mensagens automáticas editáveis, salvos por barbearia.
    As mensagens viram links wa.me prontos (confirmação, cancelamento,
-   lembrete na agenda e boas-vindas no chat). Envio 100% automático,
-   sem tocar, exige a API oficial do WhatsApp (Meta), ainda não ligada. */
+   lembrete na agenda e boas-vindas no chat). Com a API oficial da Meta
+   configurada/ativada abaixo, a confirmação ao agendar sai automática
+   pelo número Business; sem ela, continua o fallback wa.me. O token é
+   enviado só ao servidor, fica criptografado e nunca volta para a tela. */
 const WHATS_TIPOS = [
   ['boas_vindas', 'Boas-vindas', 'Aparece quando o cliente abre o chat de agendamento.'],
   ['confirmacao', 'Confirmação', 'Mensagem pronta quando o cliente agenda.'],
@@ -779,7 +781,7 @@ const WHATS_VARIAVEIS = ['nome', 'servico', 'data', 'hora', 'barbearia', 'barbei
 let whatsCampoAtual = 'confirmacao';
 function whatsBusinessAtual() {
   const cfg = (D.barbearia && D.barbearia.whatsapp_business) || {};
-  return { numero: cfg.numero || D.barbearia.whatsapp || '', mensagens: cfg.mensagens || {} };
+  return { numero: cfg.numero || D.barbearia.whatsapp || '', mensagens: cfg.mensagens || {}, api: D.barbearia.whatsapp_api || {} };
 }
 function renderMensagemCliente(template, vars) {
   return String(template || '').replace(/\{([a-z_]+)\}/gi, (trecho, chave) => {
@@ -826,10 +828,35 @@ function abaWhatsApp() {
           `<button type="button" class="alt" ${podeEditar ? '' : 'disabled'} onclick="usarSugestaoWhats('${tipo}',${i})">Sugestão ${i + 1}</button>`).join('')}
       </div>
       <div class="whats-previa"><span class="mut">Prévia:</span><div class="bolha bot" id="whats-previa-${tipo}"></div></div>`).join('')}
+    <h3>API oficial do WhatsApp (Meta)</h3>
+    <p class="mut">Com a API ativa, quando o cliente agenda ele recebe a confirmação automática pelo WhatsApp Business cadastrado, sem tocar em botão. Sem API, continua o link pronto do WhatsApp.</p>
+    <div class="aviso" id="whats-api-status">${esc(statusWhatsApiTexto(cfg.api))}</div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="whats-api-ativo" style="width:auto" ${cfg.api.ativo ? 'checked' : ''} ${podeEditar ? '' : 'disabled'}> Ativar confirmação automática pela API oficial</label>
+    <label>Phone Number ID (ID do número na Meta)</label>
+    <input id="whats-api-phone-id" value="${esc(cfg.api.phone_number_id || '')}" placeholder="Ex.: 123456789012345" inputmode="numeric" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    <label>Token de acesso permanente</label>
+    <input id="whats-api-token" type="password" value="" placeholder="${cfg.api.token_configurado ? 'Token já salvo — deixe vazio para manter' : 'Cole o token permanente da Meta'}" autocomplete="new-password" ${podeEditar ? '' : 'disabled'}>
+    <p class="mut">O token fica só no servidor, criptografado, e nunca aparece de novo nesta tela.</p>
+    ${cfg.api.token_configurado && podeEditar ? '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="whats-api-remover-token" style="width:auto"> Remover token salvo ao salvar</label>' : ''}
+    <label>Modo de envio da confirmação</label>
+    <select id="whats-api-modo" ${podeEditar ? '' : 'disabled'}>
+      <option value="template" ${cfg.api.modo !== 'texto' ? 'selected' : ''}>Template aprovado na Meta (recomendado)</option>
+      <option value="texto" ${cfg.api.modo === 'texto' ? 'selected' : ''}>Texto livre (só dentro da janela de 24h)</option>
+    </select>
+    <label>Nome do template de confirmação</label>
+    <input id="whats-api-template" value="${esc(cfg.api.template_confirmacao || '')}" placeholder="Ex.: confirmacao_agendamento" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    <label>Idioma do template</label>
+    <input id="whats-api-idioma" value="${esc(cfg.api.template_idioma || 'pt_BR')}" placeholder="pt_BR" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    <label>Parâmetros do template, na ordem das variáveis {{1}}, {{2}}…</label>
+    <input id="whats-api-parametros" value="${esc((cfg.api.template_parametros || ['nome','servico','data','hora','barbearia','barbeiro']).join(', '))}" placeholder="nome, servico, data, hora, barbearia, barbeiro" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    ${podeEditar ? `<label>WhatsApp para receber o teste</label>
+    <input id="whats-api-destino-teste" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
+    <div class="linha"><button type="button" class="alt" id="whats-api-testar" onclick="testarWhatsAppApi()">Enviar teste pela API</button>
+    <button type="button" class="alt" id="whats-api-atualizar" onclick="atualizarStatusWhatsAppApi()">Atualizar status</button></div>` : ''}
     <div id="whats-msg"></div>
     ${podeEditar ? `<button id="whats-salvar" style="width:100%" onclick="salvarWhatsAppBusiness()">Salvar WhatsApp Business</button>
     <p class="mut">Depois de salvar, toque para testar: <a id="whats-testar" target="_blank" rel="noopener" href="#">abrir conversa no número cadastrado</a>.</p>` : ''}
-    <p class="mut">As mensagens saem como links prontos do WhatsApp. Envio totalmente automático, sem tocar em nada, exige a API oficial do WhatsApp (Meta) ligada.</p>
+    <p class="mut">Sem a API oficial ativa, as mensagens saem como links prontos do WhatsApp (fallback).</p>
   </section>`;
   WHATS_TIPOS.forEach(([tipo]) => atualizarPreviaWhats(tipo));
   atualizarTesteWhats();
@@ -865,6 +892,37 @@ function inserirVariavelWhats(variavel) {
   campo.setSelectionRange(ini + texto.length, ini + texto.length);
   atualizarPreviaWhats(campo.id.replace('whats-', ''));
 }
+function statusWhatsApiTexto(api) {
+  api = api || {};
+  let texto = api.mensagem || 'API oficial não configurada. Fallback wa.me ativo.';
+  if (api.ultimo_teste) texto += ' Último teste: ' + (api.ultimo_teste.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_teste.mensagem || '');
+  if (api.ultimo_envio) texto += ' Último envio automático: ' + (api.ultimo_envio.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_envio.mensagem || '');
+  return texto;
+}
+function mostrarStatusWhatsApi(api) {
+  if (!api) return;
+  D.barbearia.whatsapp_api = api;
+  const el = $('whats-api-status'); if (el) el.textContent = statusWhatsApiTexto(api);
+}
+async function atualizarStatusWhatsAppApi() {
+  const btn = $('whats-api-atualizar'); const restaurar = botaoOcupado(btn, 'Atualizando…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'status_whatsapp_api' }, tok);
+    restaurar('Atualizar status');
+    if (!r.ok) return aviso($('whats-msg'), d.erro || 'Não consegui atualizar o status.');
+    mostrarStatusWhatsApi(d.whatsapp_api);
+    aviso($('whats-msg'), 'Status atualizado.', 'ok');
+  } catch { restaurar('Atualizar status'); aviso($('whats-msg'), 'Não consegui atualizar o status.'); }
+}
+async function testarWhatsAppApi() {
+  const btn = $('whats-api-testar'); const restaurar = botaoOcupado(btn, 'Enviando teste…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'testar_whatsapp_api', destino: $('whats-api-destino-teste').value }, tok);
+    restaurar('Enviar teste pela API');
+    if (d.whatsapp_api) mostrarStatusWhatsApi(d.whatsapp_api);
+    aviso($('whats-msg'), d.mensagem || d.erro || 'Teste não enviado.', r.ok ? 'ok' : '');
+  } catch { restaurar('Enviar teste pela API'); aviso($('whats-msg'), 'Teste não enviado. Salve a configuração e tente de novo.'); }
+}
 async function salvarWhatsAppBusiness() {
   const btn = $('whats-salvar');
   const restaurar = botaoOcupado(btn, 'Salvando…');
@@ -873,6 +931,16 @@ async function salvarWhatsAppBusiness() {
     WHATS_TIPOS.forEach(([tipo]) => { mensagens[tipo] = $('whats-' + tipo).value; });
     const [r, d] = await api('/api/painel', {
       acao: 'salvar_whatsapp_business', numero: $('whats-numero').value, mensagens,
+      api: {
+        ativo: $('whats-api-ativo').checked,
+        phone_number_id: $('whats-api-phone-id').value,
+        access_token: $('whats-api-token').value,
+        remover_token: !!($('whats-api-remover-token') && $('whats-api-remover-token').checked),
+        modo: $('whats-api-modo').value,
+        template_confirmacao: $('whats-api-template').value,
+        template_idioma: $('whats-api-idioma').value,
+        template_parametros: $('whats-api-parametros').value,
+      },
     }, tok);
     if (!r.ok) { restaurar('Salvar WhatsApp Business'); return aviso($('whats-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
     restaurar('Salvo ✓', true);
@@ -884,6 +952,8 @@ async function salvarWhatsAppBusiness() {
       WHATS_TIPOS.forEach(([tipo]) => { $('whats-' + tipo).value = d.whatsapp_business.mensagens[tipo]; atualizarPreviaWhats(tipo); });
       atualizarTesteWhats();
     }
+    if (d.whatsapp_api) mostrarStatusWhatsApi(d.whatsapp_api);
+    const campoToken = $('whats-api-token'); if (campoToken) campoToken.value = '';
     cacheLimpar('painel'); cacheLimpar('publico:');
     setTimeout(() => { const b = $('whats-salvar'); if (b) { b.disabled = false; b.textContent = 'Salvar WhatsApp Business'; } }, 1600);
   } catch (e) {

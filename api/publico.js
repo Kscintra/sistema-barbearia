@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { carregarConfigWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
@@ -336,8 +337,18 @@ module.exports = async (req, res) => {
       };
       const msgCliente = renderMensagemWhats(whatsBusiness.mensagens.confirmacao, varsMsg);
       const msgBarbearia = `Novo agendamento confirmado na ${b.nome}!\nCliente: ${d.nome} (${whatsappCanonico(d.whatsapp)})\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}`;
+      // Confirmação automática pela API oficial da Meta, se esta barbearia
+      // configurou/ativou. Falha ou falta de configuração nunca desfaz o
+      // agendamento: os links wa.me abaixo continuam como fallback.
+      let whatsappAutomatico = { tentado: false, enviado: false, fallback: true, mensagem: 'API oficial não configurada. Fallback wa.me ativo.' };
+      try {
+        const cfgApi = await carregarConfigWhatsAppApi(b.id);
+        whatsappAutomatico = await enviarWhatsAppApi(cfgApi, d.whatsapp, varsMsg, msgCliente);
+        if (whatsappAutomatico.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio', whatsappAutomatico);
+      } catch { /* fallback wa.me abaixo */ }
       return json(res, 201, {
         ok: true, agendamento: rows[0], mensagem_whatsapp: msgCliente,
+        whatsapp_automatico: whatsappAutomatico,
         link_whatsapp_cliente: linkWhatsApp(d.whatsapp, msgCliente),
         link_whatsapp_barbearia: linkWhatsApp(whatsBusiness.numero, msgBarbearia),
       });

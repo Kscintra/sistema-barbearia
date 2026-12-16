@@ -1,4 +1,5 @@
 const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -92,9 +93,10 @@ module.exports = async (req, res) => {
       const fatMes = {}; let totalMes = 0;
       ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
       const perfil = await perfilBarbearia(b).catch(() => ({}));
+      const whatsApiCfg = await carregarConfigWhatsAppApi(bid).catch(() => null);
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel },
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, instagram: perfil.instagram || '', logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
@@ -205,10 +207,73 @@ module.exports = async (req, res) => {
         if (desconhecidas.length) return json(res, 400, { erro: 'Variável não reconhecida {' + desconhecidas[0] + '}. Use {nome}, {servico}, {data}, {hora}, {barbearia}, {barbeiro} ou {endereco}.' });
       }
       const whatsapp_business = { numero, mensagens: normalizarMensagensWhats(mensagensBrutas) };
+      // API oficial (opcional): token só entra criptografado e nunca volta.
+      let whatsApi = await carregarConfigWhatsAppApi(bid).catch(() => null);
+      if (d.api && typeof d.api === 'object') {
+        const api = d.api;
+        const phoneNumberId = String(api.phone_number_id || '').replace(/\D/g, '');
+        const template = String(api.template_confirmacao || '').trim().toLowerCase();
+        const idioma = String(api.template_idioma || 'pt_BR').trim();
+        const modo = api.modo === 'texto' ? 'texto' : 'template';
+        const parametros = normalizarParametrosTemplate(api.template_parametros);
+        if (phoneNumberId && (phoneNumberId.length < 5 || phoneNumberId.length > 30))
+          return json(res, 400, { erro: 'Phone Number ID inválido: copie só os números do ID do número na Meta.' });
+        if (template && !/^[a-z0-9_]{1,80}$/.test(template))
+          return json(res, 400, { erro: 'Nome do template inválido: use letras minúsculas, números e underline, igual ao aprovado na Meta.' });
+        if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(idioma))
+          return json(res, 400, { erro: 'Idioma do template inválido. Ex.: pt_BR.' });
+        if (!validarParametrosTemplate(parametros))
+          return json(res, 400, { erro: 'Parâmetros do template inválidos. Use só nome, servico, data, hora, barbearia, barbeiro ou endereco, separados por vírgula.' });
+        let tokenCifrado = whatsApi && whatsApi.token_cifrado;
+        if (api.remover_token) tokenCifrado = null;
+        const tokenNovo = String(api.access_token || '').trim();
+        if (tokenNovo) {
+          if (tokenNovo.length < 20 || tokenNovo.length > 1000)
+            return json(res, 400, { erro: 'Token de acesso inválido. Cole o token permanente gerado na Meta.' });
+          try { tokenCifrado = criptografarToken(tokenNovo); }
+          catch (e) { return json(res, 503, { erro: e.message }); }
+        }
+        const ativo = api.ativo === true;
+        if (ativo && (!phoneNumberId || !tokenCifrado || (modo === 'template' && !template)))
+          return json(res, 400, { erro: 'Para ativar a API oficial, preencha Phone Number ID, token de acesso e template de confirmação aprovado.' });
+        whatsApi = await salvarConfigWhatsAppApi(bid, {
+          ...(whatsApi || {}), ativo, phone_number_id: phoneNumberId,
+          template_confirmacao: template, template_idioma: idioma,
+          template_parametros: parametros, modo, token_cifrado: tokenCifrado || null,
+        });
+      }
       await salvarPerfilBarbearia(bid, { whatsapp_business });
       // Mantém o número principal da barbearia em sincronia com o Business.
       await sb('barbearias?id=eq.' + bid, { method: 'PATCH', body: JSON.stringify({ whatsapp: numero }) });
-      return json(res, 200, { ok: true, mensagem: 'WhatsApp Business e mensagens salvos.', whatsapp_business });
+      return json(res, 200, { ok: true, mensagem: 'WhatsApp Business e mensagens salvos.', whatsapp_business,
+        whatsapp_api: statusWhatsAppApi(whatsApi, { detalhado: true }) });
+    }
+    if (d.acao === 'status_whatsapp_api') {
+      const cfgApi = await carregarConfigWhatsAppApi(bid).catch(() => null);
+      return json(res, 200, { ok: true, whatsapp_api: statusWhatsAppApi(cfgApi, { detalhado: master }) });
+    }
+    if (d.acao === 'testar_whatsapp_api') {
+      if (!master) return json(res, 403, { erro: 'Só o master testa a API oficial do WhatsApp' });
+      const destino = whatsappCanonico(d.destino);
+      if (destino.length < 12 || destino.length > 13)
+        return json(res, 400, { erro: 'Informe o WhatsApp que vai receber o teste, com DDD.' });
+      const cfgApi = await carregarConfigWhatsAppApi(bid).catch(() => null);
+      const statusApi = statusWhatsAppApi(cfgApi, { detalhado: true });
+      if (!statusApi.ativo)
+        return json(res, 400, { erro: 'API oficial ainda não está ativa/configurada. Salve Phone Number ID, token e template e marque ativar.', whatsapp_api: statusApi });
+      const perfilTeste = await perfilBarbearia(b).catch(() => ({}));
+      const whatsTeste = normalizarWhatsAppBusiness(perfilTeste.whatsapp_business, b);
+      const varsTeste = { nome: 'Cliente teste', servico: 'Corte', data: fmtData(new Date().toISOString().slice(0, 10)),
+        hora: '09:00', barbearia: b.nome, barbeiro: u.nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '' };
+      const resultado = await enviarWhatsAppApi(cfgApi, destino, varsTeste,
+        renderMensagemWhats(whatsTeste.mensagens.confirmacao, varsTeste));
+      await registrarResultadoWhatsAppApi(bid, 'ultimo_teste', resultado);
+      const cfgDepois = await carregarConfigWhatsAppApi(bid).catch(() => cfgApi);
+      return json(res, resultado.enviado ? 200 : 502, {
+        ok: resultado.enviado, teste: resultado,
+        mensagem: resultado.enviado ? 'Teste enviado pela API oficial. Confira o WhatsApp de destino.' : 'Teste não enviado: ' + resultado.mensagem,
+        whatsapp_api: statusWhatsAppApi(cfgDepois, { detalhado: true }),
+      });
     }
     if (d.acao === 'criar_barbeiro') {
       if (!masterEquipe) return json(res, 403, { erro: masterUnico ? 'Plano individual: você é o master único, sem cadastrar outros barbeiros. Master com equipe só nos planos até 3 ou 5 barbeiros.' : 'Só o master com equipe (planos até 3 ou 5 barbeiros) cadastra barbeiros' });

@@ -54,7 +54,7 @@ preto/dourado/branco, responsivo para celular.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
   `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,
-  `api/_lib.js` — APIs usando só env do servidor.
+  `api/_whatsapp.js`, `api/_lib.js` — APIs usando só env do servidor.
 - `seed.sql` — Bruno Prado, serviços/preços reais, master e dono iniciais.
 - `migration.sql` — rode no Supabase depois do schema: curtidas
   (`post_likes`), recuperação de senha (`password_resets`), configurações
@@ -79,8 +79,10 @@ preto/dourado/branco, responsivo para celular.
   memória da aba depois de entrar. "Esquecer usuário salvo" apaga o login
   lembrado daquele aparelho.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
-  (duração do serviço considerada). Mensagens são links wa.me prontos;
-  envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.
+  (duração do serviço considerada). Sem a API oficial ativa, as mensagens
+  são links wa.me prontos; com ela configurada/ativada por barbearia, a
+  confirmação ao agendar sai automática pelo WhatsApp Business cadastrado
+  (fallback wa.me se não configurada ou se a Meta recusar/falhar).
 - WhatsApp Business por barbearia (painel do barbeiro/master, aba WhatsApp;
   só o master altera): número cadastrado e mensagens editáveis de
   boas-vindas, confirmação, lembrete e cancelamento, com sugestões prontas,
@@ -88,7 +90,14 @@ preto/dourado/branco, responsivo para celular.
   {endereco}, e prévia. Salvo no perfil da barbearia em configuracoes
   (sem migration nova) e usado nas mensagens wa.me geradas: boas-vindas no
   chat, confirmação ao agendar, cancelamento e lembrete pelo botão WhatsApp
-  de cada agendamento na agenda.
+  de cada agendamento na agenda. Na mesma aba, o master pode ligar a
+  **API oficial da Meta** daquela barbearia: Phone Number ID, token
+  permanente (só servidor, criptografado AES-256-GCM em chave separada de
+  `configuracoes`, nunca devolvido ao navegador), template de confirmação
+  aprovado + idioma + ordem dos parâmetros (ou texto livre, só na janela
+  de 24h), ativar/desativar, remover token, status e envio de teste.
+  Ao agendar, o servidor tenta o envio automático e registra último
+  envio/teste; falha não desfaz o agendamento e mantém os links wa.me.
 - Bloqueio sem plano (cliente, social e agenda do painel); aviso de renovação
   faltando 7 dias até vencer; vitalício sem aviso. Login com plano inativo
   entra só na tela de bloqueio/renovação do painel.
@@ -108,6 +117,13 @@ preto/dourado/branco, responsivo para celular.
 - `SUPABASE_URL` — Project URL do Supabase (sistema-barbearia)
 - `SUPABASE_SERVICE_ROLE_KEY` — service_role (só no servidor, nunca no navegador/GitHub)
 - `SESSION_SECRET` — texto longo aleatório para assinar sessões
+- `WHATSAPP_ENCRYPTION_SECRET` — recomendado: texto longo aleatório (mín.
+  16 caracteres) só para criptografar os tokens da API oficial do WhatsApp
+  de cada barbearia. Sem ela, usa `SESSION_SECRET`; sem nenhum segredo
+  forte, o painel se recusa a salvar token. Não troque esse segredo depois
+  de salvar tokens, ou eles ficam ilegíveis e precisam ser colados de novo.
+- `WHATSAPP_GRAPH_VERSION` — opcional: versão da Graph API da Meta
+  (padrão `v23.0`). Só mude seguindo a documentação da Meta.
 - `PAGAMENTO_WEBHOOK_SECRET` — opcional, só quando houver provedor/adaptador
   de pagamento ligado: segredo longo (mín. 16 caracteres) para assinar o
   webhook de confirmação. Sem provedor, não preencha achando que isso liga o
@@ -170,3 +186,61 @@ separados em **Disponíveis**, **Usados** e **Revogados**: dá para gerar mais
 códigos de uma vez (1, 5, 10 ou 20) e **excluir um código disponível**
 gerado sem querer; código usado/revogado não é apagado, fica no histórico
 (revogar um usado bloqueia o sistema vitalício dele).
+
+
+## WhatsApp Business API oficial (Meta) — passo a passo por barbearia
+A ligação é **por barbearia/assinante**: cada master usa o próprio número,
+Phone Number ID, token e template. Sem preencher/ativar, nada muda: o
+cliente continua recebendo os links prontos `wa.me` (fallback).
+
+1. **Conta e portfólio:** entre no Meta Business Suite com a conta da
+   barbearia, confirme os dados da empresa e, se a Meta pedir, conclua a
+   verificação do negócio. Guarde o acesso de administrador — token de
+   produção não deve depender de uma pessoa só.
+2. **App na Meta:** em developers.facebook.com, crie um app do tipo
+   empresarial com o caso de uso de WhatsApp e conecte/adicione o produto
+   **WhatsApp**. Vincule o app à conta do WhatsApp Business (WABA) da
+   barbearia.
+3. **Número:** em WhatsApp > Configuração da API / Números de telefone,
+   cadastre o número Business da barbearia e conclua a verificação por
+   SMS/ligação e o nome de exibição. Atenção: número já usado no app
+   WhatsApp Business pode exigir migração/coexistência conforme as regras
+   atuais da Meta; não apague o número do celular antes de confirmar o
+   caminho na tela da Meta. Anote o **Phone Number ID** (é o ID numérico
+   do número, diferente do telefone e do WABA ID).
+4. **Token permanente:** no Business Suite > Usuários do sistema, crie um
+   usuário do sistema para a barbearia, atribua o app e a WABA, gere um
+   token permanente com as permissões `whatsapp_business_messaging` e
+   `whatsapp_business_management`. O token temporário da tela de teste
+   expira rápido e serve só para o primeiro teste. Nunca mande o token por
+   WhatsApp/e-mail nem coloque no GitHub.
+5. **Template de confirmação:** no Gerenciador do WhatsApp > Modelos de
+   mensagem, crie um template de **utilidade** em `pt_BR`, por exemplo
+   nome `confirmacao_agendamento`, com corpo na ordem dos parâmetros que
+   serão preenchidos no painel. Exemplo de corpo:
+   `Olá, {{1}}! Seu agendamento na {{5}} está confirmado. Serviço: {{2}}. Data: {{3}} às {{4}}. Barbeiro: {{6}}. Te esperamos!`
+   Nesse exemplo, os parâmetros no painel ficam
+   `nome, servico, data, hora, barbearia, barbeiro`. Aguarde o status
+   **Aprovado**; template rejeitado/pendente não envia. Se mudar a ordem
+   das variáveis no template, mude a ordem dos parâmetros no painel.
+6. **Ligar no painel:** painel da barbearia > aba **WhatsApp** > seção
+   **API oficial do WhatsApp (Meta)**: cole Phone Number ID e token,
+   escolha **Template aprovado**, informe nome/idioma/parâmetros, marque
+   **Ativar confirmação automática** e salve. O token é criptografado no
+   servidor e nunca aparece de novo; campo vazio ao salvar mantém o token
+   atual, e a caixa de remover apaga o token salvo.
+7. **Testar:** informe um WhatsApp seu em “WhatsApp para receber o teste”
+   e toque em **Enviar teste pela API**. Confira a chegada e o status na
+   tela. Depois faça um agendamento de teste pelo link do cliente: ele
+   deve ver “Confirmação enviada automaticamente para o seu WhatsApp”.
+8. **Se falhar:** o agendamento continua confirmado e os links `wa.me`
+   aparecem como fallback. Confira no status o último erro e revise:
+   token expirado/sem permissão, Phone Number ID de outra WABA, template
+   não aprovado, nome/idioma/parâmetros diferentes do template, número de
+   destino sem DDI/DDD, limite/qualidade da conta ou cobrança da Meta.
+   Texto livre só funciona dentro da janela de atendimento de 24h depois
+   de o cliente falar com a empresa; para confirmação iniciada pela
+   barbearia, use template aprovado.
+9. **Trocar/revogar token:** gere outro token do usuário do sistema na
+   Meta, cole no painel e salve; depois revogue o antigo na Meta. Para
+   desligar sem apagar a configuração, desmarque **Ativar** e salve.
