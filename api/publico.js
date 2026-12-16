@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
   0: { folga: true }, 1: { inicio: '09:00', fim: '19:00', almoco_inicio: '12:00', almoco_fim: '13:00' },
@@ -94,11 +94,20 @@ module.exports = async (req, res) => {
       if (d.senha_confirmacao != null && String(d.senha_confirmacao) !== senha)
         return json(res, 400, { erro: 'As senhas não conferem. Digite a mesma senha nos dois campos.' });
       const slug = slugify(nomeBarbearia);
-      const [usuariosExistentes, slugExiste, pedidos] = await Promise.all([
+      const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
+      const plano = d.plano === 'anual' ? 'anual' : 'mensal';
+      // Código opcional de ATIVAÇÃO VITALÍCIA, liberado só pelo dono.
+      // Se informado, precisa ser válido: código errado NÃO vira Pix nem
+      // cadastro pendente, para a pessoa conferir e tentar de novo.
+      const codigo = String(d.codigo || d.codigo_vitalicio || '').trim().toUpperCase().slice(0, 80);
+      const [usuariosExistentes, slugExiste, pedidos, codigoRow] = await Promise.all([
         sb('usuarios?select=login&limit=500'),
         barbearia(slug),
         sb('configuracoes?chave=like.assinatura:*&select=valor').catch(() => []),
+        codigo ? sb('codigos_vitalicios?codigo=eq.' + encodeURIComponent(codigo) + '&revogado=eq.false&select=*').then(r => r[0] || null) : Promise.resolve(null),
       ]);
+      if (codigo && (!codigoRow || codigoRow.usado_por))
+        return json(res, 400, { erro: 'Código de ativação vitalício inválido, revogado ou já usado. Confira o código ou deixe o campo vazio para cadastrar pagando no Pix.' });
       if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === login))
         return json(res, 409, { erro: 'Esse login já existe. Escolha outro login.' });
       if (slugExiste) return json(res, 409, { erro: 'Já existe uma barbearia com esse nome/link. Ajuste o nome da barbearia.' });
@@ -120,10 +129,41 @@ module.exports = async (req, res) => {
       }
       if (pendentes.some(x => normalizarLogin(x.login) === login))
         return json(res, 409, { erro: 'Esse login já tem um cadastro pendente aguardando confirmação. Escolha outro login ou fale com o ADM.' });
-      if (pendentes.some(x => slugify(x.slug || x.nome_barbearia) === slug))
+      if (!meuPendente && pendentes.some(x => slugify(x.slug || x.nome_barbearia) === slug))
         return json(res, 409, { erro: 'Já existe um cadastro pendente com esse nome de barbearia. Ajuste o nome ou fale com o ADM.' });
-      const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
-      const plano = d.plano === 'anual' ? 'anual' : 'mensal';
+      if (codigo) {
+        // Ativação vitalícia: cria e libera na hora, sem Pix e sem esperar
+        // confirmação do ADM. A faixa escolhida define o limite de barbeiros.
+        const bNova = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
+          nome: nomeBarbearia, slug, whatsapp: whats,
+          plano: 'vitalicio', limite_barbeiros: limite, status: 'ativo', vence_em: null }) }))[0];
+        try {
+          const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
+            barbearia_id: bNova.id, nome: nomeMaster, login,
+            senha_hash: hash(senha), telefone: whats, papel: 'master', ativo: true }) }))[0];
+          await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: bNova.id, usuario_id: usr.id, nome: nomeMaster, ativo: true }) });
+          await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nomeServ, preco]) =>
+            ({ barbearia_id: bNova.id, nome: nomeServ, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
+          // Consome o código só com a conta pronta e só se ainda estiver livre;
+          // se outra ativação usou o mesmo código no meio, desfaz esta conta.
+          const consumido = await sb('codigos_vitalicios?id=eq.' + codigoRow.id + '&revogado=eq.false&usado_por=is.null',
+            { method: 'PATCH', body: JSON.stringify({ usado_por: bNova.id, usado_em: new Date().toISOString() }) });
+          if (!Array.isArray(consumido) || !consumido.length)
+            throw new Error('CODIGO_JA_USADO');
+        } catch (e) {
+          try { await sb('barbearias?id=eq.' + bNova.id, { method: 'DELETE' }); } catch {}
+          if (e.message === 'CODIGO_JA_USADO')
+            return json(res, 409, { erro: 'Esse código de ativação vitalício acabou de ser usado. Confira com o ADM.' });
+          throw e;
+        }
+        if (meuPendente) {
+          try { await salvarConfigChave('assinatura:' + meuPendente.id,
+            { ...meuPendente, status: 'aprovada', plano: 'vitalicio', valor: 0, barbearia_id: bNova.id, aprovada_em: new Date().toISOString(), ativacao_vitalicia: true }); } catch {}
+        }
+        return json(res, 201, { ok: true, liberado: true, vitalicio: true, plano: 'vitalicio', limite_barbeiros: limite,
+          login, slug: bNova.slug, link_chat: '/?b=' + bNova.slug,
+          mensagem: 'Código de ativação vitalício aceito! Cadastro liberado sem Pix: entre no painel com o login ' + login + ' e a senha que você cadastrou. Link do cliente: /?b=' + bNova.slug });
+      }
       const valor = (cfg.faixas[limite] || cfg.faixas[1])[plano];
       const id = crypto.randomUUID();
       const pendente = { id, status: 'pendente', nome_barbearia: nomeBarbearia, slug, nome_master: nomeMaster,

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-4">
-<link rel="preload" href="/assets/comum.js?v=20261216-4" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-5">
+<link rel="preload" href="/assets/comum.js?v=20261216-5" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-4"></script>
+<script src="/assets/comum.js?v=20261216-5"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -741,27 +741,38 @@ async function mostrarCadastro(ev) {
   area.innerHTML = `<h3>Cadastrar-se</h3>
     <p class="mut"><b>1.</b> Preencha seus dados e escolha o login e a senha.<br>
     <b>2.</b> Escolha o plano: até 1, 3 ou 5 barbeiros, mensal ou anual.<br>
-    <b>3.</b> Pague no Pix e envie o comprovante no WhatsApp.<br>
-    <b>4.</b> Só depois do pagamento confirmado pelo ADM o seu <b>login e senha são liberados</b> e a barbearia é criada. Antes disso, o cadastro fica pendente e não entra no painel.</p>
+    <b>3.</b> Sem código, pague no Pix e envie o comprovante no WhatsApp; só depois do pagamento confirmado pelo ADM o seu <b>login e senha são liberados</b>.<br>
+    <b>4.</b> Se o dono te passou um <b>código de ativação vitalício</b>, preencha o campo do código e toque em cadastrar na faixa escolhida: libera na hora, <b>sem Pix</b> e sem vencimento.</p>
     <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
     <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
     <input id="a-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
     <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username" autocapitalize="none">
     <input id="a-senha" type="password" placeholder="Senha desejada (mín. 4)" autocomplete="new-password">
     <input id="a-senha2" type="password" placeholder="Repita a senha" autocomplete="new-password">
+    <label for="a-codigo" style="display:block;margin-top:14px">Código</label>
+    <input id="a-codigo" placeholder="Código" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">
+    <p class="mut" style="margin-top:6px">Só preencha se o dono do sistema te passou um código. Com código válido, o cadastro libera vitalício sem Pix; sem código, segue o pagamento do plano escolhido.</p>
     ${planosHtml(r.ok ? d.faixas : null, null, null, 'cadastrarPixPainel', r.ok ? d.whatsapp_renovacao : null, 'cadastrar')}
     <div id="cadastro-pix-area"></div><div id="cadastro-msg"></div>`;
   area.scrollIntoView({ behavior: 'smooth' });
 }
 async function cadastrarPixPainel(limite, plano, btn) {
   if ($('a-senha').value !== $('a-senha2').value) return aviso($('cadastro-msg'), 'As senhas não conferem. Digite a mesma senha nos dois campos.');
-  const restaurar = botaoOcupado(btn, 'Gerando Pix…');
-  const [r, d] = await api('/api/publico', { acao: 'assinar_pix', limite_barbeiros: limite, plano,
+  const codigo = $('a-codigo').value.trim().toUpperCase();
+  const restaurar = botaoOcupado(btn, codigo ? 'Ativando código…' : 'Gerando Pix…');
+  const [r, d] = await api('/api/publico', { acao: 'assinar_pix', limite_barbeiros: limite, plano, codigo,
     nome_barbearia: $('a-barbearia').value, nome_master: $('a-nome').value, whatsapp: $('a-whats').value,
     login: $('a-login').value, senha: $('a-senha').value, senha_confirmacao: $('a-senha2').value });
   restaurar(); if (!r.ok) return aviso($('cadastro-msg'), d.erro);
   aviso($('cadastro-msg'), d.mensagem, 'ok');
-  $('cadastro-pix-area').innerHTML = pixHtml(d);
+  if (d.liberado) {
+    // Vitalício liberado: sem Pix. Deixa o login preenchido para entrar.
+    $('cadastro-pix-area').innerHTML = `<div class="item" style="text-align:center"><b>👑 Cadastro vitalício liberado!</b>
+      <p class="mut">Entre acima com o login <b>${esc(d.login)}</b> e a senha cadastrada.<br>Link do cliente: ${esc(location.origin + d.link_chat)}</p></div>`;
+    $('l-login').value = d.login; lembrarUsuario(d.login);
+  } else {
+    $('cadastro-pix-area').innerHTML = pixHtml(d);
+  }
   $('cadastro-pix-area').scrollIntoView({ behavior: 'smooth' });
 }
 function abaPlanos(){

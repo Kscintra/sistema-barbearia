@@ -105,8 +105,13 @@ preto/dourado/branco, responsivo para celular.
 Na tela de login do painel (`/painel/` > “Não tem conta? Cadastrar-se e
 escolher plano”) — nunca no site do cliente — novo usuário informa nome da
 barbearia, nome, WhatsApp, login e senha (com confirmação), escolhe faixa
-1/3/5 e mensal/anual, paga o Pix (QR/copia e cola) e envia o comprovante no
-WhatsApp. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
+1/3/5 e mensal/anual e pode preencher o campo opcional **código de
+ativação vitalício** (só códigos gerados pelo dono no Painel ADM). Sem
+código, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp.
+Com código válido, o servidor cria a barbearia já ativa como `vitalicio`
+na faixa escolhida, libera login/senha na hora, consome o código e não
+gera Pix nem espera confirmação do ADM; código inválido/revogado/já usado
+retorna erro e não cria cadastro pendente nem consome código. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
 senha só em hash): nenhuma barbearia/login é criado e ele não entra no
 painel antes do pagamento. Repetir o cadastro com mesmo login/WhatsApp
 devolve o mesmo pedido pendente/Pix, sem duplicar. Só no Painel ADM >
