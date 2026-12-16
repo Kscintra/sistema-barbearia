@@ -28,7 +28,7 @@ preto/dourado/branco, responsivo para celular.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
   e só quando houver.
-- `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (só individual) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos), faturamento
+- `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (só individual) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos; agendamentos atualizam sozinhos a cada 30s sem recarregar a página e sem perder aba/filtro — endpoint leve `?agenda=1&so_agenda=1`, redesenha só a lista quando algo muda, mantendo rolagem), faturamento
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
   com equipe até o limite da faixa (máx. 5), horários/serviços próprios de

@@ -36,6 +36,30 @@ module.exports = async (req, res) => {
         if (res.setHeader) res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
         return json(res, 200, feed);
       }
+      // Agenda sozinha (atualização automática a cada 30s no painel):
+      // só agendamentos + faturamento derivado, sem baixar o painel inteiro.
+      if ((q.agenda === '1' || q.agenda === 'true') && (q.so_agenda === '1' || q.so_agenda === 'true')) {
+        const [agBrutos, servicosBrutos] = await Promise.all([
+          sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),
+          sb('servicos?barbearia_id=eq.' + bid + '&select=*'),
+        ]);
+        const { mapa } = normalizarServicos(servicosBrutos);
+        const ag = agBrutos.map(a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, cliente_whatsapp: whatsappCanonico(a.cliente_whatsapp) }));
+        const visiveis = master ? ag : ag.filter(a => meuBarbeiro && a.barbeiro_id === meuBarbeiro.id);
+        const fat = {}; let total = 0;
+        ag.filter(a => a.status === 'confirmado').forEach(a => { fat[a.barbeiro_id] = (fat[a.barbeiro_id] || 0) + Number(a.preco || 0); total += Number(a.preco || 0); });
+        const mes = new Date().toISOString().slice(0, 7);
+        const fatMes = {}; let totalMes = 0;
+        ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
+        if (res.setHeader) res.setHeader('Cache-Control', 'private, no-store');
+        return json(res, 200, {
+          agendamentos: visiveis,
+          faturamento_por_barbeiro: masterEquipe ? fat : (meuBarbeiro ? { [meuBarbeiro.id]: fat[meuBarbeiro.id] || 0 } : {}),
+          faturamento_total: master ? total : (meuBarbeiro ? (fat[meuBarbeiro.id] || 0) : 0),
+          faturamento_mes_por_barbeiro: masterEquipe ? fatMes : (meuBarbeiro ? { [meuBarbeiro.id]: fatMes[meuBarbeiro.id] || 0 } : {}),
+          faturamento_mes_total: master ? totalMes : (meuBarbeiro ? (fatMes[meuBarbeiro.id] || 0) : 0),
+        });
+      }
       const querSocial = req.query && (req.query.social === '1' || req.query.social === 'true');
       const [agBrutos, barbeiros, servicosBrutos, usuarios] = await Promise.all([
         sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),

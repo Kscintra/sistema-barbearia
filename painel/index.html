@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-3">
-<link rel="preload" href="/assets/comum.js?v=20261216-3" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-4">
+<link rel="preload" href="/assets/comum.js?v=20261216-4" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-3"></script>
+<script src="/assets/comum.js?v=20261216-4"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -162,6 +162,7 @@ function desenhar() {
 /* Agenda simples no celular: filtro Hoje/Amanhã/Todos, lista limpa
    agrupada por dia (horário · cliente · serviço · barbeiro · status). */
 let agendaFiltro = 'hoje';
+let agendaAtualizando = false, agendaAcaoEmAndamento = false, agendaAtualizadoEm = '';
 const dataISOlocal = (dias = 0) => {
   const d = new Date(); d.setDate(d.getDate() + dias);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -214,6 +215,7 @@ function abaAgenda() {
   $('aba-conteudo').innerHTML = `<section class="card agenda">
     <div class="agenda-topo"><h2>Agenda ${master() ? 'da barbearia' : 'minha'}</h2>
       <button class="alt" onclick="atualizarAgenda(this)">↻ Atualizar</button></div>
+    <p class="mut" id="agenda-atualizado" style="margin:0 0 8px">Atualiza sozinha a cada 30s${agendaAtualizadoEm ? ' · última às ' + agendaAtualizadoEm : ''}</p>
     <div class="agenda-filtros">
       ${filtro('hoje', 'Hoje', futuros.filter(a => dataAg(a) === hoje).length)}
       ${filtro('amanha', 'Amanhã', futuros.filter(a => dataAg(a) === amanha).length)}
@@ -229,8 +231,61 @@ async function atualizarAgenda(btn) {
   const restaurar = botaoOcupado(btn, 'Atualizando…');
   try { await carregar(true); } finally { restaurar(); }
 }
+/* Agendamentos atualizam sozinhos a cada 30s, sem recarregar a página e
+   sem perder aba/filtro: busca só a agenda (endpoint leve), atualiza os
+   dados em memória e, se estiver na aba Agenda e algo mudou, redesenha só
+   a lista mantendo filtro Hoje/Amanhã/Todos, rolagem e "Anteriores" aberto.
+   Nas outras abas não mexe na tela (não perde o que está digitando). */
+async function atualizarAgendamentosAuto() {
+  if (!tok || !D || agendaAtualizando || agendaAcaoEmAndamento) return;
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  if (!$('aba-conteudo')) return; // login/bloqueio: nada para atualizar
+  agendaAtualizando = true;
+  try {
+    const [r, d] = await api('/api/painel?agenda=1&so_agenda=1', null, tok, { timeout: 10000 });
+    if (!r.ok) {
+      // Plano venceu/bloqueou ou sessão caiu: carregar() mostra a tela certa.
+      if (d.bloqueado || r.status === 401) carregar(true);
+      return; // erro de rede/servidor: tenta de novo no próximo ciclo
+    }
+    const antes = JSON.stringify(D.agendamentos || []);
+    D.agendamentos = d.agendamentos || [];
+    ['faturamento_por_barbeiro', 'faturamento_total', 'faturamento_mes_por_barbeiro', 'faturamento_mes_total']
+      .forEach(k => { if (d[k] != null) D[k] = d[k]; });
+    agendaAtualizadoEm = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    cacheGravar('painel', { ...D, posts: null });
+    if (aba !== 'agenda') return; // dados novos já estão em D para quando voltar
+    if (antes === JSON.stringify(D.agendamentos)) {
+      const el = $('agenda-atualizado');
+      if (el) el.textContent = 'Atualiza sozinha a cada 30s · última às ' + agendaAtualizadoEm;
+      return;
+    }
+    const rolagem = window.scrollY;
+    const anteriores = document.querySelector('.agenda-anteriores');
+    const anterioresAberto = !!(anteriores && anteriores.open);
+    // Preserva o "Avisar o cliente no WhatsApp" de quem acabou de cancelar.
+    const avisos = {};
+    document.querySelectorAll('.agenda-item.cancelado .agenda-acoes').forEach(acoes => {
+      const link = acoes.querySelector('a[href*="wa.me"]');
+      if (link) avisos[acoes.id.replace('ag-acoes-', '')] = link.outerHTML;
+    });
+    abaAgenda(); // agendaFiltro não muda: filtro continua o mesmo
+    const det = document.querySelector('.agenda-anteriores');
+    if (det && anterioresAberto) det.open = true;
+    Object.entries(avisos).forEach(([id, html]) => {
+      const acoes = $('ag-acoes-' + id);
+      const ag = D.agendamentos.find(a => a.id === id);
+      if (acoes && ag && ag.status !== 'confirmado' && !acoes.querySelector('a[href*="wa.me"]'))
+        acoes.insertAdjacentHTML('afterbegin', html);
+    });
+    window.scrollTo(0, rolagem);
+  } catch (e) { /* sem rede agora: próximo ciclo tenta de novo */ }
+  finally { agendaAtualizando = false; }
+}
+setInterval(atualizarAgendamentosAuto, 30000);
 async function cancelarAg(id, btn) {
   if (!confirm('Cancelar este agendamento? O horário fica livre.')) return;
+  agendaAcaoEmAndamento = true;
   const restaurar = botaoOcupado(btn, 'Cancelando…');
   try {
     const [r, d] = await api('/api/painel', { acao: 'cancelar_agendamento', id }, tok);
@@ -254,11 +309,12 @@ async function cancelarAg(id, btn) {
   } catch (e) {
     restaurar('Cancelar');
     alert('Não consegui cancelar. Tente de novo.');
-  }
+  } finally { agendaAcaoEmAndamento = false; }
 }
 
 async function apagarCancelado(id, btn) {
   if (!confirm('Apagar este agendamento cancelado? Ele sai da agenda de vez.')) return;
+  agendaAcaoEmAndamento = true;
   const restaurar = botaoOcupado(btn, 'Apagando…');
   try {
     const [r, d] = await api('/api/painel', { acao: 'apagar_agendamento_cancelado', id }, tok);
@@ -269,7 +325,7 @@ async function apagarCancelado(id, btn) {
   } catch (e) {
     restaurar();
     alert('Não consegui apagar. Tente de novo.');
-  }
+  } finally { agendaAcaoEmAndamento = false; }
 }
 function abaFaturamento() {
   const linhas = D.barbeiros.map(b => `<tr><td>${esc(b.nome)}</td>
