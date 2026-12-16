@@ -126,7 +126,7 @@ function servicosDoBarbeiro(barbeiroId) {
     .map(s => { const v = vincs.find(x => x.servico_id === s.id); const real = SERVICOS_REAIS.some(([n]) => chaveServico(n) === chaveServico(s.nome)); return { ...s, preco: real ? s.preco : (v.preco != null ? v.preco : s.preco), duracao_min: v.duracao_min || s.duracao_min }; });
 }
 function barbeirosDoServico(servicoId) {
-  return S.barbeiros.filter(b => servicosDoBarbeiro(b.id).some(s => s.id === servicoId));
+  return S.barbeiros.filter(b => b.ativo !== false && servicosDoBarbeiro(b.id).some(s => s.id === servicoId));
 }
 function passoServico(servicoId) {
   if (servicoId) { const s = S.servicos.find(x => x.id === servicoId); if (s) return escolherServico(s.id); }
@@ -136,6 +136,17 @@ function passoServico(servicoId) {
 function escolherServico(id) {
   fluxo.servico = S.servicos.find(s => s.id === id);
   const barbeiros = barbeirosDoServico(id);
+  if (barbeiros.length === 1) {
+    // Só um barbeiro ativo atende: seleciona direto e pula para o dia,
+    // sem perguntar "Com qual barbeiro?".
+    fluxo.barbeiro = barbeiros[0];
+    const serv = servicosDoBarbeiro(fluxo.barbeiro.id).find(s => s.id === fluxo.servico.id);
+    if (serv) fluxo.servico = serv;
+    empurrar(bolha(`${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, 'eu') +
+      bolha('Escolha o dia:') + '<div id="cal-area"></div>');
+    desenharCalendario();
+    return;
+  }
   empurrar(bolha(`${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, 'eu') +
     bolha(barbeiros.length ? 'Com qual barbeiro?' : 'Nenhum barbeiro atende esse serviço no momento.') +
     opcoes(barbeiros.map(b => ({ txt: b.nome, fn: `escolherBarbeiro('${b.id}')` }))));

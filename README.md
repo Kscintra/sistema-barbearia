@@ -9,7 +9,9 @@ preto/dourado/branco, responsivo para celular.
   planos/assinar/entrar e sem aba de serviços solta (serviços e
   preços ficam dentro do chat); abre no chatbot estilo WhatsApp
   (sem numeração/tesouras), agendamento guiado
-  serviço → barbeiro → calendário → horários → nome/WhatsApp → resumo →
+  serviço → barbeiro (só pergunta quando há mais de um barbeiro ativo
+  atendendo o serviço; com um só, seleciona direto) → calendário →
+  horários → nome/WhatsApp → resumo →
   confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
   social otimizada para celular: feed paginado (8 posts/página, rolagem
   infinita + botão), mídia fora do JSON (`api/midia.js` serve foto/vídeo

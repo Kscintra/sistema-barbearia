@@ -44,7 +44,7 @@ module.exports = async (req, res) => {
       // Abertura leve: fotos/posts (pesados) só quando a aba Social é aberta.
       let [servicosBrutos, barbeiros, ocupadosBrutos, posts, perfil] = await Promise.all([
         sb('servicos?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=id,nome,preco,duracao_min,ativo'),
-        sb('barbeiros?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=id,nome'),
+        sb('barbeiros?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=id,nome,ativo'),
         sb('agendamentos?barbearia_id=eq.' + b.id + '&status=eq.confirmado&data=gte.' + hojeSP() + '&data=lte.' + em60 + '&select=barbeiro_id,servico_id,data,horario'),
         querSocial ? feedSocial(b, { pagina: req.query.pagina, limite: req.query.limite || 8, fingerprint: req.query.fp }) : Promise.resolve(null),
         perfilBarbearia(b),
