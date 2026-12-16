@@ -106,12 +106,15 @@ Na tela de login do painel (`/painel/` > “Não tem conta? Cadastrar-se e
 escolher plano”) — nunca no site do cliente — novo usuário informa nome da
 barbearia, nome, WhatsApp, login e senha (com confirmação), escolhe faixa
 1/3/5 e mensal/anual e pode preencher o campo opcional **código de
-ativação vitalício** (só códigos gerados pelo dono no Painel ADM). Sem
-código, paga o Pix (QR/copia e cola) e envia o comprovante no WhatsApp.
-Com código válido, o servidor cria a barbearia já ativa como `vitalicio`
-na faixa escolhida, libera login/senha na hora, consome o código e não
-gera Pix nem espera confirmação do ADM; código inválido/revogado/já usado
-retorna erro e não cria cadastro pendente nem consome código. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
+ativação vitalício** (só códigos gerados pelo dono no Painel ADM). Ao
+colocar o código, aparece a opção **Criar** no cadastro. Sem código, paga
+o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. Tocando em
+Criar com código válido, o servidor cria a barbearia já ativa como
+`vitalicio` na faixa escolhida, o **login é criado** e liberado na hora,
+consome o código e não gera Pix nem espera confirmação do ADM (inclusive
+se já havia cadastro pendente do mesmo login/WhatsApp). Código
+inválido/revogado/já usado mostra **“Código inválido”** e não cria login,
+barbearia nem cadastro pendente, nem consome código. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
 senha só em hash): nenhuma barbearia/login é criado e ele não entra no
 painel antes do pagamento. Repetir o cadastro com mesmo login/WhatsApp
 devolve o mesmo pedido pendente/Pix, sem duplicar. Só no Painel ADM >

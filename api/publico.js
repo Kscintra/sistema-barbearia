@@ -107,7 +107,7 @@ module.exports = async (req, res) => {
         codigo ? sb('codigos_vitalicios?codigo=eq.' + encodeURIComponent(codigo) + '&revogado=eq.false&select=*').then(r => r[0] || null) : Promise.resolve(null),
       ]);
       if (codigo && (!codigoRow || codigoRow.usado_por))
-        return json(res, 400, { erro: 'Código de ativação vitalício inválido, revogado ou já usado. Confira o código ou deixe o campo vazio para cadastrar pagando no Pix.' });
+        return json(res, 400, { erro: 'Código inválido' });
       if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === login))
         return json(res, 409, { erro: 'Esse login já existe. Escolha outro login.' });
       if (slugExiste) return json(res, 409, { erro: 'Já existe uma barbearia com esse nome/link. Ajuste o nome da barbearia.' });
@@ -117,7 +117,9 @@ module.exports = async (req, res) => {
       // fica reservado até o ADM confirmar ou recusar.
       const pendentes = (pedidos || []).map(x => x.valor).filter(x => x && x.status === 'pendente');
       const meuPendente = pendentes.find(x => normalizarLogin(x.login) === login && whatsappCanonico(x.whatsapp) === whats);
-      if (meuPendente) {
+      // Com código válido, não devolve o Pix do pendente: cai na ativação
+      // vitalícia abaixo e o login é criado/liberado na hora.
+      if (meuPendente && !codigo) {
         const limiteP = [1, 3, 5].includes(Number(meuPendente.limite_barbeiros)) ? Number(meuPendente.limite_barbeiros) : 1;
         const planoP = meuPendente.plano === 'anual' ? 'anual' : 'mensal';
         const valorP = Number(meuPendente.valor || (cfg.faixas[limiteP] || cfg.faixas[1])[planoP]);
@@ -127,7 +129,7 @@ module.exports = async (req, res) => {
           mensagem: 'Seu cadastro já está pendente aguardando pagamento/confirmação do ADM. Pague o Pix abaixo e envie o comprovante no WhatsApp — só depois da confirmação seu login e senha são liberados.',
           link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msgP) });
       }
-      if (pendentes.some(x => normalizarLogin(x.login) === login))
+      if (!meuPendente && pendentes.some(x => normalizarLogin(x.login) === login))
         return json(res, 409, { erro: 'Esse login já tem um cadastro pendente aguardando confirmação. Escolha outro login ou fale com o ADM.' });
       if (!meuPendente && pendentes.some(x => slugify(x.slug || x.nome_barbearia) === slug))
         return json(res, 409, { erro: 'Já existe um cadastro pendente com esse nome de barbearia. Ajuste o nome ou fale com o ADM.' });
@@ -153,7 +155,7 @@ module.exports = async (req, res) => {
         } catch (e) {
           try { await sb('barbearias?id=eq.' + bNova.id, { method: 'DELETE' }); } catch {}
           if (e.message === 'CODIGO_JA_USADO')
-            return json(res, 409, { erro: 'Esse código de ativação vitalício acabou de ser usado. Confira com o ADM.' });
+            return json(res, 409, { erro: 'Código inválido' });
           throw e;
         }
         if (meuPendente) {
@@ -162,7 +164,7 @@ module.exports = async (req, res) => {
         }
         return json(res, 201, { ok: true, liberado: true, vitalicio: true, plano: 'vitalicio', limite_barbeiros: limite,
           login, slug: bNova.slug, link_chat: '/?b=' + bNova.slug,
-          mensagem: 'Código de ativação vitalício aceito! Cadastro liberado sem Pix: entre no painel com o login ' + login + ' e a senha que você cadastrou. Link do cliente: /?b=' + bNova.slug });
+          mensagem: 'Login criado! Código válido: cadastro vitalício liberado sem Pix. Entre no painel com o login ' + login + ' e a senha que você cadastrou. Link do cliente: /?b=' + bNova.slug });
       }
       const valor = (cfg.faixas[limite] || cfg.faixas[1])[plano];
       const id = crypto.randomUUID();
