@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, token, planoAtivo, soDigitos, json, erro } = require('./_lib');
+const { sb, hash, token, planoAtivo, normalizarLogin, resolverVinculoUsuario, soDigitos, json, erro } = require('./_lib');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
@@ -39,12 +39,27 @@ module.exports = async (req, res) => {
     }
 
     if (!d.login || !d.senha) return json(res, 400, { erro: 'Informe usuário e senha' });
-    const u = (await sb('usuarios?login=eq.' + encodeURIComponent(String(d.login).trim()) + '&ativo=eq.true&select=*'))[0];
-    if (!u || u.senha_hash !== hash(d.senha)) return json(res, 401, { erro: 'Usuário ou senha incorretos' });
-    if (u.papel !== 'dono') {
-      const b = (await sb('barbearias?id=eq.' + u.barbearia_id + '&select=*'))[0];
-      if (!planoAtivo(b)) return json(res, 403, { erro: 'Plano inativo. Renove para entrar.', bloqueado: true });
+    // Login sem diferenciar maiúsculas: criado "Joao" no ADM entra como "joao".
+    const login = normalizarLogin(d.login);
+    let candidatos = await sb('usuarios?login=eq.' + encodeURIComponent(login) + '&ativo=eq.true&select=*');
+    if (!candidatos.length) {
+      const todos = await sb('usuarios?ativo=eq.true&select=*&limit=500');
+      candidatos = (todos || []).filter(x => normalizarLogin(x.login) === login);
     }
-    return json(res, 200, { token: token(u), usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel, barbearia_id: u.barbearia_id, telefone: u.telefone } });
+    const achado = candidatos[0];
+    if (!achado || achado.senha_hash !== hash(d.senha)) return json(res, 401, { erro: 'Usuário ou senha incorretos' });
+    if (achado.papel === 'dono') {
+      return json(res, 200, { token: token(achado), usuario: { id: achado.id, nome: achado.nome, login: achado.login, papel: achado.papel, barbearia_id: null, telefone: achado.telefone } });
+    }
+    // Repara o vínculo usuário->barbearia (token/banco) antes de emitir a sessão.
+    const { usuario: u, barbearia: b } = await resolverVinculoUsuario(achado);
+    if (!b) return json(res, 404, { erro: 'Seu login não está vinculado a nenhuma barbearia. Peça ao ADM para conferir o cadastro no Painel ADM > Sistemas/Logins.' });
+    // Plano inativo NÃO barra o login: a sessão abre a tela de bloqueio/
+    // renovação do painel (agenda/social continuam pausados na API).
+    return json(res, 200, {
+      token: token(u), plano_ativo: planoAtivo(b), bloqueado: !planoAtivo(b),
+      usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel, barbearia_id: b.id, telefone: u.telefone },
+      barbearia: { nome: b.nome, slug: b.slug }, link_chat: '/?b=' + b.slug, link_painel: '/painel/',
+    });
   } catch (e) { return erro(res, e); }
 };

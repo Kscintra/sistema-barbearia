@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-9">
-<link rel="preload" href="/assets/comum.js?v=20261215-9" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-1">
+<link rel="preload" href="/assets/comum.js?v=20261216-1" as="script">
 </head>
 <body>
 <header class="topo">
   <div class="avatar" id="avatar">BP</div>
   <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
   <div class="acoes">
-    <a class="btn alt" href="/">Chat</a>
+    <a class="btn alt" id="btn-chat" href="/">Chat</a>
     <button class="alt" id="btn-sair" style="display:none" onclick="sair()">Sair</button>
   </div>
 </header>
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-9"></script>
+<script src="/assets/comum.js?v=20261216-1"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -55,6 +55,7 @@ async function carregar(forcar) {
   const [r, d] = await api('/api/painel', null, tok);
   if (!r.ok) {
     if (d.bloqueado) { slugBloqueado = (d.barbearia || {}).slug || '';
+      if (slugBloqueado) $('btn-chat').href = '/?b=' + encodeURIComponent(slugBloqueado);
       $('conteudo').innerHTML = `
       <section class="bloqueio-hero">
         <div class="cadeado">🔒</div>
@@ -82,6 +83,7 @@ function desenharRapido() {
   if (querLembrarUsuario() && D.usuario && D.usuario.login) lembrarUsuario(D.usuario.login, true);
   $('btn-sair').style.display = '';
   $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
+  $('btn-chat').href = '/?b=' + encodeURIComponent(D.barbearia.slug);
   document.title = 'Painel — ' + D.barbearia.nome;
   $('avatar').textContent = iniciais(D.barbearia.nome);
   $('subtitulo').textContent = `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;

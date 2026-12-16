@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261215-9">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-1">
 <style>
 /* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -91,7 +91,7 @@ body.dono .plano-preco{color:#e8c84a}
 <main class="largo">
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261215-9"></script>
+<script src="/assets/comum.js?v=20261216-1"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -204,7 +204,7 @@ function abaSistemas() {
         <div><span>Plano</span><strong>${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s)</strong></div>
         <div><span>Vencimento</span><strong>${b.plano === 'vitalicio' ? 'Vitalício' : fmtData(b.vence_em) + (b.dias_restantes != null ? ` (${b.dias_restantes} dia(s))` : '')}</strong></div>
         <div><span>Master</span><strong>${Number(b.limite_barbeiros) >= 3 ? 'Com equipe' : 'Único'} · ${b.total_barbeiros} barbeiro(s)</strong></div>
-        <div><span>Link</span><strong>/?b=${esc(b.slug)}</strong></div>
+        <div><span>Link</span><strong><a target="_blank" rel="noopener" href="/?b=${encodeURIComponent(b.slug)}">/?b=${esc(b.slug)}</a></strong></div>
       </div>
       <div class="acoes-item">
         <select id="ren-limite-${b.id}" aria-label="Faixa do plano">
@@ -224,11 +224,11 @@ function abaSistemas() {
   <section class="card"><h2>Cadastrar novo sistema</h2>
     <p class="mut">Barbearia, estética, quadras e outros sistemas de agendamento entram aqui e nascem bloqueados até renovar ou aplicar código vitalício.</p>
     <input id="n-nome" placeholder="Nome do negócio">
-    <input id="n-slug" placeholder="Identificador (ex.: bortotto-glow-studio)">
+    <input id="n-slug" placeholder="Identificador do link (opcional — gera do nome; ex.: joao-barbearia)" autocapitalize="none">
     <input id="n-whats" placeholder="WhatsApp do negócio" inputmode="tel">
     <select id="n-limite"><option value="1">Até 1 barbeiro — master único, sem equipe</option><option value="3">Até 3 barbeiros — master com equipe</option><option value="5">Até 5 barbeiros — master com equipe</option></select>
     <input id="n-master" placeholder="Nome do master">
-    <input id="n-login" placeholder="Login do master">
+    <input id="n-login" placeholder="Login do master (sem acento/espaço)" autocapitalize="none" autocomplete="off">
     <input id="n-senha" placeholder="Senha temporária do master">
     <input id="n-tel" placeholder="Telefone do master" inputmode="tel">
     <button style="width:100%" onclick="criarSistema()">Cadastrar sistema</button>
@@ -280,9 +280,14 @@ function abaLogins() {
       <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(r.telefone)}?text=${encodeURIComponent('Seu código de recuperação de senha é ' + r.codigo)}">Enviar no WhatsApp</a></div>`).join('')}
   </section>` : ''}`;
 }
-function trocarSenha(usuarioId, nome) {
-  const nova = prompt('Nova senha temporária para ' + nome + ':');
-  if (nova) acao({ acao: 'redefinir_senha', usuario_id: usuarioId, nova_senha: nova });
+async function trocarSenha(usuarioId, nome) {
+  const nova = prompt('Nova senha temporária para ' + nome + ' (mín. 4 caracteres):');
+  if (nova == null) return; // cancelou: não mexe em nada
+  if (String(nova).length < 4) return alert('Não troquei a senha de ' + nome + ': a nova senha precisa ter no mínimo 4 caracteres.');
+  const [r, d] = await api('/api/dono', { acao: 'redefinir_senha', usuario_id: usuarioId, nova_senha: nova }, tok);
+  if (!r.ok) return alert(d.erro || ('Não consegui trocar a senha de ' + nome + '. Tente de novo.'));
+  alert(d.mensagem || ('Senha de ' + nome + ' trocada com sucesso.'));
+  carregar();
 }
 
 function abaConfig() {

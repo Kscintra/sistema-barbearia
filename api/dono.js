@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, auth, hash, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
 
 module.exports = async (req, res) => {
   const u = auth(req);
@@ -85,12 +85,12 @@ module.exports = async (req, res) => {
       base.setUTCDate(base.getUTCDate() + (plano === 'anual' ? 365 : 30));
       const vence = base.toISOString().slice(0, 10);
       const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
-        nome: pendente.nome_barbearia, slug: pendente.slug, whatsapp: pendente.whatsapp,
+        nome: pendente.nome_barbearia, slug: slugify(pendente.slug || pendente.nome_barbearia), whatsapp: pendente.whatsapp,
         plano, limite_barbeiros: limite, status: 'ativo', vence_em: vence }) }))[0];
       const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
-        barbearia_id: b.id, nome: pendente.nome_master, login: pendente.login,
+        barbearia_id: b.id, nome: pendente.nome_master, login: normalizarLogin(pendente.login),
         senha_hash: pendente.senha_hash, telefone: pendente.whatsapp, papel: 'master', ativo: true }) }))[0];
-      await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: pendente.nome_master }) });
+      await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: pendente.nome_master, ativo: true }) });
       await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nome, preco]) =>
         ({ barbearia_id: b.id, nome, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
       await sb('pagamentos', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, valor, plano }) });
@@ -122,9 +122,14 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (d.acao === 'redefinir_senha') {
-      if (!uuidOk(d.usuario_id) || !d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Informe o usuário e a nova senha (mín. 4)' });
-      await sb('usuarios?id=eq.' + d.usuario_id, { method: 'PATCH', body: JSON.stringify({ senha_hash: hash(d.nova_senha) }) });
-      return json(res, 200, { ok: true });
+      if (!uuidOk(d.usuario_id)) return json(res, 400, { erro: 'Não consegui trocar a senha: usuário inválido. Atualize a lista de logins e tente de novo.' });
+      if (!d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Não consegui trocar a senha: a nova senha precisa ter no mínimo 4 caracteres.' });
+      const alvo = (await sb('usuarios?id=eq.' + d.usuario_id + '&select=id,nome,login&limit=1'))[0];
+      if (!alvo) return json(res, 404, { erro: 'Não consegui trocar a senha: usuário não encontrado. Atualize a lista de logins e tente de novo.' });
+      const atualizado = await sb('usuarios?id=eq.' + alvo.id, { method: 'PATCH', body: JSON.stringify({ senha_hash: hash(d.nova_senha) }) });
+      if (!Array.isArray(atualizado) || !atualizado.length)
+        return json(res, 409, { erro: 'Não consegui trocar a senha de ' + alvo.nome + ' (' + alvo.login + '). Tente de novo.' });
+      return json(res, 200, { ok: true, mensagem: 'Senha de ' + alvo.nome + ' (login ' + alvo.login + ') trocada com sucesso. Passe a nova senha para ele entrar no painel.' });
     }
     if (d.acao === 'cancelar_usuario' || d.acao === 'reativar_usuario') { // só bloqueia o login, dados ficam
       if (!uuidOk(d.usuario_id)) return json(res, 400, { erro: 'Usuário inválido' });
@@ -132,14 +137,46 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (d.acao === 'criar_barbearia') {
-      if (!d.nome || !d.slug || !d.master_nome || !d.master_login || !d.master_senha)
-        return json(res, 400, { erro: 'Informe nome, slug e login/senha do master' });
+      const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      const masterNome = String(d.master_nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      // Mesmo slugify da busca pública: "João Barbearia" -> "joao-barbearia"
+      // (antes o acento virava "-", o link não achava e dava não encontrada).
+      const slug = slugify(d.slug || nome);
+      const login = normalizarLogin(d.master_login);
+      if (!nome || !masterNome || !login || !d.master_senha)
+        return json(res, 400, { erro: 'Informe nome do negócio, nome do master e login/senha do master' });
+      if (!/^[a-z0-9._-]{3,40}$/.test(login))
+        return json(res, 400, { erro: 'Login inválido: use letras, números, ponto, hífen ou underline (mín. 3), sem acento nem espaço' });
+      if (String(d.master_senha).length < 4)
+        return json(res, 400, { erro: 'Senha temporária do master com no mínimo 4 caracteres' });
+      const [slugExiste, usuariosExistentes] = await Promise.all([
+        sb('barbearias?slug=eq.' + encodeURIComponent(slug) + '&select=id,nome&limit=1'),
+        sb('usuarios?select=login&limit=500'),
+      ]);
+      if (slugExiste.length) return json(res, 409, { erro: 'Já existe um sistema com o identificador "' + slug + '" (' + slugExiste[0].nome + '). Troque o identificador.' });
+      if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === login))
+        return json(res, 409, { erro: 'O login "' + login + '" já existe. Escolha outro login para o master.' });
       const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
-      const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({ nome: d.nome, slug: String(d.slug).toLowerCase().replace(/[^a-z0-9-]/g, '-'), whatsapp: soDigitos(d.whatsapp) || null, limite_barbeiros: limite, status: 'bloqueado' }) }))[0];
-      // Master em toda faixa: único no plano até 1; com equipe nos planos 3/5.
-      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, nome: d.master_nome, login: String(d.master_login).trim(), senha_hash: hash(d.master_senha), telefone: soDigitos(d.master_telefone) || null, papel: 'master' }) }))[0];
-      await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: d.master_nome }) });
-      return json(res, 201, { ok: true, barbearia: b });
+      const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
+        nome, slug, whatsapp: soDigitos(d.whatsapp) || null,
+        plano: 'mensal', limite_barbeiros: limite, status: 'bloqueado', vence_em: null }) }))[0];
+      try {
+        // Master em toda faixa: único no plano até 1; com equipe nos planos 3/5.
+        // Vínculo completo já no cadastro: usuario.barbearia_id + barbeiro + serviços.
+        const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
+          barbearia_id: b.id, nome: masterNome, login, senha_hash: hash(d.master_senha),
+          telefone: soDigitos(d.master_telefone) || null, papel: 'master', ativo: true }) }))[0];
+        await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: masterNome, ativo: true }) });
+        await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nomeServ, preco]) =>
+          ({ barbearia_id: b.id, nome: nomeServ, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
+        return json(res, 201, { ok: true, barbearia: b, login_master: login, link_chat: '/?b=' + b.slug,
+          mensagem: 'Sistema criado: ' + b.nome + ' · login master ' + login + ' · link do cliente /?b=' + b.slug +
+            '. Nasce bloqueado: renove em Sistemas (ou o master entra no painel e renova) para liberar.' });
+      } catch (e) {
+        // Sem cadastro parcial/órfão: apaga a barbearia recém-criada (cascade).
+        try { await sb('barbearias?id=eq.' + b.id, { method: 'DELETE' }); } catch {}
+        throw e;
+      }
     }
     if (d.acao === 'salvar_config') {
       const linhas = [];

@@ -71,8 +71,17 @@ preto/dourado/branco, responsivo para celular.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Mensagens são links wa.me prontos;
   envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.
-- Bloqueio sem plano (cliente, login, social e painel); aviso de renovação
-  faltando 7 dias até vencer; vitalício sem aviso.
+- Bloqueio sem plano (cliente, social e agenda do painel); aviso de renovação
+  faltando 7 dias até vencer; vitalício sem aviso. Login com plano inativo
+  entra só na tela de bloqueio/renovação do painel.
+- Cadastro pelo Painel ADM (Sistemas > Cadastrar novo sistema): slug e login
+  normalizados sem acento/maiúscula (slug opcional, gera do nome), vínculo
+  completo usuario.barbearia_id + barbeiro + serviços padrão, sem cadastro
+  parcial; nasce bloqueado até renovar/código. Login não diferencia
+  maiúsculas. Slug/link antigo ou link pelo login do master resolve para a
+  barbearia certa, e o vínculo usuário->barbearia é conferido/reparado no
+  banco a cada login/painel (token antigo não dá "barbearia não encontrada").
+  Trocar senha em ADM > Logins confirma sucesso/erro com mensagem clara.
 - Cancelar plano/usuário só bloqueia: agendamentos, clientes, posts e
   histórico ficam salvos e voltam ao renovar/reativar.
 - Pix de renovação: +5514991920991 · WhatsApp barbearia: +55 14 99128-6052.

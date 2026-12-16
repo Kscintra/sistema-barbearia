@@ -1,13 +1,17 @@
-const { sb, auth, hash, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
-  const u = auth(req);
-  if (!u || u.papel === 'dono') return json(res, 401, { erro: 'Login necessário' });
+  const uToken = auth(req);
+  if (!uToken || uToken.papel === 'dono') return json(res, 401, { erro: 'Login necessário' });
   try {
-    const bid = u.barbearia_id;
-    const b = (await sb('barbearias?id=eq.' + bid + '&select=*'))[0];
-    if (!b) return json(res, 404, { erro: 'Barbearia não encontrada' });
+    // Não confia só no token: confere/repara usuario.barbearia_id no banco
+    // (inclusive pelo registro em barbeiros) — token antigo ou cadastro do
+    // ADM sem vínculo não vira mais "Barbearia não encontrada".
+    const vinculo = await resolverVinculoUsuario(uToken);
+    const u = vinculo.usuario, b = vinculo.barbearia;
+    if (!b) return json(res, 404, { erro: 'Seu login não está vinculado a nenhuma barbearia. Peça ao ADM para conferir o cadastro no Painel ADM > Sistemas/Logins.' });
+    const bid = b.id;
     if (!planoAtivo(b)) {
       const cfg = await config().catch(() => ({}));
       return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true,
@@ -17,7 +21,12 @@ module.exports = async (req, res) => {
     const master = ehMaster(u); // master único (faixa 1) ou com equipe (3/5)
     const masterEquipe = ehMasterEquipe(u, b);
     const masterUnico = ehMasterUnico(u, b);
-    const meuBarbeiro = (await sb('barbeiros?usuario_id=eq.' + u.id + '&select=*'))[0] || null;
+    let meuBarbeiro = vinculo.barbeiro && vinculo.barbeiro.barbearia_id === bid ? vinculo.barbeiro : null;
+    if (!meuBarbeiro) {
+      // Cadastro parcial (usuário sem registro de barbeiro): cria o vínculo.
+      try { meuBarbeiro = (await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, usuario_id: u.id, nome: u.nome, ativo: true }) }))[0] || null; }
+      catch { meuBarbeiro = null; }
+    }
 
     if (req.method === 'GET') {
       const q = req.query || {};
@@ -151,10 +160,13 @@ module.exports = async (req, res) => {
       const atuais = await sb('barbeiros?barbearia_id=eq.' + bid + '&ativo=eq.true&select=id');
       if (atuais.length >= Math.min(b.limite_barbeiros || 1, 5))
         return json(res, 403, { erro: 'Limite do plano atingido (' + Math.min(b.limite_barbeiros || 1, 5) + '). Faça upgrade de faixa para cadastrar mais.' });
-      const existe = await sb('usuarios?login=eq.' + encodeURIComponent(String(d.login).trim()) + '&select=id');
-      if (existe.length) return json(res, 409, { erro: 'Esse login já existe' });
-      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, nome: d.nome, login: String(d.login).trim(), senha_hash: hash(d.senha), telefone: soDigitos(d.telefone) || null, papel: 'barbeiro' }) }))[0];
-      const barb = (await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, usuario_id: usr.id, nome: d.nome }) }))[0];
+      const loginNovo = normalizarLogin(d.login);
+      if (!/^[a-z0-9._-]{3,40}$/.test(loginNovo)) return json(res, 400, { erro: 'Login inválido: use letras, números, ponto, hífen ou underline (mín. 3)' });
+      if (String(d.senha).length < 4) return json(res, 400, { erro: 'Senha temporária com no mínimo 4 caracteres' });
+      const existentes = await sb('usuarios?select=login&limit=500');
+      if ((existentes || []).some(x => normalizarLogin(x.login) === loginNovo)) return json(res, 409, { erro: 'Esse login já existe' });
+      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, nome: String(d.nome).trim(), login: loginNovo, senha_hash: hash(d.senha), telefone: soDigitos(d.telefone) || null, papel: 'barbeiro', ativo: true }) }))[0];
+      const barb = (await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, usuario_id: usr.id, nome: String(d.nome).trim(), ativo: true }) }))[0];
       return json(res, 201, { ok: true, barbeiro: barb });
     }
     if (d.acao === 'desativar_barbeiro' || d.acao === 'reativar_barbeiro') {

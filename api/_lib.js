@@ -75,6 +75,7 @@ function diasRestantes(b) {
 }
 const slugify = nome => String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'barbearia';
+const normalizarLogin = v => String(v || '').trim().toLowerCase().slice(0, 40);
 const normalizarInstagram = v => String(v || '').trim()
   .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/$/, '').split(/[/?#]/)[0].toLowerCase();
 async function configChave(chave) {
@@ -97,16 +98,60 @@ async function perfilBarbearia(b) {
     (b && b.slug === 'bruno-prado-barbearia' ? 'brunoprado_barbearia' : ''));
   return { instagram };
 }
+const CAMPOS_BARBEARIA = 'id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em';
+async function barbeariaPorId(id) {
+  if (!id) return null;
+  const r = await sb('barbearias?id=eq.' + encodeURIComponent(id) + '&select=' + CAMPOS_BARBEARIA + '&limit=1');
+  return r[0] || null;
+}
 async function barbearia(slug = 'bruno-prado-barbearia') {
   const buscado = slugify(slug || 'bruno-prado-barbearia');
-  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(buscado) + '&select=id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em&limit=1');
+  const r = await sb('barbearias?slug=eq.' + encodeURIComponent(buscado) + '&select=' + CAMPOS_BARBEARIA + '&limit=1');
   if (r[0]) return r[0];
   // Link antigo: slug anterior continua resolvendo para a mesma barbearia.
   const alias = await configChave('slug_alias:' + buscado);
-  const id = alias && (alias.barbearia_id || alias.id);
-  if (!id) return null;
-  const atual = await sb('barbearias?id=eq.' + encodeURIComponent(id) + '&select=id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em&limit=1');
-  return atual[0] || null;
+  const idAlias = alias && (alias.barbearia_id || alias.id);
+  if (idAlias) {
+    const atual = await barbeariaPorId(idAlias);
+    if (atual) return atual;
+  }
+  // Reparo de cadastros antigos do ADM: slug gravado com acento/maiúscula/
+  // caractere trocado (ex.: "jo-o-barbearia") ou link montado pelo login do
+  // master (ex.: /?b=joao) não pode virar "Barbearia não encontrada".
+  try {
+    const todas = await sb('barbearias?select=' + CAMPOS_BARBEARIA + '&limit=200');
+    const porSlugOuNome = (todas || []).find(b => slugify(b.slug) === buscado || slugify(b.nome) === buscado);
+    if (porSlugOuNome) return porSlugOuNome;
+    const usuarios = await sb('usuarios?papel=neq.dono&ativo=eq.true&select=login,barbearia_id&limit=500');
+    const donoDoLogin = (usuarios || []).find(u => normalizarLogin(u.login) === buscado && u.barbearia_id);
+    if (donoDoLogin) return await barbeariaPorId(donoDoLogin.barbearia_id);
+  } catch { /* sem reparo: cai no não encontrada de verdade */ }
+  return null;
+}
+// Vínculo usuário -> barbearia sempre conferido no banco (não só no token):
+// token antigo/sem barbearia_id ou usuario.barbearia_id nulo são reparados
+// pelo registro em barbeiros (usuario_id -> barbearia_id).
+async function resolverVinculoUsuario(uToken) {
+  if (!uToken || !uToken.id) return { usuario: uToken, barbearia: null, barbeiro: null };
+  let usuario = uToken;
+  try {
+    const fresco = (await sb('usuarios?id=eq.' + encodeURIComponent(uToken.id) + '&select=id,nome,login,telefone,papel,ativo,barbearia_id&limit=1'))[0];
+    if (fresco) usuario = { ...uToken, ...fresco };
+  } catch {}
+  if (usuario.papel === 'dono') return { usuario, barbearia: null, barbeiro: null };
+  let barbeiro = null;
+  try { barbeiro = (await sb('barbeiros?usuario_id=eq.' + encodeURIComponent(usuario.id) + '&select=*&limit=1'))[0] || null; } catch {}
+  const candidatos = [usuario.barbearia_id, barbeiro && barbeiro.barbearia_id, uToken.barbearia_id].filter(Boolean);
+  let b = null;
+  for (const id of [...new Set(candidatos)]) { b = await barbeariaPorId(id).catch(() => null); if (b) break; }
+  if (b) {
+    if (usuario.barbearia_id !== b.id) {
+      usuario = { ...usuario, barbearia_id: b.id };
+      try { await sb('usuarios?id=eq.' + usuario.id, { method: 'PATCH', body: JSON.stringify({ barbearia_id: b.id }) }); } catch {}
+    }
+    if (barbeiro && barbeiro.barbearia_id !== b.id) barbeiro = null;
+  }
+  return { usuario, barbearia: b, barbeiro };
 }
 async function config() {
   const cfg = { faixas: JSON.parse(JSON.stringify(FAIXAS_PADRAO)), pix: PIX_PADRAO, whatsapp_renovacao: '5514991920991' };
@@ -271,4 +316,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, slugify, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
