@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-7">
-<link rel="preload" href="/assets/comum.js?v=20261216-7" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-8">
+<link rel="preload" href="/assets/comum.js?v=20261216-8" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-7"></script>
+<script src="/assets/comum.js?v=20261216-8"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -44,7 +44,7 @@ function atualizarTopoPainel(barbearia, subtitulo) {
   const nome = (barbearia && barbearia.nome) || 'Barbearia';
   $('titulo').textContent = 'Painel · ' + nome;
   document.title = 'Painel — ' + nome;
-  $('avatar').textContent = iniciais(nome);
+  definirLogoTopo($('avatar'), barbearia && barbearia.logo_url, iniciais(nome), nome);
   if (subtitulo != null) $('subtitulo').textContent = subtitulo;
 }
 
@@ -422,8 +422,17 @@ function abaConfig() {
     <input id="perfil-whats" value="${esc(D.barbearia.whatsapp || '')}" placeholder="WhatsApp com DDD" inputmode="tel" autocomplete="tel">
     <label>Instagram (opcional)</label>
     <input id="perfil-instagram" value="${esc(D.barbearia.instagram || '')}" placeholder="@sua_barbearia" autocapitalize="none" autocomplete="off">
+    <label>Logo da barbearia</label>
+    <div class="logo-preview">
+      <div class="logo-tesoura ${D.barbearia.logo_url ? 'com-logo' : ''}" id="perfil-logo-preview">${D.barbearia.logo_url ? `<img src="${esc(D.barbearia.logo_url)}" alt="Logo atual">` : '✂'}</div>
+      <div>
+        <label class="foto-upload" for="perfil-logo-arquivo" style="margin:0">📷 ${D.barbearia.logo_url ? 'Trocar logo' : 'Adicionar logo'}<small>Foto da galeria/câmera · aparece no topo do chat e do painel</small></label>
+        <input type="file" id="perfil-logo-arquivo" class="foto-arquivo" accept="image/*" onchange="escolherLogoBarbearia(this)">
+        <button type="button" class="alt" id="perfil-logo-remover" style="margin-top:8px;${D.barbearia.logo_url ? '' : 'display:none'}" onclick="removerLogoBarbearia()">Remover logo</button>
+      </div>
+    </div>
     <div id="perfil-msg"></div>
-    <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar nome da barbearia</button></section>` : ''}
+    <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar minha barbearia</button></section>` : ''}
   <section class="card"><h2>Meus horários e serviços</h2>
     ${masterEquipe() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
       ${D.barbeiros.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select>` : ''}
@@ -447,6 +456,28 @@ function abaConfig() {
     <div id="ms-msg"></div>
     <button style="width:100%" onclick="trocarMinhaSenha()">Salvar</button></section>`;
 }
+let logoPendente; // undefined = manter, '' = remover, data URL = nova logo
+async function escolherLogoBarbearia(input) {
+  const arquivo = input.files && input.files[0];
+  if (!arquivo) return;
+  aviso($('perfil-msg'), 'Preparando logo…', 'aviso');
+  try {
+    logoPendente = await prepararLogoBarbearia(arquivo);
+    definirLogoTopo($('perfil-logo-preview'), logoPendente, '✂', D.barbearia.nome);
+    $('perfil-logo-remover').style.display = '';
+    aviso($('perfil-msg'), 'Logo pronta. Toque em Salvar minha barbearia para aplicar.', 'ok');
+  } catch (e) {
+    input.value = '';
+    aviso($('perfil-msg'), e.message || 'Não consegui preparar essa logo.');
+  }
+}
+function removerLogoBarbearia() {
+  logoPendente = '';
+  const input = $('perfil-logo-arquivo'); if (input) input.value = '';
+  definirLogoTopo($('perfil-logo-preview'), '', '✂', D.barbearia.nome);
+  $('perfil-logo-remover').style.display = 'none';
+  aviso($('perfil-msg'), 'Logo removida da prévia. Toque em Salvar minha barbearia para aplicar.', 'aviso');
+}
 async function salvarPerfilBarbearia() {
   const btn = $('perfil-salvar');
   const restaurar = botaoOcupado(btn, 'Salvando…');
@@ -456,10 +487,12 @@ async function salvarPerfilBarbearia() {
       nome: $('perfil-nome').value,
       whatsapp: $('perfil-whats').value,
       instagram: $('perfil-instagram').value,
+      ...(logoPendente !== undefined ? { logo_url: logoPendente } : {}),
     }, tok);
-    if (!r.ok) { restaurar('Salvar nome da barbearia'); return aviso($('perfil-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
+    if (!r.ok) { restaurar('Salvar minha barbearia'); return aviso($('perfil-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
     restaurar('Salvo ✓', true);
     aviso($('perfil-msg'), d.mensagem || 'Barbearia atualizada.', 'ok');
+    logoPendente = undefined;
     cacheLimpar('painel'); cacheLimpar('publico:');
     if (d.barbearia) D.barbearia = { ...D.barbearia, ...d.barbearia };
     atualizarTopoPainel(D.barbearia,
@@ -467,7 +500,7 @@ async function salvarPerfilBarbearia() {
       (D.barbearia.instagram ? ' · @' + D.barbearia.instagram : ''));
     setTimeout(() => carregar(true), 1200);
   } catch (e) {
-    restaurar('Salvar nome da barbearia');
+    restaurar('Salvar minha barbearia');
     aviso($('perfil-msg'), 'Não consegui salvar. Tente de novo.');
   }
 }

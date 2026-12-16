@@ -127,6 +127,55 @@ async function copiar(texto, btn) {
   try { await navigator.clipboard.writeText(texto); if (btn) { const t = btn.textContent; btn.textContent = 'Copiado!'; setTimeout(() => btn.textContent = t, 1600); } }
   catch { prompt('Copie:', texto); }
 }
+/* Logo da barbearia: comprime no aparelho para quadrado pequeno (512px,
+   WebP/PNG com transparência quando dá) antes de salvar no perfil. */
+async function prepararLogoBarbearia(arquivo) {
+  if (!arquivo || !/^image\//.test(arquivo.type || '')) throw new Error('Escolha uma imagem para a logo (foto da galeria ou câmera).');
+  let bitmap = null, url = null;
+  try {
+    if (window.createImageBitmap) {
+      try { bitmap = await createImageBitmap(arquivo, { imageOrientation: 'from-image' }); }
+      catch { bitmap = await createImageBitmap(arquivo); }
+    }
+  } catch { bitmap = null; }
+  let fonte = bitmap, largura, altura;
+  if (bitmap) { largura = bitmap.width; altura = bitmap.height; }
+  else {
+    url = URL.createObjectURL(arquivo);
+    fonte = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => falha(new Error('Não consegui abrir essa imagem. Tente outra.')); i.src = url; });
+    largura = fonte.naturalWidth; altura = fonte.naturalHeight;
+  }
+  try {
+    if (!largura || !altura) throw new Error('Não consegui abrir essa imagem. Tente outra.');
+    for (const lado of [512, 384, 256, 192]) {
+      const canvas = document.createElement('canvas');
+      canvas.width = lado; canvas.height = lado;
+      const ctx = canvas.getContext('2d');
+      const escala = Math.min(lado / largura, lado / altura);
+      const w = Math.round(largura * escala), h = Math.round(altura * escala);
+      ctx.drawImage(fonte, Math.round((lado - w) / 2), Math.round((lado - h) / 2), w, h);
+      for (const [tipo, q] of [['image/webp', 0.88], ['image/png', undefined], ['image/jpeg', 0.88]]) {
+        const dataUrl = canvas.toDataURL(tipo, q);
+        if (dataUrl.startsWith('data:' + tipo) && dataUrl.length <= 260000) return dataUrl;
+      }
+    }
+    throw new Error('Logo muito grande mesmo comprimindo. Tente uma imagem menor.');
+  } finally {
+    if (bitmap && bitmap.close) bitmap.close();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+/* Mostra a logo no círculo do topo; sem logo, volta ao texto (tesoura/iniciais). */
+function definirLogoTopo(el, logoUrl, textoSemLogo, nome) {
+  if (!el) return;
+  if (logoUrl) {
+    el.classList.add('com-logo');
+    el.innerHTML = `<img src="${esc(logoUrl)}" alt="Logo de ${esc(nome || 'barbearia')}">`;
+  } else {
+    el.classList.remove('com-logo');
+    el.textContent = textoSemLogo || '✂';
+  }
+}
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 
 async function prepararFotoSocial(arquivo) {

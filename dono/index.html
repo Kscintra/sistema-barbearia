@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-7">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-8">
 <style>
 /* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -91,7 +91,7 @@ body.dono .plano-preco{color:#e8c84a}
 <main class="largo">
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-7"></script>
+<script src="/assets/comum.js?v=20261216-8"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -200,6 +200,15 @@ function abaSistemas() {
     </div>
     ${lista.map(b => `<div class="item">
       <div class="item-cab"><b>${esc(b.nome)}</b><span class="badge ${b.ativo ? 'ok' : 'bloq'}">${b.ativo ? '● Ativo' : '● Bloqueado'}</span></div>
+      <div class="logo-preview">
+        <div class="avatar ${b.logo_url ? 'com-logo' : ''}" id="logo-preview-${b.id}">${b.logo_url ? `<img src="${esc(b.logo_url)}" alt="Logo de ${esc(b.nome)}">` : esc(iniciais(b.nome))}</div>
+        <div>
+          <label class="foto-upload" for="logo-arquivo-${b.id}" style="margin:0">📷 ${b.logo_url ? 'Trocar logo' : 'Adicionar logo'}<small>Logo que aparece no chat e no painel dele</small></label>
+          <input type="file" id="logo-arquivo-${b.id}" class="foto-arquivo" accept="image/*" onchange="trocarLogoSistema('${b.id}',this)">
+          ${b.logo_url ? `<button type="button" class="alt" style="margin-top:8px" onclick="removerLogoSistema('${b.id}')">Remover logo</button>` : ''}
+          <div id="logo-msg-${b.id}"></div>
+        </div>
+      </div>
       <div class="meta">
         <div><span>Plano</span><strong>${esc(b.plano)} · até ${b.limite_barbeiros} barbeiro(s)</strong></div>
         <div><span>Vencimento</span><strong>${b.plano === 'vitalicio' ? 'Vitalício' : fmtData(b.vence_em) + (b.dias_restantes != null ? ` (${b.dias_restantes} dia(s))` : '')}</strong></div>
@@ -233,6 +242,25 @@ function abaSistemas() {
     <input id="n-tel" placeholder="Telefone do master" inputmode="tel">
     <button style="width:100%" onclick="criarSistema()">Cadastrar sistema</button>
   </section>`;
+}
+async function trocarLogoSistema(id, input) {
+  const arquivo = input.files && input.files[0];
+  if (!arquivo) return;
+  aviso($('logo-msg-' + id), 'Preparando logo…', 'aviso');
+  try {
+    const logo = await prepararLogoBarbearia(arquivo);
+    definirLogoTopo($('logo-preview-' + id), logo, '', '');
+    const [r, d] = await api('/api/dono', { acao: 'salvar_logo_barbearia', barbearia_id: id, logo_url: logo }, tok);
+    if (!r.ok) { aviso($('logo-msg-' + id), d.erro || 'Não consegui salvar a logo.'); return; }
+    alert(d.mensagem || 'Logo atualizada.');
+    carregar();
+  } catch (e) {
+    input.value = '';
+    aviso($('logo-msg-' + id), e.message || 'Não consegui preparar essa logo.');
+  }
+}
+function removerLogoSistema(id) {
+  acao({ acao: 'salvar_logo_barbearia', barbearia_id: id, logo_url: '' }, 'Remover a logo deste sistema? Volta o ícone padrão.');
 }
 function renovar(id, plano) {
   const limite = Number($('ren-limite-' + id).value);

@@ -172,3 +172,9 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 .agenda-vazio{padding:18px 0 8px;text-align:center}
 .agenda-anteriores{margin-top:18px;border-top:1px solid #2a2a2a;padding-top:12px}
 .agenda-anteriores summary{cursor:pointer;color:#bdbdbd;font-weight:700;padding:6px 0}
+
+.avatar.com-logo,.logo-tesoura.com-logo{overflow:hidden;padding:0;background:#111}
+.avatar img,.logo-tesoura img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.logo-preview{display:flex;align-items:center;gap:14px;margin:10px 0}
+.logo-preview .logo-tesoura{width:76px;height:76px;font-size:34px}
+.logo-preview .avatar{width:64px;height:64px;font-size:24px}

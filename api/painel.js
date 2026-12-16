@@ -1,4 +1,4 @@
-const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA } = require('./_lib');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -13,9 +13,9 @@ module.exports = async (req, res) => {
     if (!b) return json(res, 404, { erro: 'Seu login não está vinculado a nenhuma barbearia. Peça ao ADM para conferir o cadastro no Painel ADM > Sistemas/Logins.' });
     const bid = b.id;
     if (!planoAtivo(b)) {
-      const cfg = await config().catch(() => ({}));
+      const [cfg, perfilBloq] = await Promise.all([config().catch(() => ({})), perfilBarbearia(b).catch(() => ({}))]);
       return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true,
-        barbearia: { nome: b.nome, slug: b.slug, instagram: (await perfilBarbearia(b).catch(() => ({}))).instagram || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
+        barbearia: { nome: b.nome, slug: b.slug, instagram: perfilBloq.instagram || '', logo_url: perfilBloq.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
         faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
     }
     const master = ehMaster(u); // master único (faixa 1) ou com equipe (3/5)
@@ -91,9 +91,10 @@ module.exports = async (req, res) => {
       const mes = new Date().toISOString().slice(0, 7);
       const fatMes = {}; let totalMes = 0;
       ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
+      const perfil = await perfilBarbearia(b).catch(() => ({}));
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel },
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: (await perfilBarbearia(b)).instagram, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram || '', logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
@@ -143,6 +144,9 @@ module.exports = async (req, res) => {
       if (whatsapp.length < 12 || whatsapp.length > 13) return json(res, 400, { erro: 'Informe o WhatsApp da barbearia com DDD' });
       const instagram = normalizarInstagram(d.instagram);
       if (instagram && !/^[a-z0-9._]{1,30}$/.test(instagram)) return json(res, 400, { erro: 'Instagram inválido. Use só o @, sem link.' });
+      const temLogo = Object.prototype.hasOwnProperty.call(d, 'logo_url');
+      const logo = temLogo ? logoValida(d.logo_url) : undefined;
+      if (temLogo && logo === null) return json(res, 400, { erro: 'Logo inválida ou muito grande. Envie uma foto menor (PNG/JPG/WebP).' });
       // Slug acompanha o nome; se colidir com outra barbearia/link antigo, usa sufixo.
       let slugNovo = slugify(nome);
       for (let n = 2; slugNovo !== b.slug; n++) {
@@ -163,7 +167,7 @@ module.exports = async (req, res) => {
         catch { slugNovo = slugAntigo; }
       }
       let instagramOk = true;
-      try { await salvarConfigChave('barbearia:' + bid + ':perfil', { instagram }); }
+      try { await salvarPerfilBarbearia(bid, { instagram, ...(temLogo ? { logo_url: logo } : {}) }); }
       catch { instagramOk = false; }
       const atualizado = await sb('barbearias?id=eq.' + bid, {
         method: 'PATCH',
@@ -174,8 +178,8 @@ module.exports = async (req, res) => {
         ok: true,
         mensagem: 'Barbearia atualizada.' + (slugNovo !== slugAntigo ? ' Novo link gerado e o link antigo continua funcionando.' : '') +
           (!aliasOk ? ' O identificador do link foi mantido para não quebrar o link atual.' : '') +
-          (!instagramOk ? ' Não consegui salvar o Instagram agora.' : ''),
-        barbearia: { nome: atual.nome, slug: atual.slug, slug_antigo: slugAntigo, whatsapp: atual.whatsapp || whatsapp, instagram },
+          (!instagramOk ? ' Não consegui salvar o Instagram/logo agora.' : ''),
+        barbearia: { nome: atual.nome, slug: atual.slug, slug_antigo: slugAntigo, whatsapp: atual.whatsapp || whatsapp, instagram, ...(temLogo ? { logo_url: logo } : {}) },
       });
     }
     if (d.acao === 'criar_barbeiro') {

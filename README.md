@@ -27,7 +27,12 @@ preto/dourado/branco, responsivo para celular.
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
-  e só quando houver.
+  e só quando houver. A logo de cada barbearia (upload comprimido no
+  celular em Minha barbearia, com prévia e remover; ADM também vê/troca/
+  remove a logo de cada sistema em Sistemas) aparece no círculo do topo
+  do chat e do painel no lugar da tesoura/iniciais; sem logo, volta o
+  ícone padrão. Fica em `configuracoes` no perfil da barbearia, sem
+  migration nova.
 - `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (só individual) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos; agendamentos atualizam sozinhos a cada 30s sem recarregar a página e sem perder aba/filtro — endpoint leve `?agenda=1&so_agenda=1`, redesenha só a lista quando algo muda, mantendo rolagem), faturamento
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
@@ -36,14 +41,15 @@ preto/dourado/branco, responsivo para celular.
   legenda, fixa, destaca, edita legenda, remove posts/comentários e vê
   curtidas/comentários; barbeiro comum só posta e comenta), Meu link,
   esqueci minha senha;
-  master edita nome/WhatsApp/Instagram da própria barbearia em
+  master edita nome/WhatsApp/Instagram/logo da própria barbearia em
   “Meus horários e serviços” — reflete no chatbot/social/mensagens,
   gera slug/link novo e o slug antigo continua resolvendo (alias em
   `configuracoes`, sem migration nova além da já existente)
   pelo telefone.
 - `dono/index.html` — Painel ADM separado em `/dono/`: dashboard de
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
-  PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
+  PDF só de faturamento), sistemas ativos/bloqueados com filtro e logo de cada sistema
+  (ver/trocar/remover), renovar
   mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
   lista de logins com troca de senha, faixas/Pix editáveis.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
