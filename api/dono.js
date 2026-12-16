@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
+const { aprovarAssinatura, ErroAssinatura, trocarEstadoAssinatura } = require('./_assinatura');
 
 module.exports = async (req, res) => {
   const u = auth(req);
@@ -17,7 +18,7 @@ module.exports = async (req, res) => {
       let resets = [], assinaturas = [];
       try {
         const rows = await sb('configuracoes?chave=like.assinatura:*&select=chave,valor');
-        assinaturas = (rows || []).map(r => r.valor).filter(x => x && x.status === 'pendente')
+        assinaturas = (rows || []).map(r => r.valor).filter(x => x && ['pendente', 'processando_pagamento'].includes(x.status))
           .map(({ senha_hash, ...resto }) => resto).sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
       } catch {}
       try { resets = await sb('password_resets?usado=eq.false&expira_em=gt.' + new Date().toISOString() + '&select=telefone,codigo,expira_em,usuario_id&order=criado_em.desc&limit=20'); } catch {}
@@ -73,48 +74,31 @@ module.exports = async (req, res) => {
     }
     if (d.acao === 'aprovar_assinatura' || d.acao === 'recusar_assinatura') {
       const pendente = await configChave('assinatura:' + String(d.assinatura_id || ''));
-      if (!pendente || pendente.status !== 'pendente') return json(res, 404, { erro: 'Assinatura pendente não encontrada' });
+      if (!pendente) return json(res, 404, { erro: 'Assinatura pendente não encontrada' });
       if (d.acao === 'recusar_assinatura') {
-        await salvarConfigChave('assinatura:' + pendente.id, { ...pendente, status: 'recusada' });
+        if (pendente.status !== 'pendente')
+          return json(res, 409, { erro: 'Não recusei: esta assinatura já está sendo liberada ou já foi concluída.' });
+        const recusada = await trocarEstadoAssinatura(pendente, 'pendente', { status: 'recusada' });
+        if (!recusada) return json(res, 409, { erro: 'Não recusei: o pagamento acabou de ser confirmado ou a liberação já começou.' });
         return json(res, 200, { ok: true, mensagem: 'Assinatura recusada.' });
       }
-      const limite = [1, 3, 5].includes(Number(pendente.limite_barbeiros)) ? Number(pendente.limite_barbeiros) : 1;
-      const plano = pendente.plano === 'anual' ? 'anual' : 'mensal';
-      const valor = Number(pendente.valor || (cfg.faixas[limite] || cfg.faixas[1])[plano]);
-      const loginNovo = normalizarLogin(pendente.login);
-      const slugNovo = slugify(pendente.slug || pendente.nome_barbearia);
-      // Só aqui, com pagamento confirmado pelo ADM, login/senha são liberados.
-      // Confere duplicidade antes de criar qualquer coisa.
-      const [slugExiste, usuariosExistentes] = await Promise.all([
-        sb('barbearias?slug=eq.' + encodeURIComponent(slugNovo) + '&select=id,nome&limit=1'),
-        sb('usuarios?select=login&limit=500'),
-      ]);
-      if (slugExiste.length) return json(res, 409, { erro: 'Não aprovei: já existe barbearia com o link "' + slugNovo + '". Recuse o pedido ou ajuste o cadastro.' });
-      if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === loginNovo))
-        return json(res, 409, { erro: 'Não aprovei: o login "' + loginNovo + '" já existe. Recuse o pedido ou peça outro login.' });
-      const base = new Date(hojeSP() + 'T12:00:00Z');
-      base.setUTCDate(base.getUTCDate() + (plano === 'anual' ? 365 : 30));
-      const vence = base.toISOString().slice(0, 10);
-      const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
-        nome: pendente.nome_barbearia, slug: slugNovo, whatsapp: pendente.whatsapp,
-        plano, limite_barbeiros: limite, status: 'ativo', vence_em: vence }) }))[0];
       try {
-        const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
-          barbearia_id: b.id, nome: pendente.nome_master, login: loginNovo,
-          senha_hash: pendente.senha_hash, telefone: pendente.whatsapp, papel: 'master', ativo: true }) }))[0];
-        await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: pendente.nome_master, ativo: true }) });
-        await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nome, preco]) =>
-          ({ barbearia_id: b.id, nome, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
-        await sb('pagamentos', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, valor, plano }) });
+        // Mesma liberação do webhook: trava de estado impede ADM + webhook
+        // de criarem a conta duas vezes. ADM continua como alternativa no
+        // Pix manual sem confirmação automática.
+        const resultado = await aprovarAssinatura(pendente.id, { cfg, origem: 'adm' });
+        return json(res, resultado.ja_liberado ? 200 : 201, {
+          ok: true,
+          liberado: true,
+          ja_liberado: !!resultado.ja_liberado,
+          barbearia: resultado.barbearia || null,
+          vence_em: resultado.vence_em || null,
+          mensagem: resultado.mensagem,
+        });
       } catch (e) {
-        // Sem conta parcial: se falhar no meio, apaga a barbearia recém-criada
-        // e o pedido continua pendente para o ADM tentar de novo/recusar.
-        try { await sb('barbearias?id=eq.' + b.id, { method: 'DELETE' }); } catch {}
+        if (e instanceof ErroAssinatura) return json(res, e.status, { erro: e.message, codigo: e.codigo });
         throw e;
       }
-      await salvarConfigChave('assinatura:' + pendente.id, { ...pendente, status: 'aprovada', barbearia_id: b.id, aprovada_em: new Date().toISOString() });
-      return json(res, 201, { ok: true, barbearia: b, vence_em: vence,
-        mensagem: `Pagamento confirmado: ${b.nome} ativa e login master ${loginNovo} liberado. Link do cliente: /?b=${b.slug} · Painel: /painel/` });
     }
     if (d.acao === 'cancelar') { // lixo: só bloqueia, NÃO apaga dados anteriores
       await sb('barbearias?id=eq.' + d.barbearia_id, { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
   0: { folga: true }, 1: { inicio: '09:00', fim: '19:00', almoco_inicio: '12:00', almoco_fim: '13:00' },
@@ -20,7 +21,8 @@ module.exports = async (req, res) => {
     // não tem conta precisa ver as faixas e gerar o Pix do cadastro.
     if (req.method === 'GET' && req.query && (req.query.planos === '1' || req.query.planos === 'true'))
       return json(res, 200, { faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
-    const ehCadastro = req.method === 'POST' && req.body && req.body.acao === 'assinar_pix';
+    const ehCadastro = req.method === 'POST' && req.body &&
+      ['assinar_pix', 'status_assinatura', 'ja_paguei'].includes(req.body.acao);
     const b = ehCadastro ? null : await barbearia(slug);
     if (!b && !ehCadastro) return json(res, 404, { erro: 'Barbearia não encontrada' });
     const ativo = b ? planoAtivo(b) : false;
@@ -80,9 +82,51 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
     const d = req.body || {};
 
+    // Status do cadastro e botão "Já paguei". O botão só registra o aviso e
+    // consulta o estado: ele NÃO libera login. A liberação automática exige
+    // confirmação segura do provedor via /api/pagamento-webhook; com o Pix
+    // manual atual (sem webhook), continua valendo comprovante + ADM.
+    if (d.acao === 'status_assinatura' || d.acao === 'ja_paguei') {
+      const assinaturaId = String(d.assinatura_id || '');
+      const loginStatus = normalizarLogin(d.login);
+      const whatsStatus = whatsappCanonico(d.whatsapp);
+      let assinatura = uuidOk(assinaturaId) ? await buscarAssinatura(assinaturaId) : null;
+      if (!assinatura || normalizarLogin(assinatura.login) !== loginStatus ||
+          whatsappCanonico(assinatura.whatsapp) !== whatsStatus) {
+        return json(res, 404, { erro: 'Cadastro não encontrado para este login/WhatsApp.' });
+      }
+      if (d.acao === 'ja_paguei' && assinatura.status === 'pendente') {
+        assinatura = await registrarPagamentoInformado(assinatura) || assinatura;
+      }
+      const automatica = confirmacaoAutomaticaDisponivel();
+      const liberado = assinatura.status === 'aprovada';
+      const mensagens = {
+        aprovada: 'Pagamento confirmado e login liberado! Entre no painel com o login ' +
+          normalizarLogin(assinatura.login) + ' e a senha cadastrada.',
+        processando_pagamento: 'Pagamento confirmado recebido. Liberando seu login…',
+        recusada: 'Este cadastro foi recusado. Fale com o ADM.',
+        pendente: automatica
+          ? 'Aguardando a confirmação segura do pagamento. Assim que o provedor confirmar, seu login é liberado automaticamente, sem esperar o ADM.'
+          : 'Aguardando confirmação do pagamento. O Pix manual atual não confirma sozinho: envie o comprovante no WhatsApp para o ADM liberar. Tocar em “Já paguei” não libera sem verificação.',
+      };
+      return json(res, 200, {
+        ok: true,
+        assinatura_id: assinatura.id,
+        status: assinatura.status,
+        liberado,
+        pagamento_informado: !!assinatura.pagamento_informado,
+        confirmacao_automatica_disponivel: automatica,
+        login: liberado ? normalizarLogin(assinatura.login) : null,
+        slug: liberado ? assinatura.slug : null,
+        link_chat: liberado ? '/?b=' + assinatura.slug : null,
+        mensagem: mensagens[assinatura.status] || mensagens.pendente,
+      });
+    }
+
     // Assinar/contratar (novo usuário) e renovar funcionam mesmo bloqueado.
     // Nova assinatura nasce PENDENTE: login/barbearia só são criados após
-    // o ADM confirmar o pagamento no Painel ADM.
+    // confirmação segura do pagamento (webhook do provedor) ou, no Pix
+    // manual sem webhook, após o ADM confirmar o comprovante.
     if (d.acao === 'assinar_pix') {
       const nomeBarbearia = String(d.nome_barbearia || '').trim().slice(0, 80);
       const nomeMaster = String(d.nome_master || '').trim().slice(0, 80);
@@ -123,10 +167,15 @@ module.exports = async (req, res) => {
         const limiteP = [1, 3, 5].includes(Number(meuPendente.limite_barbeiros)) ? Number(meuPendente.limite_barbeiros) : 1;
         const planoP = meuPendente.plano === 'anual' ? 'anual' : 'mensal';
         const valorP = Number(meuPendente.valor || (cfg.faixas[limiteP] || cfg.faixas[1])[planoP]);
+        const referenciaP = meuPendente.referencia_pagamento || referenciaPagamento(meuPendente.id);
+        const automaticaP = confirmacaoAutomaticaDisponivel();
         const msgP = `Olá! Quero assinar o plano ${planoP} (até ${limiteP} barbeiro${limiteP > 1 ? 's' : ''}) por R$ ${valorP.toFixed(2).replace('.', ',')}.\nBarbearia: ${meuPendente.nome_barbearia}\nNome: ${meuPendente.nome_master}\nLogin: ${meuPendente.login}\nPedido: ${meuPendente.id}\nSegue o comprovante do Pix.`;
-        return json(res, 200, { ok: true, pendente: true, assinatura_id: meuPendente.id, valor: valorP, limite_barbeiros: limiteP, plano: planoP,
-          pix: cfg.pix, payload: pixPayload(cfg.pix, valorP),
-          mensagem: 'Seu cadastro já está pendente aguardando pagamento/confirmação do ADM. Pague o Pix abaixo e envie o comprovante no WhatsApp — só depois da confirmação seu login e senha são liberados.',
+        return json(res, 200, { ok: true, pendente: true, status: 'pendente', assinatura_id: meuPendente.id, valor: valorP, limite_barbeiros: limiteP, plano: planoP,
+          referencia_pagamento: referenciaP, confirmacao_automatica_disponivel: automaticaP,
+          pix: cfg.pix, payload: pixPayload(cfg.pix, valorP, 'KAUAN', 'JAU', referenciaP),
+          mensagem: automaticaP
+            ? 'Seu cadastro está aguardando pagamento. Pague o Pix abaixo: assim que o provedor confirmar, seu login é liberado automaticamente, sem esperar o ADM.'
+            : 'Seu cadastro já está pendente aguardando pagamento. Pague o Pix abaixo e envie o comprovante no WhatsApp — o Pix manual atual não confirma sozinho, então só depois da verificação seu login e senha são liberados.',
           link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msgP) });
       }
       if (!meuPendente && pendentes.some(x => normalizarLogin(x.login) === login))
@@ -168,14 +217,21 @@ module.exports = async (req, res) => {
       }
       const valor = (cfg.faixas[limite] || cfg.faixas[1])[plano];
       const id = crypto.randomUUID();
+      const referencia = referenciaPagamento(id);
+      const automatica = confirmacaoAutomaticaDisponivel();
       const pendente = { id, status: 'pendente', nome_barbearia: nomeBarbearia, slug, nome_master: nomeMaster,
         login, senha_hash: hash(senha), whatsapp: whats, limite_barbeiros: limite, plano, valor,
+        referencia_pagamento: referencia, pagamento_status: 'aguardando',
+        confirmacao_automatica_disponivel: automatica,
         criado_em: new Date().toISOString() };
       await salvarConfigChave('assinatura:' + id, pendente);
       const msg = `Olá! Quero assinar o plano ${plano} (até ${limite} barbeiro${limite > 1 ? 's' : ''}) por R$ ${Number(valor).toFixed(2).replace('.', ',')}.\nBarbearia: ${nomeBarbearia}\nNome: ${nomeMaster}\nLogin: ${login}\nPedido: ${id}\nSegue o comprovante do Pix.`;
-      return json(res, 201, { ok: true, assinatura_id: id, valor, limite_barbeiros: limite, plano,
-        pix: cfg.pix, payload: pixPayload(cfg.pix, valor),
-        mensagem: 'Cadastro pendente criado. Pague o Pix e envie o comprovante no WhatsApp. Só depois do pagamento confirmado pelo ADM seu login e senha são liberados e a barbearia é criada — antes disso não entra no painel.',
+      return json(res, 201, { ok: true, pendente: true, status: 'pendente', assinatura_id: id, valor, limite_barbeiros: limite, plano,
+        referencia_pagamento: referencia, confirmacao_automatica_disponivel: automatica,
+        pix: cfg.pix, payload: pixPayload(cfg.pix, valor, 'KAUAN', 'JAU', referencia),
+        mensagem: automatica
+          ? 'Cadastro criado. Pague o Pix abaixo: assim que o provedor confirmar o pagamento, seu login é liberado automaticamente, sem esperar o ADM.'
+          : 'Cadastro pendente criado. Pague o Pix e envie o comprovante no WhatsApp. O Pix manual atual não confirma sozinho: só depois da verificação do pagamento seu login e senha são liberados — antes disso não entra no painel.',
         link_whatsapp_comprovante: 'https://wa.me/' + cfg.whatsapp_renovacao + '?text=' + encodeURIComponent(msg) });
     }
     if (d.acao === 'pix') {

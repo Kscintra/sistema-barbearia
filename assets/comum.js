@@ -438,9 +438,16 @@ function codigoVitalicioHtml(nomePadrao, funcaoAplicar){
 }
 function pixHtml(d){
   const whats = d.link_whatsapp_comprovante ? `<p><a class="btn-whats" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_comprovante)}">💬 Enviar comprovante no WhatsApp</a></p>` : '';
+  const cadastro = d.assinatura_id ? `<div class="linha" style="margin-top:10px">
+      <button type="button" onclick="jaPagueiCadastro(this)">Já paguei</button>
+      <button type="button" class="alt" onclick="verificarCadastro(this)">Verificar confirmação</button>
+    </div>
+    <p class="mut">${d.confirmacao_automatica_disponivel
+      ? 'Assim que o provedor confirmar o pagamento, o login é liberado automaticamente aqui.'
+      : '“Já paguei” só avisa e verifica: com o Pix manual atual, o login só libera após a verificação do comprovante.'}</p>` : '';
   return `<div class="item" style="text-align:center"><b>Pagar ${money(d.valor)} com Pix</b>
-    <p class="mut">Plano ${esc(d.plano)} · até ${esc(d.limite_barbeiros)} barbeiro(s)<br>Chave: ${esc(d.pix)}</p>
+    <p class="mut">Plano ${esc(d.plano)} · até ${esc(d.limite_barbeiros)} barbeiro(s)<br>Chave: ${esc(d.pix)}${d.referencia_pagamento ? '<br>Referência: ' + esc(d.referencia_pagamento) : ''}</p>
     <img alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
     <textarea readonly rows="3">${esc(d.payload)}</textarea>
-    <button onclick="copiar(this.previousElementSibling.value,this)">Copiar código Pix</button>${whats}</div>`;
+    <button onclick="copiar(this.previousElementSibling.value,this)">Copiar código Pix</button>${whats}${cadastro}</div>`;
 }

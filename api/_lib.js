@@ -166,12 +166,22 @@ async function config() {
   return cfg;
 }
 
-// Pix copia e cola (BR Code / EMV) com CRC16
-function pixPayload(chave, valor, nome = 'KAUAN', cidade = 'JAU') {
+// A confirmação automática só existe quando um provedor/adaptador de
+// pagamento estiver ligado ao webhook assinado. A chave Pix estática, sozinha,
+// não avisa o servidor que alguém pagou.
+function confirmacaoAutomaticaDisponivel() {
+  const segredo = process.env.PAGAMENTO_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET || '';
+  return String(segredo).length >= 16;
+}
+
+// Pix copia e cola (BR Code / EMV) com CRC16. O txid/referência identifica
+// o pedido para conciliação/webhook; ele não confirma pagamento por si só.
+function pixPayload(chave, valor, nome = 'KAUAN', cidade = 'JAU', txid = '***') {
   const f = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const referencia = String(txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***';
   let p = f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', chave)) + f('52', '0000') + f('53', '986');
   if (valor) p += f('54', Number(valor).toFixed(2));
-  p += f('58', 'BR') + f('59', nome.slice(0, 25)) + f('60', cidade.slice(0, 15)) + f('62', f('05', '***')) + '6304';
+  p += f('58', 'BR') + f('59', nome.slice(0, 25)) + f('60', cidade.slice(0, 15)) + f('62', f('05', referencia)) + '6304';
   let crc = 0xffff;
   for (const c of p) { crc ^= c.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1); crc &= 0xffff; }
   return p + crc.toString(16).toUpperCase().padStart(4, '0');
@@ -316,4 +326,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

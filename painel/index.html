@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-6">
-<link rel="preload" href="/assets/comum.js?v=20261216-6" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-7">
+<link rel="preload" href="/assets/comum.js?v=20261216-7" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-6"></script>
+<script src="/assets/comum.js?v=20261216-7"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -741,7 +741,7 @@ async function mostrarCadastro(ev) {
   area.innerHTML = `<h3>Cadastrar-se</h3>
     <p class="mut"><b>1.</b> Preencha seus dados e escolha o login e a senha.<br>
     <b>2.</b> Escolha o plano: até 1, 3 ou 5 barbeiros, mensal ou anual.<br>
-    <b>3.</b> Sem código, pague no Pix e envie o comprovante no WhatsApp; só depois do pagamento confirmado pelo ADM o seu <b>login e senha são liberados</b>.<br>
+    <b>3.</b> Sem código, pague no Pix. Se a confirmação automática estiver ligada, o <b>login é liberado direto</b> assim que o provedor confirmar; no Pix manual, envie o comprovante no WhatsApp e aguarde a verificação.<br>
     <b>4.</b> Se o dono te passou um <b>código de ativação vitalício</b>, preencha o campo <b>Código</b> e toque em <b>Criar</b>: se o código for válido, o login é criado e liberado na hora, <b>sem Pix</b> e sem vencimento; se não for, aparece <b>Código inválido</b> e nada é criado.</p>
     <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
     <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
@@ -793,9 +793,63 @@ async function enviarCadastro(limite, plano, btn, comCodigo) {
       <p class="mut">Cadastro vitalício liberado. Entre acima com o login <b>${esc(d.login)}</b> e a senha cadastrada.<br>Link do cliente: ${esc(location.origin + d.link_chat)}</p></div>`;
     $('l-login').value = d.login; lembrarUsuario(d.login);
   } else {
+    window._cadastroPendente = {
+      assinatura_id: d.assinatura_id,
+      login: $('a-login').value,
+      whatsapp: $('a-whats').value,
+    };
     $('cadastro-pix-area').innerHTML = pixHtml(d);
+    iniciarVerificacaoCadastro();
   }
   $('cadastro-pix-area').scrollIntoView({ behavior: 'smooth' });
+}
+let _cadastroPoll = null;
+function pararVerificacaoCadastro() {
+  if (_cadastroPoll) clearInterval(_cadastroPoll);
+  _cadastroPoll = null;
+}
+function iniciarVerificacaoCadastro() {
+  pararVerificacaoCadastro();
+  let tentativas = 0;
+  _cadastroPoll = setInterval(async () => {
+    tentativas++;
+    if (tentativas > 120 || !window._cadastroPendente || !$('cadastro-pix-area')) {
+      return pararVerificacaoCadastro();
+    }
+    await consultarStatusCadastro('status_assinatura', null, true);
+  }, 5000);
+}
+async function consultarStatusCadastro(acao, btn, silencioso) {
+  const pendente = window._cadastroPendente;
+  if (!pendente) return;
+  const restaurar = btn ? botaoOcupado(btn, acao === 'ja_paguei' ? 'Verificando…' : 'Consultando…') : null;
+  const [r, d] = await api('/api/publico', { acao, ...pendente });
+  if (restaurar) restaurar(acao === 'ja_paguei' ? 'Já paguei' : 'Verificar confirmação');
+  if (!r.ok) {
+    if (!silencioso) aviso($('cadastro-msg'), d.erro || 'Não consegui verificar agora.');
+    return;
+  }
+  if (d.liberado) {
+    pararVerificacaoCadastro();
+    aviso($('cadastro-msg'), d.mensagem, 'ok');
+    $('cadastro-pix-area').innerHTML = `<div class="item" style="text-align:center"><b>✅ Login liberado!</b>
+      <p class="mut">Pagamento confirmado. Entre acima com o login <b>${esc(d.login)}</b> e a senha cadastrada.<br>Link do cliente: ${esc(location.origin + d.link_chat)}</p></div>`;
+    $('l-login').value = d.login; lembrarUsuario(d.login);
+    window._cadastroPendente = null;
+    return;
+  }
+  if (d.status === 'recusada') pararVerificacaoCadastro();
+  if (!silencioso || d.status === 'processando_pagamento') {
+    aviso($('cadastro-msg'), d.mensagem, d.status === 'processando_pagamento' ? 'ok' : undefined);
+  }
+}
+async function jaPagueiCadastro(btn) {
+  // Só avisa/verifica. Quem libera é a confirmação segura do provedor
+  // (webhook) ou, no Pix manual, a verificação do ADM.
+  return consultarStatusCadastro('ja_paguei', btn, false);
+}
+async function verificarCadastro(btn) {
+  return consultarStatusCadastro('status_assinatura', btn, false);
 }
 function abaPlanos(){
   const b=D.barbearia, ativos=D.barbeiros.filter(x=>x.ativo).length;

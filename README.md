@@ -48,7 +48,8 @@ preto/dourado/branco, responsivo para celular.
   lista de logins com troca de senha, faixas/Pix editáveis.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
-  `api/dono.js`, `api/_lib.js` — APIs usando só env do servidor.
+  `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,
+  `api/_lib.js` — APIs usando só env do servidor.
 - `seed.sql` — Bruno Prado, serviços/preços reais, master e dono iniciais.
 - `migration.sql` — rode no Supabase depois do schema: curtidas
   (`post_likes`), recuperação de senha (`password_resets`), configurações
@@ -94,6 +95,10 @@ preto/dourado/branco, responsivo para celular.
 - `SUPABASE_URL` — Project URL do Supabase (sistema-barbearia)
 - `SUPABASE_SERVICE_ROLE_KEY` — service_role (só no servidor, nunca no navegador/GitHub)
 - `SESSION_SECRET` — texto longo aleatório para assinar sessões
+- `PAGAMENTO_WEBHOOK_SECRET` — opcional, só quando houver provedor/adaptador
+  de pagamento ligado: segredo longo (mín. 16 caracteres) para assinar o
+  webhook de confirmação. Sem provedor, não preencha achando que isso liga o
+  banco: segredo sozinho não confirma Pix nenhum.
 
 ## Para publicar (deploy é decisão do Kauan)
 1. Rodar `migration.sql` no SQL Editor do Supabase (e `seed.sql` se ainda não rodou).
@@ -108,20 +113,45 @@ barbearia, nome, WhatsApp, login e senha (com confirmação), escolhe faixa
 1/3/5 e mensal/anual e pode preencher o campo opcional **código de
 ativação vitalício** (só códigos gerados pelo dono no Painel ADM). Ao
 colocar o código, aparece a opção **Criar** no cadastro. Sem código, paga
-o Pix (QR/copia e cola) e envia o comprovante no WhatsApp. Tocando em
+o Pix (QR/copia e cola): com provedor/webhook ligado, a confirmação libera o
+login direto; no Pix manual atual, envia o comprovante no WhatsApp para
+verificação. Tocando em
 Criar com código válido, o servidor cria a barbearia já ativa como
 `vitalicio` na faixa escolhida, o **login é criado** e liberado na hora,
 consome o código e não gera Pix nem espera confirmação do ADM (inclusive
 se já havia cadastro pendente do mesmo login/WhatsApp). Código
 inválido/revogado/já usado mostra **“Código inválido”** e não cria login,
 barbearia nem cadastro pendente, nem consome código. O cadastro nasce pendente em `configuracoes` (`assinatura:<id>`,
-senha só em hash): nenhuma barbearia/login é criado e ele não entra no
-painel antes do pagamento. Repetir o cadastro com mesmo login/WhatsApp
-devolve o mesmo pedido pendente/Pix, sem duplicar. Só no Painel ADM >
-Planos > Assinaturas pendentes, ao confirmar o pagamento, a barbearia ativa
-é criada com o nome escolhido, login master liberado, barbeiro, serviços
-padrão e pagamento registrado (duplicidade é conferida antes e falha no
-meio não deixa conta parcial). Renovar fica no painel do master (aba Planos
+senha só em hash, referência/txid do Pix derivada do pedido): nenhuma
+barbearia/login é criado e ele não entra no painel antes da confirmação
+segura do pagamento. Repetir o cadastro com mesmo login/WhatsApp devolve o
+mesmo pedido pendente/Pix, sem duplicar. Depois de pagar, a tela verifica o
+status sozinha a cada 5s e também tem **“Já paguei”** e **“Verificar
+confirmação”**; o “Já paguei” só registra o aviso do usuário e consulta o
+estado — **não libera login sem verificação segura**.
+
+**Confirmação automática (estrutura pronta, provedor ainda não ligado):**
+`POST /api/pagamento-webhook` recebe a confirmação de um provedor/adaptador
+de pagamento e libera o login direto, sem aprovação manual do ADM. O webhook
+exige header `x-pagamento-assinatura: sha256=<HMAC-SHA256 do corpo bruto>`
+com `PAGAMENTO_WEBHOOK_SECRET`, status pago (`paid`/`approved`/`confirmed`/
+`payment.paid` etc.), `assinatura_id`, `pagamento_id`, valor exato do
+cadastro e moeda BRL. A liberação é idempotente e tem trava de estado
+(`pendente` → `processando_pagamento` → `aprovada`), então webhook repetido
+ou ADM clicando ao mesmo tempo não cria duas contas; origem, provedor,
+pagamento/evento e valor confirmado ficam registrados no pedido.
+
+**Limite atual:** o Pix de hoje é manual, com chave estática — o banco não
+avisa este servidor quando alguém paga, então **não existe confirmação
+automática só com a chave Pix**. Enquanto nenhum provedor/adaptador estiver
+ligado ao webhook acima, o fluxo seguro continua sendo: usuário paga, envia
+o comprovante no WhatsApp e o ADM confirma em Painel ADM > Planos >
+Assinaturas pendentes (a mesma função de liberação do webhook). Para ligar a
+automação de verdade, contratar/configurar um provedor Pix/PSP (ou adaptador
+do banco) que crie a cobrança vinculada ao `assinatura_id`/referência e
+envie o webhook assinado no formato documentado em
+`api/pagamento-webhook.js`; só então definir `PAGAMENTO_WEBHOOK_SECRET` na
+Vercel. Renovar fica no painel do master (aba Planos
 e tela de bloqueio do painel). No Painel ADM > Vitalícios, os códigos ficam
 separados em **Disponíveis**, **Usados** e **Revogados**: dá para gerar mais
 códigos de uma vez (1, 5, 10 ou 20) e **excluir um código disponível**
