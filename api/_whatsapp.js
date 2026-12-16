@@ -98,8 +98,8 @@ function statusWhatsAppApi(cfgBruta, { detalhado = false } = {}) {
     mensagem: !segredoCriptografia()
       ? 'Servidor sem segredo de criptografia configurado.'
       : configurado
-        ? (cfg.ativo ? 'API oficial ativa: confirmação automática ao agendar.' : 'API oficial configurada, mas desativada. Fallback wa.me ativo.')
-        : 'API oficial não configurada. Fallback wa.me ativo.',
+        ? (cfg.ativo ? 'API oficial ativa: confirmação automática ao agendar.' : 'API oficial configurada, mas desativada. As mensagens serão geradas para envio pelo WhatsApp.')
+        : 'API oficial não configurada. As mensagens serão geradas para envio pelo WhatsApp.',
   };
   if (detalhado) {
     status.phone_number_id = cfg.phone_number_id;

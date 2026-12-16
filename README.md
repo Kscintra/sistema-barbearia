@@ -82,7 +82,7 @@ preto/dourado/branco, responsivo para celular.
   (duração do serviço considerada). Sem a API oficial ativa, as mensagens
   são links wa.me prontos; com ela configurada/ativada por barbearia, a
   confirmação ao agendar sai automática pelo WhatsApp Business cadastrado
-  (fallback wa.me se não configurada ou se a Meta recusar/falhar).
+  (se não configurada ou se a Meta recusar/falhar, a mensagem pronta continua disponível).
 - WhatsApp Business por barbearia (painel do barbeiro/master, aba WhatsApp;
   só o master altera): número cadastrado e mensagens editáveis de
   boas-vindas, confirmação, lembrete e cancelamento, com sugestões prontas,
@@ -191,7 +191,7 @@ gerado sem querer; código usado/revogado não é apagado, fica no histórico
 ## WhatsApp Business API oficial (Meta) — passo a passo por barbearia
 A ligação é **por barbearia/assinante**: cada master usa o próprio número,
 Phone Number ID, token e template. Sem preencher/ativar, nada muda: o
-cliente continua recebendo os links prontos `wa.me` (fallback).
+cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
 
 1. **Conta e portfólio:** entre no Meta Business Suite com a conta da
    barbearia, confirme os dados da empresa e, se a Meta pedir, conclua a
@@ -234,7 +234,7 @@ cliente continua recebendo os links prontos `wa.me` (fallback).
    tela. Depois faça um agendamento de teste pelo link do cliente: ele
    deve ver “Confirmação enviada automaticamente para o seu WhatsApp”.
 8. **Se falhar:** o agendamento continua confirmado e os links `wa.me`
-   aparecem como fallback. Confira no status o último erro e revise:
+   continuam disponíveis. Confira no status o último erro e revise:
    token expirado/sem permissão, Phone Number ID de outra WABA, template
    não aprovado, nome/idioma/parâmetros diferentes do template, número de
    destino sem DDI/DDD, limite/qualidade da conta ou cobrança da Meta.

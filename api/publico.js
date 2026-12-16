@@ -339,13 +339,13 @@ module.exports = async (req, res) => {
       const msgBarbearia = `Novo agendamento confirmado na ${b.nome}!\nCliente: ${d.nome} (${whatsappCanonico(d.whatsapp)})\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}`;
       // Confirmação automática pela API oficial da Meta, se esta barbearia
       // configurou/ativou. Falha ou falta de configuração nunca desfaz o
-      // agendamento: os links wa.me abaixo continuam como fallback.
-      let whatsappAutomatico = { tentado: false, enviado: false, fallback: true, mensagem: 'API oficial não configurada. Fallback wa.me ativo.' };
+      // agendamento: os links wa.me abaixo continuam disponíveis.
+      let whatsappAutomatico = { tentado: false, enviado: false, fallback: true, mensagem: 'API oficial não configurada. A mensagem será gerada para envio pelo WhatsApp.' };
       try {
         const cfgApi = await carregarConfigWhatsAppApi(b.id);
         whatsappAutomatico = await enviarWhatsAppApi(cfgApi, d.whatsapp, varsMsg, msgCliente);
         if (whatsappAutomatico.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio', whatsappAutomatico);
-      } catch { /* fallback wa.me abaixo */ }
+      } catch { /* links wa.me abaixo */ }
       return json(res, 201, {
         ok: true, agendamento: rows[0], mensagem_whatsapp: msgCliente,
         whatsapp_automatico: whatsappAutomatico,

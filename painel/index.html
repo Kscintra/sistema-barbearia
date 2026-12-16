@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-11">
-<link rel="preload" href="/assets/comum.js?v=20261216-11" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-12">
+<link rel="preload" href="/assets/comum.js?v=20261216-12" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-11"></script>
+<script src="/assets/comum.js?v=20261216-12"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -747,7 +747,8 @@ async function socialAdmin(operacao, id, valor, texto, postId) {
    As mensagens viram links wa.me prontos (confirmação, cancelamento,
    lembrete na agenda e boas-vindas no chat). Com a API oficial da Meta
    configurada/ativada abaixo, a confirmação ao agendar sai automática
-   pelo número Business; sem ela, continua o fallback wa.me. O token é
+   pelo número Business; sem ela, o sistema gera a mensagem pronta
+   para enviar pelo WhatsApp. O token é
    enviado só ao servidor, fica criptografado e nunca volta para a tela. */
 const WHATS_TIPOS = [
   ['boas_vindas', 'Boas-vindas', 'Aparece quando o cliente abre o chat de agendamento.'],
@@ -851,12 +852,14 @@ function abaWhatsApp() {
     <input id="whats-api-parametros" value="${esc((cfg.api.template_parametros || ['nome','servico','data','hora','barbearia','barbeiro']).join(', '))}" placeholder="nome, servico, data, hora, barbearia, barbeiro" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
     ${podeEditar ? `<label>WhatsApp para receber o teste</label>
     <input id="whats-api-destino-teste" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
-    <div class="linha"><button type="button" class="alt" id="whats-api-testar" onclick="testarWhatsAppApi()">Enviar teste pela API</button>
-    <button type="button" class="alt" id="whats-api-atualizar" onclick="atualizarStatusWhatsAppApi()">Atualizar status</button></div>` : ''}
+    <div class="whats-acoes">
+      <button type="button" class="alt" id="whats-api-testar" onclick="testarWhatsAppApi()">Enviar teste pela API</button>
+      <button type="button" class="alt" id="whats-api-atualizar" onclick="atualizarStatusWhatsAppApi()">Atualizar status</button>
+    </div>` : ''}
     <div id="whats-msg"></div>
-    ${podeEditar ? `<button id="whats-salvar" style="width:100%" onclick="salvarWhatsAppBusiness()">Salvar WhatsApp Business</button>
-    <p class="mut">Depois de salvar, toque para testar: <a id="whats-testar" target="_blank" rel="noopener" href="#">abrir conversa no número cadastrado</a>.</p>` : ''}
-    <p class="mut">Sem a API oficial ativa, as mensagens saem como links prontos do WhatsApp (fallback).</p>
+    ${podeEditar ? `<button class="whats-salvar" id="whats-salvar" onclick="salvarWhatsAppBusiness()">Salvar WhatsApp Business</button>
+    <p class="mut whats-ajuda">Depois de salvar, confira o número: <a id="whats-testar" target="_blank" rel="noopener" href="#">abrir conversa no número cadastrado</a>.</p>` : ''}
+    <p class="mut whats-ajuda">Sem a API oficial ativa, o sistema gera uma mensagem pronta para enviar pelo WhatsApp.</p>
   </section>`;
   WHATS_TIPOS.forEach(([tipo]) => atualizarPreviaWhats(tipo));
   atualizarTesteWhats();
@@ -894,7 +897,7 @@ function inserirVariavelWhats(variavel) {
 }
 function statusWhatsApiTexto(api) {
   api = api || {};
-  let texto = api.mensagem || 'API oficial não configurada. Fallback wa.me ativo.';
+  let texto = api.mensagem || 'API oficial não configurada. As mensagens serão geradas para envio pelo WhatsApp.';
   if (api.ultimo_teste) texto += ' Último teste: ' + (api.ultimo_teste.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_teste.mensagem || '');
   if (api.ultimo_envio) texto += ' Último envio automático: ' + (api.ultimo_envio.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_envio.mensagem || '');
   return texto;
