@@ -28,8 +28,8 @@ preto/dourado/branco, responsivo para celular.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
   e só quando houver. A logo de cada barbearia (upload comprimido no
-  celular em Minha barbearia, com prévia e remover; ADM também vê/troca/
-  remove a logo de cada sistema em Sistemas) aparece no círculo do topo
+  celular em Minha barbearia no painel do barbeiro/master, com prévia e
+  remover — sem opção de logo no Painel ADM) aparece no círculo do topo
   do chat e do painel no lugar da tesoura/iniciais; sem logo, volta o
   ícone padrão. Fica em `configuracoes` no perfil da barbearia, sem
   migration nova.
@@ -48,8 +48,7 @@ preto/dourado/branco, responsivo para celular.
   pelo telefone.
 - `dono/index.html` — Painel ADM separado em `/dono/`: dashboard de
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
-  PDF só de faturamento), sistemas ativos/bloqueados com filtro e logo de cada sistema
-  (ver/trocar/remover), renovar
+  PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
   mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
   lista de logins com troca de senha, faixas/Pix editáveis.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.

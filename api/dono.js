@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, salvarPerfilBarbearia, logoValida, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
 const { aprovarAssinatura, ErroAssinatura, trocarEstadoAssinatura } = require('./_assinatura');
 
 module.exports = async (req, res) => {
@@ -15,14 +15,7 @@ module.exports = async (req, res) => {
         sb('codigos_vitalicios?select=*&order=criado_em.desc'),
         sb('barbeiros?select=id,barbearia_id,ativo'),
       ]);
-      let resets = [], assinaturas = [], logos = {};
-      try {
-        const perfis = await sb('configuracoes?chave=like.barbearia:*:perfil&select=chave,valor');
-        (perfis || []).forEach(r => {
-          const m = String(r.chave).match(/^barbearia:(.+):perfil$/);
-          if (m && r.valor && logoValida(r.valor.logo_url)) logos[m[1]] = r.valor.logo_url;
-        });
-      } catch {}
+      let resets = [], assinaturas = [];
       try {
         const rows = await sb('configuracoes?chave=like.assinatura:*&select=chave,valor');
         assinaturas = (rows || []).map(r => r.valor).filter(x => x && ['pendente', 'processando_pagamento'].includes(x.status))
@@ -44,7 +37,7 @@ module.exports = async (req, res) => {
       }, 0);
       return json(res, 200, {
         barbearias: barbearias.map(b => ({
-          ...b, logo_url: logos[b.id] || '', ativo: planoAtivo(b), dias_restantes: diasRestantes(b),
+          ...b, ativo: planoAtivo(b), dias_restantes: diasRestantes(b),
           total_barbeiros: barbeiros.filter(x => x.barbearia_id === b.id && x.ativo).length,
         })),
         usuarios, pagamentos, codigos, resets, assinaturas, faixas: cfg.faixas, pix: cfg.pix, whatsapp_renovacao: cfg.whatsapp_renovacao,
@@ -65,15 +58,6 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
     const d = req.body || {};
 
-    if (d.acao === 'salvar_logo_barbearia') {
-      if (!uuidOk(d.barbearia_id)) return json(res, 400, { erro: 'Sistema inválido' });
-      const logo = logoValida(d.logo_url);
-      if (logo === null) return json(res, 400, { erro: 'Logo inválida ou muito grande. Envie uma foto menor (PNG/JPG/WebP).' });
-      const b = (await sb('barbearias?id=eq.' + d.barbearia_id + '&select=id,nome'))[0];
-      if (!b) return json(res, 404, { erro: 'Sistema não encontrado' });
-      await salvarPerfilBarbearia(b.id, { logo_url: logo });
-      return json(res, 200, { ok: true, mensagem: logo ? 'Logo de ' + b.nome + ' atualizada.' : 'Logo de ' + b.nome + ' removida.' });
-    }
     if (d.acao === 'renovar') {
       const b = (await sb('barbearias?id=eq.' + d.barbearia_id + '&select=*'))[0];
       if (!b) return json(res, 404, { erro: 'Sistema não encontrado' });
