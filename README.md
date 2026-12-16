@@ -67,10 +67,11 @@ preto/dourado/branco, responsivo para celular.
   link separado `/painel/`, por quem tem plano.
   Login do master (único no plano 1, com equipe nos planos 3/5), dos
   barbeiros e do dono, com plano ativo.
-  No painel, o usuário fica salvo no celular e já vem preenchido no próximo
-  acesso (caixa "Deixar meu usuário salvo neste celular"; só o login, nunca a
-  senha em texto puro) e a sessão persistente é o token assinado. "Sair" limpa
-  a sessão; "Esquecer usuário salvo" apaga o login lembrado.
+  O link do painel sempre abre na página de login e senha — não entra direto
+  por sessão salva. O usuário pode ficar salvo no celular e já vem preenchido
+  (caixa "Deixar meu usuário salvo neste celular"; só o login, nunca a senha);
+  o token fica só na memória da aba depois de entrar. "Esquecer usuário
+  salvo" apaga o login lembrado.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Mensagens são links wa.me prontos;
   envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.

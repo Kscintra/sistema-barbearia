@@ -21,9 +21,11 @@
 </main>
 <script src="/assets/comum.js?v=20261216-2"></script>
 <script>
-let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
-// Usuário lembrado neste celular (só o login, nunca a senha). A sessão
-// continua sendo o token assinado salvo em 'tok' (validade no servidor).
+let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
+// O link do painel sempre abre na página de login e senha: nenhuma sessão
+// salva entra direto. O token fica só na memória desta aba, depois de entrar.
+// Usuário lembrado neste celular (só o login, nunca a senha) pode vir preenchido.
+storeRemove('tok');
 const usuarioSalvo = () => (storeGet('painelUsuario') || '').trim();
 function lembrarUsuario(login, lembrar) {
   const u = String(login || '').trim();
@@ -31,13 +33,6 @@ function lembrarUsuario(login, lembrar) {
   if (lembrar && u) storeSet('painelUsuario', u); else storeRemove('painelUsuario');
 }
 const querLembrarUsuario = () => storeGet('painelLembrarUsuario') !== '0';
-function sessaoExpirada(t) {
-  try {
-    const p = JSON.parse(atob(String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/')));
-    return !p.exp || p.exp < Date.now();
-  } catch { return true; }
-}
-if (tok && sessaoExpirada(tok)) { tok = ''; storeRemove('tok'); }
 const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const master = () => D && D.usuario.papel === 'master';
 const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3;
@@ -140,9 +135,10 @@ async function entrar() {
   const [r, d] = await api('/api/auth', { login: loginDigitado, senha: $('l-senha').value });
   if (!r.ok) return aviso($('l-msg'), d.erro);
   if (d.usuario.papel === 'dono') { storeSet('donoTok', d.token); location.href = '/dono/'; return; }
-  // Salva só o usuário (nunca a senha); a sessão fica no token assinado.
+  // Salva só o usuário (nunca a senha). O token não é salvo: ao reabrir ou
+  // recarregar o link do painel, volta para a página de login e senha.
   lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado, lembrar);
-  tok = d.token; storeSet('tok', tok); cacheLimpar('painel'); D = null; socialCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
+  tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; socialCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
