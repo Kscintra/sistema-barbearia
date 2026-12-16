@@ -2,25 +2,25 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bruno Prado Barbearia — Agendamento</title>
+<title>Agendamento — Barbearia</title>
 <style>body{margin:0;background:#0b0b0b;color:#fff;font-family:system-ui,sans-serif}.topo{position:sticky;top:0;background:#111;padding:12px 16px;display:flex;gap:12px;align-items:center}main{max-width:560px;margin:0 auto;padding:14px 14px 96px}.card{background:#171717;border:1px solid #2c2c2c;border-radius:16px;padding:16px;margin:12px 0}.bolha{max-width:86%;padding:11px 14px;border-radius:16px;background:#1f2c34}.barra{position:fixed;left:0;right:0;bottom:0;background:#111;display:flex;justify-content:space-around;padding:8px}</style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-1">
-<link rel="preload" href="/assets/comum.js?v=20261216-1" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-2">
+<link rel="preload" href="/assets/comum.js?v=20261216-2" as="script">
 </head>
 <body>
 <header class="topo topo-muse">
   <div class="logo-tesoura">✂</div>
-  <div><h1 id="nome-barbearia">Bruno Prado Barbearia</h1><div class="sub" id="sub-barbearia">Jaú/SP</div></div>
+  <div><h1 id="nome-barbearia">Barbearia</h1><div class="sub" id="sub-barbearia" style="display:none"></div></div>
 </header>
 <main>
   <div id="banner"></div>
-  <div id="conteudo"><div class="chat"><div class="bolha bot">Olá! Bem-vindo à Bruno Prado Barbearia. Como posso ajudar?</div><div class="card mut" id="carregando">Carregando…</div></div></div>
+  <div id="conteudo"><div class="chat"><div class="bolha bot">Olá! Bem-vindo. Como posso ajudar?</div><div class="card mut" id="carregando">Carregando…</div></div></div>
 </main>
 <nav class="barra" id="barra">
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
 </nav>
-<script src="/assets/comum.js?v=20261216-1"></script>
+<script src="/assets/comum.js?v=20261216-2"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
@@ -64,12 +64,16 @@ async function carregar(forcar) {
   } finally { carregando = false; }
 }
 function aplicarDados() {
-  S.barbearia = S.barbearia || { nome: 'Bruno Prado Barbearia' };
+  S.barbearia = S.barbearia || { nome: 'Barbearia' };
   S.servicos = S.servicos || []; S.barbeiros = S.barbeiros || [];
   S.horarios = S.horarios || []; S.barbeiro_servicos = S.barbeiro_servicos || [];
   S.ocupados = S.ocupados || []; S.horario_padrao = S.horario_padrao || {};
+  // Topo sempre com o nome desta barbearia (do slug/link), sem cidade fixa:
+  // embaixo só o @instagram, e só quando houver.
   $('nome-barbearia').textContent = S.barbearia.nome;
-  $('sub-barbearia').textContent = 'Jaú/SP' + (S.barbearia.instagram ? ' · @' + S.barbearia.instagram : '');
+  const subBarbearia = $('sub-barbearia');
+  subBarbearia.textContent = S.barbearia.instagram ? '@' + S.barbearia.instagram : '';
+  subBarbearia.style.display = S.barbearia.instagram ? '' : 'none';
   document.title = S.barbearia.nome + ' — Agendamento';
   $('banner').innerHTML = '';
   if (!S.ativo) return telaIndisponivel();

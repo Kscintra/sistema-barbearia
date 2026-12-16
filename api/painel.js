@@ -15,7 +15,7 @@ module.exports = async (req, res) => {
     if (!planoAtivo(b)) {
       const cfg = await config().catch(() => ({}));
       return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true,
-        barbearia: { nome: b.nome, slug: b.slug, plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
+        barbearia: { nome: b.nome, slug: b.slug, instagram: (await perfilBarbearia(b).catch(() => ({}))).instagram || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
         faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
     }
     const master = ehMaster(u); // master único (faixa 1) ou com equipe (3/5)

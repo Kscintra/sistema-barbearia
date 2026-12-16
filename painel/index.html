@@ -2,13 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Painel — Bruno Prado Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-1">
-<link rel="preload" href="/assets/comum.js?v=20261216-1" as="script">
+<title>Painel da Barbearia</title>
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-2">
+<link rel="preload" href="/assets/comum.js?v=20261216-2" as="script">
 </head>
 <body>
 <header class="topo">
-  <div class="avatar" id="avatar">BP</div>
+  <div class="avatar" id="avatar">✂</div>
   <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
   <div class="acoes">
     <a class="btn alt" id="btn-chat" href="/">Chat</a>
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-1"></script>
+<script src="/assets/comum.js?v=20261216-2"></script>
 <script>
 let tok = storeGet('tok') || '', D = null, aba = 'agenda', slugBloqueado = '';
 // Usuário lembrado neste celular (só o login, nunca a senha). A sessão
@@ -44,6 +44,14 @@ const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3
 const masterUnico = () => master() && Number(D.barbearia.limite_barbeiros) < 3;
 const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
+// Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
+function atualizarTopoPainel(barbearia, subtitulo) {
+  const nome = (barbearia && barbearia.nome) || 'Barbearia';
+  $('titulo').textContent = 'Painel · ' + nome;
+  document.title = 'Painel — ' + nome;
+  $('avatar').textContent = iniciais(nome);
+  if (subtitulo != null) $('subtitulo').textContent = subtitulo;
+}
 
 let socialCarregada = false, carregandoSocial = false, socialPagina = 0, socialTemMais = false, _sentinelaObs = null;
 async function carregar(forcar) {
@@ -56,6 +64,7 @@ async function carregar(forcar) {
   if (!r.ok) {
     if (d.bloqueado) { slugBloqueado = (d.barbearia || {}).slug || '';
       if (slugBloqueado) $('btn-chat').href = '/?b=' + encodeURIComponent(slugBloqueado);
+      atualizarTopoPainel(d.barbearia, (d.barbearia && d.barbearia.instagram) ? '@' + d.barbearia.instagram : 'Plano bloqueado');
       $('conteudo').innerHTML = `
       <section class="bloqueio-hero">
         <div class="cadeado">🔒</div>
@@ -82,11 +91,10 @@ async function carregar(forcar) {
 function desenharRapido() {
   if (querLembrarUsuario() && D.usuario && D.usuario.login) lembrarUsuario(D.usuario.login, true);
   $('btn-sair').style.display = '';
-  $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
   $('btn-chat').href = '/?b=' + encodeURIComponent(D.barbearia.slug);
-  document.title = 'Painel — ' + D.barbearia.nome;
-  $('avatar').textContent = iniciais(D.barbearia.nome);
-  $('subtitulo').textContent = `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)`;
+  atualizarTopoPainel(D.barbearia,
+    `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)` +
+    (D.barbearia.instagram ? ' · @' + D.barbearia.instagram : ''));
   $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
@@ -406,9 +414,9 @@ async function salvarPerfilBarbearia() {
     aviso($('perfil-msg'), d.mensagem || 'Barbearia atualizada.', 'ok');
     cacheLimpar('painel'); cacheLimpar('publico:');
     if (d.barbearia) D.barbearia = { ...D.barbearia, ...d.barbearia };
-    $('titulo').textContent = 'Painel · ' + D.barbearia.nome;
-    document.title = 'Painel — ' + D.barbearia.nome;
-    $('avatar').textContent = iniciais(D.barbearia.nome);
+    atualizarTopoPainel(D.barbearia,
+      `${D.usuario.nome} (${masterUnico() ? 'master único' : master() ? 'master com equipe' : 'barbeiro'}) · plano ${D.barbearia.plano} até ${D.barbearia.limite_barbeiros} barbeiro(s)` +
+      (D.barbearia.instagram ? ' · @' + D.barbearia.instagram : ''));
     setTimeout(() => carregar(true), 1200);
   } catch (e) {
     restaurar('Salvar nome da barbearia');
