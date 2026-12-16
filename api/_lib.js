@@ -12,6 +12,37 @@ const FAIXAS_PADRAO = {
   3: { limite: 3, mensal: 70, anual: 560 },
   5: { limite: 5, mensal: 100, anual: 800 },
 };
+// Mensagens do WhatsApp Business de cada barbearia (editáveis no painel).
+// Variáveis: {nome} {servico} {data} {hora} {barbearia} {barbeiro} {endereco}.
+const MENSAGENS_WHATS_PADRAO = {
+  boas_vindas: 'Olá! Bem-vindo à {barbearia}. Como posso ajudar?',
+  confirmacao: 'Olá, {nome}! Seu agendamento na {barbearia} está confirmado.\nServiço: {servico}\nBarbeiro: {barbeiro}\nData: {data} às {hora}\nLocal: {endereco}\nTe esperamos!',
+  cancelamento: 'Olá, {nome}. Seu agendamento na {barbearia} foi cancelado.\nServiço: {servico}\nData: {data} às {hora}\nPara remarcar, é só chamar aqui.',
+  lembrete: 'Olá, {nome}! Passando para lembrar do seu horário na {barbearia}.\nServiço: {servico}\nData: {data} às {hora}\nAté já!',
+};
+const VARIAVEIS_WHATS = ['nome', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
+function normalizarMensagensWhats(mensagens) {
+  const salvas = mensagens && typeof mensagens === 'object' ? mensagens : {};
+  const out = {};
+  for (const chave of Object.keys(MENSAGENS_WHATS_PADRAO)) {
+    const texto = String(salvas[chave] || '').trim().slice(0, 1000);
+    out[chave] = texto || MENSAGENS_WHATS_PADRAO[chave];
+  }
+  return out;
+}
+function normalizarWhatsAppBusiness(salvo, b) {
+  const cfg = salvo && typeof salvo === 'object' ? salvo : {};
+  const numero = whatsappCanonico(cfg.numero || (b && b.whatsapp) || WHATS_BARBEARIA);
+  return { numero, mensagens: normalizarMensagensWhats(cfg.mensagens) };
+}
+function renderMensagemWhats(template, vars = {}) {
+  return String(template || '').replace(/\{([a-z_]+)\}/gi, (trecho, chave) => {
+    const valor = vars[String(chave).toLowerCase()];
+    return valor == null ? trecho : String(valor);
+  }).replace(/^[^:\n]+:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+}
+const linkWhatsApp = (numero, mensagem) =>
+  'https://wa.me/' + whatsappCanonico(numero) + (mensagem ? '?text=' + encodeURIComponent(mensagem) : '');
 
 async function sb(path, opts = {}) {
   if (!SUPABASE_URL || !SERVICE_KEY) throw new Error('Supabase não configurado (SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY)');
@@ -103,7 +134,11 @@ async function perfilBarbearia(b) {
   const salvo = b && b.id ? await configChave('barbearia:' + b.id + ':perfil') : null;
   const instagram = normalizarInstagram((salvo && salvo.instagram) || (b && b.instagram) ||
     (b && b.slug === 'bruno-prado-barbearia' ? 'brunoprado_barbearia' : ''));
-  return { instagram, logo_url: logoValida(salvo && salvo.logo_url) || '' };
+  return {
+    instagram,
+    logo_url: logoValida(salvo && salvo.logo_url) || '',
+    whatsapp_business: normalizarWhatsAppBusiness(salvo && salvo.whatsapp_business, b),
+  };
 }
 async function salvarPerfilBarbearia(id, patch) {
   const chave = 'barbearia:' + id + ':perfil';
@@ -341,4 +376,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

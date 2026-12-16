@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
       const perfil = await perfilBarbearia(b);
       if (res.setHeader) res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
         ativo: false, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos: [], barbeiros: [], horarios: [], barbeiro_servicos: [], ocupados: [], posts: null,
@@ -71,7 +71,7 @@ module.exports = async (req, res) => {
       }
       if (res.setHeader) res.setHeader('Cache-Control', querSocial ? 'private, max-age=10, stale-while-revalidate=30' : 'public, s-maxage=10, stale-while-revalidate=30');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: b.whatsapp || WHATS_BARBEARIA, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
         ativo, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts,
@@ -257,11 +257,13 @@ module.exports = async (req, res) => {
       if (whats.length < 12) return json(res, 400, { erro: 'Informe seu WhatsApp com DDD' });
       // Busca futuros e compara WhatsApp canônico: registros antigos podem
       // estar com/sem DDI 55, com máscara ou só DDD+número.
-      const [futuros, servicosBrutos, barbeiros] = await Promise.all([
+      const [futuros, servicosBrutos, barbeiros, perfil] = await Promise.all([
         sb('agendamentos?barbearia_id=eq.' + b.id + '&status=eq.confirmado&data=gte.' + hojeSP() + '&select=*&order=data,horario&limit=1000'),
         sb('servicos?barbearia_id=eq.' + b.id + '&select=*'),
         sb('barbeiros?barbearia_id=eq.' + b.id + '&select=id,nome'),
+        perfilBarbearia(b).catch(() => ({})),
       ]);
+      const whatsBusiness = normalizarWhatsAppBusiness(perfil.whatsapp_business, b);
       const rows = futuros.filter(a => mesmoWhatsapp(a.cliente_whatsapp, whats));
       const { servicos, mapa } = normalizarServicos(servicosBrutos);
       const detalhe = a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, servico_nome: (servicos.find(s => s.id === (mapa[a.servico_id] || a.servico_id)) || {}).nome || '', barbeiro_nome: (barbeiros.find(x => x.id === a.barbeiro_id) || {}).nome || '' });
@@ -278,20 +280,25 @@ module.exports = async (req, res) => {
       const atualizado = await sb('agendamentos?id=eq.' + alvo.id + '&barbearia_id=eq.' + b.id + '&status=eq.confirmado', { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
       if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Busque de novo e tente outra vez.' });
       const det = detalhe(alvo);
-      const msg = `Agendamento cancelado na ${b.nome}.\n${det.servico_nome} com ${det.barbeiro_nome}\n${fmtData(alvo.data)} às ${String(alvo.horario).slice(0, 5)}\nCliente: ${alvo.cliente_nome} (${alvo.cliente_whatsapp})`;
-      return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_barbearia: 'https://wa.me/' + (b.whatsapp || WHATS_BARBEARIA) + '?text=' + encodeURIComponent(msg) });
+      const msg = renderMensagemWhats(whatsBusiness.mensagens.cancelamento, {
+        nome: alvo.cliente_nome, servico: det.servico_nome, data: fmtData(alvo.data),
+        hora: String(alvo.horario).slice(0, 5), barbearia: b.nome, barbeiro: det.barbeiro_nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '',
+      }) + `\nCliente: ${alvo.cliente_nome} (${alvo.cliente_whatsapp})`;
+      return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_barbearia: linkWhatsApp(whatsBusiness.numero, msg) });
     }
 
     // Agendar: cliente só nome + WhatsApp, nasce confirmado
     if (!d.nome || soDigitos(d.whatsapp).length < 10 || !uuidOk(d.servico_id) || !uuidOk(d.barbeiro_id) || !/^\d{4}-\d{2}-\d{2}$/.test(d.data || '') || !/^\d{2}:\d{2}/.test(d.horario || ''))
       return json(res, 400, { erro: 'Preencha serviço, barbeiro, data, horário, nome e WhatsApp' });
     if (d.data < hojeSP()) return json(res, 400, { erro: 'Essa data já passou' });
-    const [servicosBrutos, barb, vinculosBrutos, horarios] = await Promise.all([
+    const [servicosBrutos, barb, vinculosBrutos, horarios, perfil] = await Promise.all([
       sb('servicos?barbearia_id=eq.' + b.id + '&ativo=eq.true&select=*'),
       sb('barbeiros?id=eq.' + d.barbeiro_id + '&barbearia_id=eq.' + b.id + '&ativo=eq.true&select=*').then(r => r[0]),
       sb('barbeiro_servicos?barbeiro_id=eq.' + d.barbeiro_id + '&select=*'),
       sb('barbeiro_horarios?barbeiro_id=eq.' + d.barbeiro_id + '&select=*'),
+      perfilBarbearia(b).catch(() => ({})),
     ]);
+    const whatsBusiness = normalizarWhatsAppBusiness(perfil.whatsapp_business, b);
     const { servicos: servicosNorm, mapa } = normalizarServicos(servicosBrutos);
     const serv = servicosNorm.find(s => s.id === (mapa[d.servico_id] || d.servico_id));
     if (!serv || !barb) return json(res, 400, { erro: 'Serviço ou barbeiro inválido' });
@@ -323,12 +330,16 @@ module.exports = async (req, res) => {
         method: 'POST',
         body: JSON.stringify({ barbearia_id: b.id, barbeiro_id: barb.id, servico_id: serv.id, cliente_nome: String(d.nome).slice(0, 80), cliente_whatsapp: whatsappCanonico(d.whatsapp), data: d.data, horario: String(d.horario).slice(0, 5), preco, status: 'confirmado' }),
       });
-      const msgCliente = `Agendamento confirmado na ${b.nome}!\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}\nLocal: ${ENDERECO_WHATS}`;
-      const msgBarbearia = `Novo agendamento confirmado na ${b.nome}!\nCliente: ${d.nome} (${whatsappCanonico(d.whatsapp)})\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}\nLocal: ${ENDERECO_WHATS}`;
+      const varsMsg = {
+        nome: String(d.nome).slice(0, 80), servico: serv.nome, data: fmtData(d.data),
+        hora: String(d.horario).slice(0, 5), barbearia: b.nome, barbeiro: barb.nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '',
+      };
+      const msgCliente = renderMensagemWhats(whatsBusiness.mensagens.confirmacao, varsMsg);
+      const msgBarbearia = `Novo agendamento confirmado na ${b.nome}!\nCliente: ${d.nome} (${whatsappCanonico(d.whatsapp)})\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}`;
       return json(res, 201, {
         ok: true, agendamento: rows[0], mensagem_whatsapp: msgCliente,
-        link_whatsapp_cliente: 'https://wa.me/' + whatsappCanonico(d.whatsapp) + '?text=' + encodeURIComponent(msgCliente),
-        link_whatsapp_barbearia: 'https://wa.me/' + (b.whatsapp || WHATS_BARBEARIA) + '?text=' + encodeURIComponent(msgBarbearia),
+        link_whatsapp_cliente: linkWhatsApp(d.whatsapp, msgCliente),
+        link_whatsapp_barbearia: linkWhatsApp(whatsBusiness.numero, msgBarbearia),
       });
     } catch (e) {
       if (/duplicate|unique/i.test(e.message)) return json(res, 409, { erro: 'Horário já ocupado para este barbeiro. Escolha outro.' });

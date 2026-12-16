@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-9">
-<link rel="preload" href="/assets/comum.js?v=20261216-9" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261216-10">
+<link rel="preload" href="/assets/comum.js?v=20261216-10" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-9"></script>
+<script src="/assets/comum.js?v=20261216-10"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -152,11 +152,11 @@ async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 
 function desenhar() {
   if (aba === 'barbeiros' && !masterEquipe()) aba = 'agenda'; // master único não tem aba de equipe
   if (aba === 'planos' && !master()) aba = 'agenda';
-  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],...(masterEquipe()?[['barbeiros','Barbeiros']]:[]),['config','Meus horários e serviços'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
+  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],...(masterEquipe()?[['barbeiros','Barbeiros']]:[]),['config','Meus horários e serviços'],['whatsapp','WhatsApp'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
   $('conteudo').innerHTML = `
     <nav class="abas">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
-  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, social: abaSocial, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
+  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, whatsapp: abaWhatsApp, social: abaSocial, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
 }
 
 /* Agenda simples no celular: filtro Hoje/Amanhã/Todos, lista limpa
@@ -199,7 +199,7 @@ function abaAgenda() {
       <div class="agenda-acoes" id="ag-acoes-${a.id}">
         ${cancelado
           ? `<button class="perigo btn-lixeira" title="Apagar cancelado" aria-label="Apagar agendamento cancelado" onclick="apagarCancelado('${a.id}',this)">${ICONE_LIXEIRA}</button>`
-          : `<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(whatsappCanonico(a.cliente_whatsapp))}">WhatsApp</a>
+          : `<a class="btn alt" target="_blank" rel="noopener" title="Enviar lembrete no WhatsApp" href="${esc(linkLembreteWhats(a))}">WhatsApp</a>
         <button class="perigo" onclick="cancelarAg('${a.id}',this)">Cancelar</button>`}
       </div>
     </div>`;
@@ -738,6 +738,157 @@ async function socialAdmin(operacao, id, valor, texto, postId) {
     if (bf) { bf.textContent = p.fixado ? 'Desfixar' : 'Fixar'; bf.setAttribute('onclick', `socialAdmin('fixar','${id}',${!p.fixado})`); }
     const bp = $('btn-promover-' + id);
     if (bp) { bp.textContent = p.promovido ? 'Tirar destaque' : 'Destacar'; bp.setAttribute('onclick', `socialAdmin('promover','${id}',${!p.promovido})`); }
+  }
+}
+
+
+/* ---------- WhatsApp Business da barbearia ----------
+   Número + mensagens automáticas editáveis, salvos por barbearia.
+   As mensagens viram links wa.me prontos (confirmação, cancelamento,
+   lembrete na agenda e boas-vindas no chat). Envio 100% automático,
+   sem tocar, exige a API oficial do WhatsApp (Meta), ainda não ligada. */
+const WHATS_TIPOS = [
+  ['boas_vindas', 'Boas-vindas', 'Aparece quando o cliente abre o chat de agendamento.'],
+  ['confirmacao', 'Confirmação', 'Mensagem pronta quando o cliente agenda.'],
+  ['lembrete', 'Lembrete', 'Botão WhatsApp de cada agendamento na agenda.'],
+  ['cancelamento', 'Cancelamento', 'Aviso ao cliente quando um horário é cancelado.'],
+];
+const WHATS_SUGESTOES = {
+  boas_vindas: [
+    'Olá! Bem-vindo à {barbearia}. Como posso ajudar?',
+    'Oi, {nome}! Que bom te ver na {barbearia}. Quer agendar um horário?',
+    'Olá! Aqui é a {barbearia}. Toque em Agendar horário e escolha o melhor momento para você.',
+  ],
+  confirmacao: [
+    'Olá, {nome}! Seu agendamento na {barbearia} está confirmado.\nServiço: {servico}\nBarbeiro: {barbeiro}\nData: {data} às {hora}\nLocal: {endereco}\nTe esperamos!',
+    'Pronto, {nome}! ✅ {servico} marcado para {data} às {hora} na {barbearia}. Se precisar remarcar, é só chamar aqui.',
+    'Agendamento confirmado, {nome}! {servico} com {barbeiro}, {data} às {hora}. Chegue uns minutinhos antes, por favor.',
+  ],
+  lembrete: [
+    'Olá, {nome}! Passando para lembrar do seu horário na {barbearia}.\nServiço: {servico}\nData: {data} às {hora}\nAté já!',
+    'Oi, {nome}! Seu {servico} é {data} às {hora}. Te esperamos na {barbearia}! 💈',
+    'Lembrete, {nome}: {servico} com {barbeiro} em {data} às {hora}. Se não puder vir, avisa a gente por aqui.',
+  ],
+  cancelamento: [
+    'Olá, {nome}. Seu agendamento na {barbearia} foi cancelado.\nServiço: {servico}\nData: {data} às {hora}\nPara remarcar, é só chamar aqui.',
+    'Oi, {nome}. Precisamos cancelar seu {servico} de {data} às {hora}. Desculpe o transtorno — quer remarcar para outro horário?',
+    '{nome}, seu horário de {data} às {hora} na {barbearia} foi cancelado. Quando quiser, agende de novo pelo nosso link.',
+  ],
+};
+const WHATS_VARIAVEIS = ['nome', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
+let whatsCampoAtual = 'confirmacao';
+function whatsBusinessAtual() {
+  const cfg = (D.barbearia && D.barbearia.whatsapp_business) || {};
+  return { numero: cfg.numero || D.barbearia.whatsapp || '', mensagens: cfg.mensagens || {} };
+}
+function renderMensagemCliente(template, vars) {
+  return String(template || '').replace(/\{([a-z_]+)\}/gi, (trecho, chave) => {
+    const valor = vars[String(chave).toLowerCase()];
+    return valor == null ? trecho : String(valor);
+  }).replace(/^[^:\n]+:\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+function varsExemploWhats() {
+  const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
+  const iso = amanha.getFullYear() + '-' + String(amanha.getMonth() + 1).padStart(2, '0') + '-' + String(amanha.getDate()).padStart(2, '0');
+  return {
+    nome: 'João', servico: (D.servicos[0] || {}).nome || 'Corte', data: fmtData(iso), hora: '09:00',
+    barbearia: D.barbearia.nome, barbeiro: D.usuario.nome,
+    endereco: D.barbearia.slug === 'bruno-prado-barbearia' ? 'Neozor Mantovanelli, 701, Jaú/SP' : '',
+  };
+}
+function linkLembreteWhats(a) {
+  const cfg = whatsBusinessAtual();
+  const template = cfg.mensagens.lembrete || WHATS_SUGESTOES.lembrete[0];
+  const msg = renderMensagemCliente(template, {
+    nome: a.cliente_nome || '', servico: nomeServico(a.servico_id), data: fmtData(a.data),
+    hora: fmtHora(a.horario), barbearia: D.barbearia.nome, barbeiro: nomeBarbeiro(a.barbeiro_id),
+    endereco: D.barbearia.slug === 'bruno-prado-barbearia' ? 'Neozor Mantovanelli, 701, Jaú/SP' : '',
+  });
+  return 'https://wa.me/' + whatsappCanonico(a.cliente_whatsapp) + '?text=' + encodeURIComponent(msg);
+}
+function abaWhatsApp() {
+  const cfg = whatsBusinessAtual();
+  const podeEditar = master();
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>WhatsApp Business</h2>
+    <p class="mut">Cadastre o número do WhatsApp Business da ${esc(D.barbearia.nome)} e deixe as mensagens automáticas do seu jeito. Elas são usadas nas mensagens prontas de confirmação, cancelamento, lembrete e boas-vindas.</p>
+    ${podeEditar ? '' : '<div class="aviso">Só o master altera o número e as mensagens. Você pode ver como estão configuradas.</div>'}
+    <label>Número do WhatsApp Business</label>
+    <input id="whats-numero" value="${esc(cfg.numero || '')}" placeholder="WhatsApp Business com DDD" inputmode="tel" autocomplete="tel" ${podeEditar ? '' : 'disabled'}>
+    <p class="mut">Variáveis que você pode usar nas mensagens (toque para inserir no texto):</p>
+    <div class="whats-variaveis">${WHATS_VARIAVEIS.map(v =>
+      `<button type="button" class="alt" ${podeEditar ? '' : 'disabled'} onclick="inserirVariavelWhats('${v}')">{${v}}</button>`).join('')}</div>
+    ${WHATS_TIPOS.map(([tipo, titulo, ajuda]) => `
+      <h3>${titulo}</h3><p class="mut">${ajuda}</p>
+      <textarea id="whats-${tipo}" rows="4" maxlength="1000" ${podeEditar ? '' : 'disabled'}
+        onfocus="whatsCampoAtual='${tipo}'" oninput="atualizarPreviaWhats('${tipo}')">${esc(cfg.mensagens[tipo] || WHATS_SUGESTOES[tipo][0])}</textarea>
+      <div class="whats-sugestoes"><span class="mut">Sugestões prontas:</span>
+        ${WHATS_SUGESTOES[tipo].map((sug, i) =>
+          `<button type="button" class="alt" ${podeEditar ? '' : 'disabled'} onclick="usarSugestaoWhats('${tipo}',${i})">Sugestão ${i + 1}</button>`).join('')}
+      </div>
+      <div class="whats-previa"><span class="mut">Prévia:</span><div class="bolha bot" id="whats-previa-${tipo}"></div></div>`).join('')}
+    <div id="whats-msg"></div>
+    ${podeEditar ? `<button id="whats-salvar" style="width:100%" onclick="salvarWhatsAppBusiness()">Salvar WhatsApp Business</button>
+    <p class="mut">Depois de salvar, toque para testar: <a id="whats-testar" target="_blank" rel="noopener" href="#">abrir conversa no número cadastrado</a>.</p>` : ''}
+    <p class="mut">As mensagens saem como links prontos do WhatsApp. Envio totalmente automático, sem tocar em nada, exige a API oficial do WhatsApp (Meta) ligada.</p>
+  </section>`;
+  WHATS_TIPOS.forEach(([tipo]) => atualizarPreviaWhats(tipo));
+  atualizarTesteWhats();
+  const numero = $('whats-numero');
+  if (numero) numero.addEventListener('input', atualizarTesteWhats);
+}
+function atualizarPreviaWhats(tipo) {
+  const campo = $('whats-' + tipo), previa = $('whats-previa-' + tipo);
+  if (campo && previa) previa.textContent = renderMensagemCliente(campo.value, varsExemploWhats());
+}
+function atualizarTesteWhats() {
+  const link = $('whats-testar'), numero = $('whats-numero');
+  if (!link || !numero) return;
+  const boasVindas = $('whats-boas_vindas');
+  const msg = boasVindas ? renderMensagemCliente(boasVindas.value, varsExemploWhats()) : '';
+  link.href = 'https://wa.me/' + whatsappCanonico(numero.value) + (msg ? '?text=' + encodeURIComponent(msg) : '');
+}
+function usarSugestaoWhats(tipo, indice) {
+  const campo = $('whats-' + tipo); if (!campo) return;
+  campo.value = WHATS_SUGESTOES[tipo][indice];
+  whatsCampoAtual = tipo;
+  atualizarPreviaWhats(tipo); atualizarTesteWhats();
+  campo.focus();
+}
+function inserirVariavelWhats(variavel) {
+  const campo = $('whats-' + whatsCampoAtual) || $('whats-confirmacao');
+  if (!campo) return;
+  const texto = '{' + variavel + '}';
+  const ini = campo.selectionStart != null ? campo.selectionStart : campo.value.length;
+  const fim = campo.selectionEnd != null ? campo.selectionEnd : campo.value.length;
+  campo.value = campo.value.slice(0, ini) + texto + campo.value.slice(fim);
+  campo.focus();
+  campo.setSelectionRange(ini + texto.length, ini + texto.length);
+  atualizarPreviaWhats(campo.id.replace('whats-', ''));
+}
+async function salvarWhatsAppBusiness() {
+  const btn = $('whats-salvar');
+  const restaurar = botaoOcupado(btn, 'Salvando…');
+  try {
+    const mensagens = {};
+    WHATS_TIPOS.forEach(([tipo]) => { mensagens[tipo] = $('whats-' + tipo).value; });
+    const [r, d] = await api('/api/painel', {
+      acao: 'salvar_whatsapp_business', numero: $('whats-numero').value, mensagens,
+    }, tok);
+    if (!r.ok) { restaurar('Salvar WhatsApp Business'); return aviso($('whats-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
+    restaurar('Salvo ✓', true);
+    aviso($('whats-msg'), d.mensagem || 'WhatsApp Business e mensagens salvos.', 'ok');
+    if (d.whatsapp_business) {
+      D.barbearia.whatsapp_business = d.whatsapp_business;
+      D.barbearia.whatsapp = d.whatsapp_business.numero;
+      $('whats-numero').value = d.whatsapp_business.numero;
+      WHATS_TIPOS.forEach(([tipo]) => { $('whats-' + tipo).value = d.whatsapp_business.mensagens[tipo]; atualizarPreviaWhats(tipo); });
+      atualizarTesteWhats();
+    }
+    cacheLimpar('painel'); cacheLimpar('publico:');
+    setTimeout(() => { const b = $('whats-salvar'); if (b) { b.disabled = false; b.textContent = 'Salvar WhatsApp Business'; } }, 1600);
+  } catch (e) {
+    restaurar('Salvar WhatsApp Business');
+    aviso($('whats-msg'), 'Não consegui salvar. Tente de novo.');
   }
 }
 

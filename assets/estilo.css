@@ -178,3 +178,8 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 .logo-preview{display:flex;align-items:center;gap:14px;margin:10px 0}
 .logo-preview .logo-tesoura{width:76px;height:76px;font-size:34px}
 .logo-preview .avatar{width:64px;height:64px;font-size:24px}
+
+.whats-variaveis,.whats-sugestoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.whats-variaveis button,.whats-sugestoes button{flex:none;padding:8px 12px}
+.whats-previa{margin:8px 0 14px}
+.whats-previa .bolha{margin-top:6px;max-width:100%}

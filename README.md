@@ -81,6 +81,14 @@ preto/dourado/branco, responsivo para celular.
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Mensagens são links wa.me prontos;
   envio automático exige a API oficial do WhatsApp (Meta), ainda não ligada.
+- WhatsApp Business por barbearia (painel do barbeiro/master, aba WhatsApp;
+  só o master altera): número cadastrado e mensagens editáveis de
+  boas-vindas, confirmação, lembrete e cancelamento, com sugestões prontas,
+  variáveis {nome}, {servico}, {data}, {hora}, {barbearia}, {barbeiro} e
+  {endereco}, e prévia. Salvo no perfil da barbearia em configuracoes
+  (sem migration nova) e usado nas mensagens wa.me geradas: boas-vindas no
+  chat, confirmação ao agendar, cancelamento e lembrete pelo botão WhatsApp
+  de cada agendamento na agenda.
 - Bloqueio sem plano (cliente, social e agenda do painel); aviso de renovação
   faltando 7 dias até vencer; vitalício sem aviso. Login com plano inativo
   entra só na tela de bloqueio/renovação do painel.
