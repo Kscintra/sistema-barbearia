@@ -445,7 +445,7 @@ body.aguardando-tema{visibility:hidden}
 /* ===== Temas Verde e Azul (claros) =====
    Mesma estrutura do tema Estética, nas cores verde/azul. Ativados por
    body.tema-verde / body.tema-azul a partir do tema salvo por negócio. */
-   Ativado por body.tema-verde (aplicarTema em comum.js), a partir do
+/* Ativado por body.tema-verde (aplicarTema em comum.js). */
 body.tema-verde{background:#f0f8f2;color:#173d2a}
 body.tema-verde a{color:#146c43}
 body.tema-verde .topo,body.tema-verde .topo-muse{background:#fff;border-bottom-color:#bfe3cd}
@@ -543,7 +543,7 @@ body.tema-verde .servico .preco{background:rgba(143,199,165,.25)}
 body.tema-verde .cal-area,body.tema-verde .chat-card{background:#fff;border-color:#cce7d5}
 body.tema-verde .chat input:focus{outline-color:rgba(31,138,85,.55);border-color:#1f8a55}
 body.tema-verde .horario-periodo{color:#5f7a69}
-   Ativado por body.tema-azul (aplicarTema em comum.js), a partir do
+/* Ativado por body.tema-azul (aplicarTema em comum.js). */
 body.tema-azul{background:#eff6ff;color:#17365d}
 body.tema-azul a{color:#1d4ed8}
 body.tema-azul .topo,body.tema-azul .topo-muse{background:#fff;border-bottom-color:#bfdbfe}
@@ -645,3 +645,53 @@ body .tema-opcao.tema-verde{background:#f0f8f2;color:#173d2a;border-color:#cce7d
 body .tema-opcao.tema-azul{background:#eff6ff;color:#17365d;border-color:#c9def8}
 body.tema-verde .tema-opcao.on{border-color:#1f8a55;box-shadow:0 0 0 1px #1f8a55}
 body.tema-azul .tema-opcao.on{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb}
+
+/* ===== Responsivo sem overflow / sem margem preta (celular) =====
+   O fundo do <html> acompanha o tema (sem faixa preta nas laterais,
+   no overscroll ou atrás da área segura do PWA) e nenhuma grade/flex
+   estoura a largura: colunas minmax(0,1fr) e filhos com min-width:0,
+   principalmente os inputs de hora de "Meus horários" no iPhone. */
+html{background:#0b0b0b;color-scheme:dark}
+html:has(body.tema-estetica){background:#fdf3f5;color-scheme:light}
+html:has(body.tema-verde){background:#f0f8f2;color-scheme:light}
+html:has(body.tema-azul){background:#eff6ff;color-scheme:light}
+html:has(body.acesso-nexagenda),html:has(body.dono){background:#050a1f;color-scheme:dark}
+html,body{max-width:100%}
+body{min-height:100dvh;overflow-x:hidden;overflow-x:clip}
+main{width:100%}
+img,video{max-width:100%}
+input,select,textarea,button,.btn{max-width:100%;min-width:0}
+.card,.post,.item,.plano,.plano-card,.codigo-card,.bloqueio-hero,.chat-card,.cal-area{min-width:0;max-width:100%}
+.topo>div{min-width:0}
+.topo h1,.topo .sub{overflow-wrap:anywhere}
+.topo .acoes{flex:none}
+.linha>*{flex:1 1 0;min-width:0}
+.grade{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cal{grid-template-columns:repeat(7,minmax(0,1fr))}
+.agenda-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}
+.agenda-item{grid-template-columns:58px minmax(0,1fr) auto}
+.grid-cards{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.planos{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.tema-opcoes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tema-opcao{min-width:0;overflow-wrap:anywhere}
+.logo-preview>div{min-width:0;flex:1 1 0}
+.logo-preview .logo-tesoura,.logo-preview .avatar{flex:none}
+.foto-upload{overflow-wrap:anywhere}
+.servico>span{min-width:0;overflow-wrap:anywhere}
+.bolha{overflow-wrap:anywhere}
+.abas{max-width:100%}
+td,th{overflow-wrap:anywhere}
+.check input{width:22px;height:22px;flex:none;transform:none;accent-color:#d4af37}
+body.tema-estetica .check input{accent-color:#c25e7e}
+body.tema-verde .check input{accent-color:#1f8a55}
+body.tema-azul .check input{accent-color:#2563eb}
+.horario-linha{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr)}
+.horario-linha>span{min-width:0;overflow-wrap:anywhere}
+.horario-linha input{width:100%;min-width:0;padding:10px 4px;text-align:center}
+input[type=time]{min-width:0}
+@media (max-width:360px){
+  main{padding-left:10px;padding-right:10px}
+  .card{padding:14px 12px}
+  .horario-linha{grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:14px}
+  .tema-opcao{padding:12px 10px}
+}

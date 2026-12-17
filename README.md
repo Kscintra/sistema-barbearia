@@ -47,7 +47,11 @@ preto/dourado/branco, responsivo para celular.
   `aplicarTema` em `assets/comum.js`); salvo no mesmo perfil em
   `configuracoes`, sem migration nova, e refletindo no painel
   (inclusive tela de plano bloqueado) e no chat/social do cliente.
-  Barbeiro comum vê o tema aplicado, só o master troca.
+  Barbeiro comum vê o tema aplicado, só o master troca. O fundo do
+  `<html>` acompanha o tema (sem margem/faixa preta lateral nos temas
+  claros) e o layout é responsivo sem overflow horizontal no celular:
+  grades/flex com `minmax(0,1fr)`/`min-width:0`, inclusive os inputs de
+  hora de Meus horários.
 - `painel/index.html` — master/barbeiros: agenda simples no celular (filtros Hoje/Amanhã/Todos, lista limpa por dia com horário/cliente/serviço/barbeiro/status, cancelar fácil e WhatsApp do cliente, apagar cancelado pelo ícone de lixeira em SVG (só individual) e confirmação — servidor só apaga status cancelado, master qualquer um da barbearia e barbeiro comum só os da própria agenda; anteriores recolhidos em Todos; agendamentos atualizam sozinhos a cada 30s sem recarregar a página e sem perder aba/filtro — endpoint leve `?agenda=1&so_agenda=1`, redesenha só a lista quando algo muda, mantendo rolagem), faturamento
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master

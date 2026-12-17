@@ -273,8 +273,13 @@ function aplicarTema(tema) {
     document.documentElement.dataset.temaCliente = t;
     document.documentElement.classList.add('tema-conhecido');
   }
+  const fundoTema = { estetica: '#fdf3f5', verde: '#f0f8f2', azul: '#eff6ff' }[t] || '#0b0b0b';
+  if (document.documentElement) {
+    document.documentElement.style.backgroundColor = fundoTema;
+    document.documentElement.style.colorScheme = t === 'barbearia' ? 'dark' : 'light';
+  }
   const metaTema = document.querySelector('meta[name="theme-color"]');
-  if (metaTema) metaTema.setAttribute('content', { estetica: '#fdf3f5', verde: '#f0f8f2', azul: '#eff6ff' }[t] || '#0b0b0b');
+  if (metaTema) metaTema.setAttribute('content', fundoTema);
   return t;
 }
 
