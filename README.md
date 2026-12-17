@@ -309,6 +309,12 @@ A paleta da logo NexAgenda (navy, azul e ciano) e o ícone oficial
   o tema de nenhum assinante. O tema configurado pelo assinante
   (Barbearia preto/dourado ou Estética claro/rosa/dourado) só é aplicado
   **depois do login**, junto do nome/logo da barbearia dele.
+- **Site do cliente carregando**: ao abrir o link do cliente, a tela de
+  carregamento inicial (splash com logo, nome e spinner, em CSS crítico
+  no próprio `index.html`) usa a paleta NexAgenda desde o primeiro
+  desenho, sem piscar o tema antigo da barbearia. Quando os dados
+  chegam, `aplicarTema` aplica o tema do assinante e a splash sai; numa
+  tela de erro de carregamento, a paleta NexAgenda continua.
 - **Painel ADM inteiro**: login e todas as abas usam a paleta e a logo
   NexAgenda. No campo de senha do login do ADM há um botão de olho
   para mostrar/ocultar a senha digitada (só alterna a exibição no
