@@ -54,7 +54,10 @@ preto/dourado/branco, responsivo para celular.
   cada barbeiro, aba Social da barbearia (master posta foto/vídeo com
   legenda, fixa, destaca, edita legenda, remove posts/comentários e vê
   curtidas/comentários; barbeiro comum só posta e comenta), Meu link,
-  esqueci minha senha;
+  esqueci minha senha; cada usuário (master/barbeiro) salva o próprio
+  número/WhatsApp de recuperação em “Meus horários e serviços → Número
+  para recuperação de senha” (senha atual para confirmar, número único
+  entre usuários ativos, salvo canônico com DDI em `usuarios.telefone`);
   master edita nome/WhatsApp/Instagram/logo/tema da própria barbearia em
   “Meus horários e serviços” — reflete no chatbot/social/mensagens,
   gera slug/link novo e o slug antigo continua resolvendo (alias em
@@ -65,8 +68,10 @@ preto/dourado/branco, responsivo para celular.
   PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
   mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
   lista de logins com troca de senha, aba Configurações com faixas/Pix
-  editáveis e troca da senha do próprio dono logado (senha atual + nova +
-  confirmação, mín. 6 caracteres, só hash no servidor, sucesso/erro na tela).
+  editáveis, troca da senha do próprio dono logado (senha atual + nova +
+  confirmação, mín. 6 caracteres, só hash no servidor, sucesso/erro na tela)
+  e número/WhatsApp de recuperação do próprio dono (senha atual para
+  confirmar, único entre usuários ativos, em `usuarios.telefone`).
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
   `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,
@@ -94,6 +99,15 @@ preto/dourado/branco, responsivo para celular.
   nele e já vem preenchido (só o login, nunca a senha); o token fica só na
   memória da aba depois de entrar. "Esquecer usuário salvo" apaga o login
   lembrado daquele aparelho.
+- Recuperação de senha pelo número salvo por usuário
+  (`usuarios.telefone`, canônico com DDI): Painel Usuário em “Meus horários
+  e serviços → Número para recuperação de senha” e Painel ADM em
+  “Configurações → Número para recuperação de senha”, sempre com a senha
+  atual para confirmar e sem repetir o número de outro usuário ativo.
+  “Esqueci minha senha” aceita o número com/sem DDI e com máscara, gera
+  código de 6 dígitos por 10 minutos só se o número for de um único
+  usuário ativo, e o código pendente aparece para master/ADM enviar pelo
+  WhatsApp (sem API oficial, não sai sozinho).
 - Agendamento nasce confirmado; duplicidade de horário do barbeiro é recusada
   (duração do serviço considerada). Sem a API oficial ativa, as mensagens
   são links wa.me prontos; com ela configurada/ativada por barbearia, a

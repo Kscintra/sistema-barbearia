@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, uuidOk, json, erro } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, configChave, salvarConfigChave, SERVICOS_REAIS, planoAtivo, diasRestantes, hojeSP, config, soDigitos, telefoneRecuperacao, telefoneRecuperacaoEmUso, uuidOk, json, erro } = require('./_lib');
 const { aprovarAssinatura, ErroAssinatura, trocarEstadoAssinatura } = require('./_assinatura');
 
 module.exports = async (req, res) => {
@@ -36,6 +36,7 @@ module.exports = async (req, res) => {
         return s + (b.plano === 'anual' ? faixa.anual / 12 : faixa.mensal);
       }, 0);
       return json(res, 200, {
+        usuario: (usuarios || []).find(x => x.id === u.id) || null,
         barbearias: barbearias.map(b => ({
           ...b, ativo: planoAtivo(b), dias_restantes: diasRestantes(b),
           total_barbeiros: barbeiros.filter(x => x.barbearia_id === b.id && x.ativo).length,
@@ -198,6 +199,30 @@ module.exports = async (req, res) => {
         return json(res, 409, { erro: 'Não consegui trocar a senha agora. Confira a senha atual e tente de novo.' });
       return json(res, 200, { ok: true, mensagem: 'Senha do Painel ADM trocada com sucesso. Na próxima entrada, use a nova senha.' });
     }
+    if (d.acao === 'salvar_telefone_recuperacao') {
+      // Número de recuperação do próprio dono logado (Configurações do ADM):
+      // salvo em usuarios.telefone, é o número usado no "Esqueci minha senha"
+      // do Painel ADM. Exige a senha atual: trocar a recuperação é sensível.
+      const tel = telefoneRecuperacao(d.telefone);
+      if (!tel) return json(res, 400, { erro: 'Não salvei o número: informe o WhatsApp de recuperação com DDD (ex.: (14) 99999-9999).' });
+      const atual = String(d.senha_atual || '');
+      if (!atual) return json(res, 400, { erro: 'Não salvei o número: informe a senha atual para confirmar.' });
+      if (!uuidOk(u.id)) return json(res, 401, { erro: 'Sessão inválida. Saia e entre de novo no Painel ADM.' });
+      const dono = (await sb('usuarios?id=eq.' + u.id + '&papel=eq.dono&ativo=eq.true&select=id,nome,login,senha_hash,telefone&limit=1'))[0];
+      if (!dono) return json(res, 404, { erro: 'Não salvei o número: usuário ADM não encontrado. Saia e entre de novo.' });
+      const hashAtual = hash(atual);
+      const confere = dono.senha_hash && dono.senha_hash.length === hashAtual.length &&
+        crypto.timingSafeEqual(Buffer.from(dono.senha_hash), Buffer.from(hashAtual));
+      if (!confere) return json(res, 401, { erro: 'Não salvei o número: a senha atual está incorreta.' });
+      if (await telefoneRecuperacaoEmUso(tel, dono.id))
+        return json(res, 409, { erro: 'Não salvei o número: ele já está salvo como recuperação de outro usuário. Use outro número.' });
+      const atualizado = await sb('usuarios?id=eq.' + dono.id + '&papel=eq.dono&senha_hash=eq.' + encodeURIComponent(dono.senha_hash),
+        { method: 'PATCH', body: JSON.stringify({ telefone: tel }) });
+      if (!Array.isArray(atualizado) || !atualizado.length)
+        return json(res, 409, { erro: 'Não consegui salvar o número agora. Confira a senha atual e tente de novo.' });
+      return json(res, 200, { ok: true, telefone: tel,
+        mensagem: 'Número de recuperação do ADM salvo. Se esquecer a senha, use esse número em "Esqueci minha senha".' });
+    }
     if (d.acao === 'redefinir_senha') {
       if (!uuidOk(d.usuario_id)) return json(res, 400, { erro: 'Não consegui trocar a senha: usuário inválido. Atualize a lista de logins e tente de novo.' });
       if (!d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Não consegui trocar a senha: a nova senha precisa ter no mínimo 4 caracteres.' });
@@ -233,6 +258,11 @@ module.exports = async (req, res) => {
       if (slugExiste.length) return json(res, 409, { erro: 'Já existe um sistema com o identificador "' + slug + '" (' + slugExiste[0].nome + '). Troque o identificador.' });
       if ((usuariosExistentes || []).some(x => normalizarLogin(x.login) === login))
         return json(res, 409, { erro: 'O login "' + login + '" já existe. Escolha outro login para o master.' });
+      const telRecuperacao = d.master_telefone ? telefoneRecuperacao(d.master_telefone) : '';
+      if (d.master_telefone && !telRecuperacao)
+        return json(res, 400, { erro: 'Telefone do master inválido: informe o WhatsApp de recuperação com DDD' });
+      if (telRecuperacao && await telefoneRecuperacaoEmUso(telRecuperacao, null))
+        return json(res, 409, { erro: 'Esse número já está salvo como recuperação de outro usuário. Use outro número para o master.' });
       const limite = [1, 3, 5].includes(Number(d.limite_barbeiros)) ? Number(d.limite_barbeiros) : 1;
       const b = (await sb('barbearias', { method: 'POST', body: JSON.stringify({
         nome, slug, whatsapp: soDigitos(d.whatsapp) || null,
@@ -242,7 +272,7 @@ module.exports = async (req, res) => {
         // Vínculo completo já no cadastro: usuario.barbearia_id + barbeiro + serviços.
         const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({
           barbearia_id: b.id, nome: masterNome, login, senha_hash: hash(d.master_senha),
-          telefone: soDigitos(d.master_telefone) || null, papel: 'master', ativo: true }) }))[0];
+          telefone: telRecuperacao || null, papel: 'master', ativo: true }) }))[0];
         await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: masterNome, ativo: true }) });
         await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nomeServ, preco]) =>
           ({ barbearia_id: b.id, nome: nomeServ, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);

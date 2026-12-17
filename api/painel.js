@@ -1,4 +1,4 @@
-const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, telefoneRecuperacao, telefoneRecuperacaoEmUso, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
@@ -95,7 +95,7 @@ module.exports = async (req, res) => {
       const perfil = await perfilBarbearia(b).catch(() => ({}));
       const whatsApiCfg = await carregarConfigWhatsAppApi(bid).catch(() => null);
       return json(res, 200, {
-        usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel },
+        usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel, telefone: u.telefone || '' },
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', tema: normalizarTema(perfil.tema), logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
@@ -296,7 +296,11 @@ module.exports = async (req, res) => {
       if (String(d.senha).length < 4) return json(res, 400, { erro: 'Senha temporária com no mínimo 4 caracteres' });
       const existentes = await sb('usuarios?select=login&limit=500');
       if ((existentes || []).some(x => normalizarLogin(x.login) === loginNovo)) return json(res, 409, { erro: 'Esse login já existe' });
-      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, nome: String(d.nome).trim(), login: loginNovo, senha_hash: hash(d.senha), telefone: soDigitos(d.telefone) || null, papel: 'barbeiro', ativo: true }) }))[0];
+      const telRecuperacao = d.telefone ? telefoneRecuperacao(d.telefone) : '';
+      if (d.telefone && !telRecuperacao) return json(res, 400, { erro: 'Telefone/WhatsApp de recuperação inválido: informe com DDD' });
+      if (telRecuperacao && await telefoneRecuperacaoEmUso(telRecuperacao, null))
+        return json(res, 409, { erro: 'Esse número já está salvo como recuperação de outro usuário. Use outro número.' });
+      const usr = (await sb('usuarios', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, nome: String(d.nome).trim(), login: loginNovo, senha_hash: hash(d.senha), telefone: telRecuperacao || null, papel: 'barbeiro', ativo: true }) }))[0];
       const barb = (await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: bid, usuario_id: usr.id, nome: String(d.nome).trim(), ativo: true }) }))[0];
       return json(res, 201, { ok: true, barbeiro: barb });
     }
@@ -317,12 +321,40 @@ module.exports = async (req, res) => {
       await sb('usuarios?id=eq.' + alvo.id, { method: 'PATCH', body: JSON.stringify({ senha_hash: hash(d.nova_senha) }) });
       return json(res, 200, { ok: true });
     }
+    if (d.acao === 'salvar_telefone_recuperacao') {
+      // Número de recuperação do próprio usuário logado (master ou barbeiro):
+      // salvo em usuarios.telefone, é o número usado no "Esqueci minha senha".
+      // Exige a senha atual: trocar o número de recuperação é sensível.
+      const tel = telefoneRecuperacao(d.telefone);
+      if (!tel) return json(res, 400, { erro: 'Não salvei o número: informe o WhatsApp de recuperação com DDD (ex.: (14) 99999-9999).' });
+      if (!d.senha_atual) return json(res, 400, { erro: 'Não salvei o número: informe a senha atual para confirmar.' });
+      const eu = (await sb('usuarios?id=eq.' + u.id + '&ativo=eq.true&select=id,senha_hash,telefone&limit=1'))[0];
+      if (!eu) return json(res, 404, { erro: 'Não salvei o número: usuário não encontrado. Saia e entre de novo.' });
+      if (eu.senha_hash !== hash(d.senha_atual)) return json(res, 401, { erro: 'Não salvei o número: a senha atual está incorreta.' });
+      if (await telefoneRecuperacaoEmUso(tel, u.id))
+        return json(res, 409, { erro: 'Não salvei o número: ele já está salvo como recuperação de outro usuário. Use outro número.' });
+      const atualizado = await sb('usuarios?id=eq.' + u.id, { method: 'PATCH', body: JSON.stringify({ telefone: tel }) });
+      if (!Array.isArray(atualizado) || !atualizado.length)
+        return json(res, 409, { erro: 'Não consegui salvar o número agora. Confira a senha atual e tente de novo.' });
+      return json(res, 200, { ok: true, telefone: tel,
+        mensagem: 'Número de recuperação salvo. Se esquecer a senha, use esse número em "Esqueci minha senha".' });
+    }
     if (d.acao === 'trocar_minha_senha') {
       const eu = (await sb('usuarios?id=eq.' + u.id + '&select=senha_hash'))[0];
       if (!eu || eu.senha_hash !== hash(d.senha_atual || '')) return json(res, 400, { erro: 'Senha atual incorreta' });
       if (!d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Nova senha com no mínimo 4 caracteres' });
-      await sb('usuarios?id=eq.' + u.id, { method: 'PATCH', body: JSON.stringify({ senha_hash: hash(d.nova_senha), telefone: soDigitos(d.telefone) || undefined }) });
-      return json(res, 200, { ok: true });
+      // Compatibilidade: tela antiga mandava o telefone junto; se vier,
+      // valida e salva canônico/único. Tela nova usa salvar_telefone_recuperacao.
+      const patch = { senha_hash: hash(d.nova_senha) };
+      if (d.telefone) {
+        const tel = telefoneRecuperacao(d.telefone);
+        if (!tel) return json(res, 400, { erro: 'Telefone/WhatsApp de recuperação inválido: informe com DDD' });
+        if (await telefoneRecuperacaoEmUso(tel, u.id))
+          return json(res, 409, { erro: 'Esse número já está salvo como recuperação de outro usuário. Use outro número.' });
+        patch.telefone = tel;
+      }
+      await sb('usuarios?id=eq.' + u.id, { method: 'PATCH', body: JSON.stringify(patch) });
+      return json(res, 200, { ok: true, mensagem: 'Senha trocada com sucesso. Na próxima entrada, use a nova senha.' });
     }
 
     // Horários/serviços próprios: barbeiro só os dele; master qualquer um da barbearia (no plano 1, só ele mesmo)

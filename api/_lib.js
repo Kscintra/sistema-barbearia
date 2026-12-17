@@ -255,6 +255,20 @@ const mesmoWhatsapp = (a, b) => {
   const x = whatsappCanonico(a), y = whatsappCanonico(b);
   return !!x && x === y;
 };
+// Número de recuperação de senha: salvo por usuário em usuarios.telefone,
+// sempre canônico com DDI (55 + DDD + número). '' = inválido/sem DDD.
+function telefoneRecuperacao(v) {
+  const tel = whatsappCanonico(v);
+  return tel.length >= 12 && tel.length <= 13 ? tel : '';
+}
+// Um número de recuperação só pode pertencer a UM usuário ativo: se dois
+// usuários tivessem o mesmo número, o "Esqueci minha senha" não saberia
+// de quem é o código.
+async function telefoneRecuperacaoEmUso(tel, excetoId) {
+  if (!tel) return false;
+  const rows = await sb('usuarios?ativo=eq.true&select=id,telefone&limit=500');
+  return (rows || []).some(x => x.id !== excetoId && mesmoWhatsapp(x.telefone, tel));
+}
 
 // Catálogo real da Bruno Prado. Se o banco tiver duplicados/divergentes
 // (ex.: Barba R$ 30 e Barba R$ 40), a API expõe um item só, com preço real.
@@ -382,4 +396,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, telefoneRecuperacao, telefoneRecuperacaoEmUso, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
