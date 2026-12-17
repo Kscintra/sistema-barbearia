@@ -6,19 +6,19 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NexAgenda">
+<meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-4">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-4">
-<script src="/assets/pwa.js?v=20261217-4"></script>
-<title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-4">
-<link rel="preload" href="/assets/comum.js?v=20261217-4" as="script">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-5">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-5">
+<script src="/assets/pwa.js?v=20261217-5"></script>
+<title>Painel Usuário</title>
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-5">
+<link rel="preload" href="/assets/comum.js?v=20261217-5" as="script">
 </head>
 <body>
 <header class="topo">
   <div class="avatar" id="avatar">✂</div>
-  <div><h1 id="titulo">Painel da Barbearia</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
+  <div><h1 id="titulo">Painel Usuário</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
     <a class="btn alt" id="btn-chat" href="/">Chat</a>
@@ -29,7 +29,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-4"></script>
+<script src="/assets/comum.js?v=20261217-5"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -53,8 +53,8 @@ const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—
 function atualizarTopoPainel(barbearia, subtitulo) {
   aplicarTema(barbearia && barbearia.tema); // tema salvo desta barbearia
   const nome = (barbearia && barbearia.nome) || 'Barbearia';
-  $('titulo').textContent = 'Painel · ' + nome;
-  document.title = 'Painel — ' + nome;
+  $('titulo').textContent = 'Painel Usuário · ' + nome;
+  document.title = 'Painel Usuário — ' + nome;
   definirLogoTopo($('avatar'), barbearia && barbearia.logo_url, iniciais(nome), nome);
   if (subtitulo != null) $('subtitulo').textContent = subtitulo;
 }
@@ -118,7 +118,7 @@ function telaLogin(erroMsg) {
   $('btn-sair').style.display = 'none';
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
-    <h2>Entrar no painel</h2>
+    <h2>Entrar no Painel Usuário</h2>
     <p class="mut">Login do master (único no plano até 1 barbeiro; com equipe nos planos até 3 ou 5) e dos barbeiros, com plano ativo.</p>
     <form onsubmit="entrar();return false">
     <input id="l-login" name="username" placeholder="Usuário" autocomplete="username" autocapitalize="none" value="${esc(salvo)}">

@@ -1,20 +1,20 @@
-/* NexAgenda PWA — Painel da Barbearia
+/* NexAgenda PWA — Painel Usuário
    Cache seguro: só a casca estática do painel (HTML de login, CSS/JS
    versionados, manifest e ícones NexAgenda).
    NUNCA guarda /api/, respostas com login/dados, POST, mídia de
    clientes nem qualquer endereço de fora — agendamento, faturamento
    e senhas sempre vêm da rede, na hora. */
-const CACHE = 'nexagenda-painel-v20261217-4';
+const CACHE = 'nexagenda-painel-v20261217-5';
 const CASCA = [
   '/painel/',
   '/painel/manifest.webmanifest',
-  '/assets/estilo.css?v=20261217-4',
-  '/assets/comum.js?v=20261217-4',
-  '/assets/pwa.js?v=20261217-4',
-  '/assets/icons/nexagenda-192.png?v=20261217-4',
-  '/assets/icons/nexagenda-512.png?v=20261217-4',
-  '/assets/icons/nexagenda-maskable-512.png?v=20261217-4',
-  '/assets/icons/apple-touch-icon.png?v=20261217-4',
+  '/assets/estilo.css?v=20261217-5',
+  '/assets/comum.js?v=20261217-5',
+  '/assets/pwa.js?v=20261217-5',
+  '/assets/icons/nexagenda-192.png?v=20261217-5',
+  '/assets/icons/nexagenda-512.png?v=20261217-5',
+  '/assets/icons/nexagenda-maskable-512.png?v=20261217-5',
+  '/assets/icons/apple-touch-icon.png?v=20261217-5',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)).then(() => self.skipWaiting()));

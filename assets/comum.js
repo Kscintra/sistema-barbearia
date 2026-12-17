@@ -14,7 +14,7 @@ function fingerprint() {
   if (!f) { f = 'fp-' + Math.random().toString(36).slice(2) + Date.now().toString(36); storeSet('fp', f); }
   return f;
 }
-/* ===== Carregando nos dois painéis (barbeiro e ADM) =====
+/* ===== Carregando nos dois painéis (usuário e ADM) =====
    Toda ação que chama a API mostra na hora: botão clicado desabilitado
    com spinner + "Carregando…" (ou o texto específico de botaoOcupado,
    ex.: "Salvando…") e um aviso leve flutuante com spinner. O aviso é

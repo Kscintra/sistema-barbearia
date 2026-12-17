@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda ADM">
 <link rel="manifest" href="/dono/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-4">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-4">
-<script src="/assets/pwa.js?v=20261217-4"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-5">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-5">
+<script src="/assets/pwa.js?v=20261217-5"></script>
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-4">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-5">
 <style>
 /* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -94,14 +94,14 @@ body.dono .plano-preco{color:#e8c84a}
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
     <a class="btn alt" href="/">Site do cliente</a>
-    <a class="btn alt" href="/painel/">Painel da barbearia</a>
+    <a class="btn alt" href="/painel/">Painel Usuário</a>
     <button class="alt" id="btn-sair" style="display:none" onclick="sair()">Sair</button>
   </div>
 </header>
 <main class="largo">
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-4"></script>
+<script src="/assets/comum.js?v=20261217-5"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];

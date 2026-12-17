@@ -1,7 +1,7 @@
 {
-  "name": "NexAgenda — Painel da Barbearia",
-  "short_name": "NexAgenda",
-  "description": "Painel do barbeiro/master: agenda, serviços, social e WhatsApp.",
+  "name": "NexAgenda — Painel Usuário",
+  "short_name": "NexAgenda Usuário",
+  "description": "Painel Usuário: agenda, serviços, social e WhatsApp.",
   "id": "/painel/",
   "start_url": "/painel/",
   "scope": "/painel/",
@@ -17,19 +17,19 @@
   ],
   "icons": [
     {
-      "src": "/assets/icons/nexagenda-192.png?v=20261217-4",
+      "src": "/assets/icons/nexagenda-192.png?v=20261217-5",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icons/nexagenda-512.png?v=20261217-4",
+      "src": "/assets/icons/nexagenda-512.png?v=20261217-5",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/icons/nexagenda-maskable-512.png?v=20261217-4",
+      "src": "/assets/icons/nexagenda-maskable-512.png?v=20261217-5",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

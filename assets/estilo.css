@@ -192,7 +192,7 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 /* ===== Tema Estética (claro/rosa/dourado suave, tipo Bortotto Glow) =====
    Ativado por body.tema-estetica (aplicarTema em comum.js), a partir do
    tema salvo por barbearia. Sem a classe, vale o Barbearia preto/dourado.
-   Vale para painel do barbeiro/master e chat/social do cliente. */
+   Vale para o Painel Usuário (master) e chat/social do cliente. */
 body.tema-estetica{background:#fdf3f5;color:#472733}
 body.tema-estetica a{color:#a84a68}
 body.tema-estetica .topo,body.tema-estetica .topo-muse{background:#fff;border-bottom-color:#e8cfa0}
@@ -289,7 +289,7 @@ body .tema-opcao.tema-estetica{background:#fdf3f5;color:#472733;border-color:#ef
 body .tema-opcao.on{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
 body.tema-estetica .tema-opcao.on{border-color:#c25e7e;box-shadow:0 0 0 1px #c25e7e}
 
-/* ===== Carregando (painel do barbeiro e Painel ADM) =====
+/* ===== Carregando (Painel Usuário e Painel ADM) =====
    Spinner no botão ocupado + aviso leve flutuante. O overlay é só
    visual (pointer-events:none): mostra que está trabalhando sem
    travar a tela, a rolagem ou os outros botões. */

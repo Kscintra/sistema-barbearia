@@ -1,4 +1,4 @@
-/* NexAgenda PWA — só nos painéis (barbeiro e ADM), nunca no link do cliente.
+/* NexAgenda PWA — só nos painéis (usuário e ADM), nunca no link do cliente.
    Registra o service worker do próprio painel e mostra o botão
    "Instalar app" quando o aparelho oferece a instalação:
    - Android/Chrome: usa o convite oficial (beforeinstallprompt);
@@ -9,7 +9,7 @@
   var m = location.pathname.match(/^\/(painel|dono)(\/|$)/);
   if (!m) return;
   var painel = m[1];
-  var nomeApp = painel === 'dono' ? 'NexAgenda ADM' : 'NexAgenda';
+  var nomeApp = painel === 'dono' ? 'NexAgenda ADM' : 'NexAgenda Usuário';
   var convite = null;
 
   var jaInstalado = function () {

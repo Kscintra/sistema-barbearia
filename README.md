@@ -23,12 +23,12 @@ preto/dourado/branco, responsivo para celular.
   até 30 s e 2 MB finais em base64 — vídeos maiores até 30 MB são comprimidos
   no navegador quando o aparelho suporta, senão aviso do limite — tudo salvo
   na coluna `foto_url`, sem migration nova; clientes postam, só o master remove/fixa/promove —
-  master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no painel do master).
+  master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no Painel Usuário (master)).
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
   e só quando houver. A logo de cada barbearia (upload comprimido no
-  celular em Minha barbearia no painel do barbeiro/master, com prévia e
+  celular em Minha barbearia no Painel Usuário (master), com prévia e
   remover — sem opção de logo no Painel ADM) aparece no círculo do topo
   do chat e do painel no lugar da tesoura/iniciais; sem logo, volta o
   ícone padrão. Fica em `configuracoes` no perfil da barbearia, sem
@@ -92,7 +92,7 @@ preto/dourado/branco, responsivo para celular.
   são links wa.me prontos; com ela configurada/ativada por barbearia, a
   confirmação ao agendar sai automática pelo WhatsApp Business cadastrado
   (se não configurada ou se a Meta recusar/falhar, a mensagem pronta continua disponível).
-- WhatsApp Business por barbearia (painel do barbeiro/master, aba WhatsApp;
+- WhatsApp Business por barbearia (Painel Usuário, aba WhatsApp;
   só o master altera): número cadastrado e mensagens editáveis de
   boas-vindas, confirmação, lembrete e cancelamento, com sugestões prontas,
   variáveis {nome}, {servico}, {data}, {hora}, {barbearia}, {barbeiro} e
@@ -107,7 +107,7 @@ preto/dourado/branco, responsivo para celular.
   de 24h), ativar/desativar, remover token, status e envio de teste.
   Ao agendar, o servidor tenta o envio automático e registra último
   envio/teste; falha não desfaz o agendamento e mantém os links wa.me.
-- Carregando nos dois painéis (barbeiro e ADM): toda ação que chama a
+- Carregando nos dois painéis (usuário e ADM): toda ação que chama a
   API mostra na hora o botão clicado desabilitado com spinner e texto
   ("Carregando…" ou o específico, ex.: "Salvando…", "Cancelando…")
   mais um aviso leve flutuante com spinner (`mostrarCarregando`/
@@ -205,7 +205,7 @@ automação de verdade, contratar/configurar um provedor Pix/PSP (ou adaptador
 do banco) que crie a cobrança vinculada ao `assinatura_id`/referência e
 envie o webhook assinado no formato documentado em
 `api/pagamento-webhook.js`; só então definir `PAGAMENTO_WEBHOOK_SECRET` na
-Vercel. Renovar fica no painel do master (aba Planos
+Vercel. Renovar fica no Painel Usuário (master) (aba Planos
 e tela de bloqueio do painel). No Painel ADM > Vitalícios, os códigos ficam
 separados em **Disponíveis**, **Usados** e **Revogados**: dá para gerar mais
 códigos de uma vez (1, 5, 10 ou 20) e **excluir um código disponível**
@@ -248,7 +248,7 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
    `nome, servico, data, hora, barbearia, barbeiro`. Aguarde o status
    **Aprovado**; template rejeitado/pendente não envia. Se mudar a ordem
    das variáveis no template, mude a ordem dos parâmetros no painel.
-6. **Ligar no painel:** painel da barbearia > aba **WhatsApp** > seção
+6. **Ligar no painel:** Painel Usuário > aba **WhatsApp** > seção
    **API oficial do WhatsApp (Meta)**: cole Phone Number ID e token,
    escolha **Template aprovado**, informe nome/idioma/parâmetros, marque
    **Ativar confirmação automática** e salve. O token é criptografado no
@@ -275,8 +275,8 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
 Os dois painéis são **PWAs instaláveis separados**, com ícone NexAgenda
 (símbolo da logo sobre fundo escuro, em `assets/icons/`):
 
-- **Painel da barbearia** (`/painel/`): manifest
-  `painel/manifest.webmanifest` (nome *NexAgenda — Painel da Barbearia*,
+- **Painel Usuário** (`/painel/`): manifest
+  `painel/manifest.webmanifest` (nome *NexAgenda — Painel Usuário*,
   `start_url`/`scope` `/painel/`) + `painel/sw.js`.
 - **Painel ADM** (`/dono/`): manifest `dono/manifest.webmanifest`
   (nome *NexAgenda — Painel ADM*, `start_url`/`scope` `/dono/`) +
