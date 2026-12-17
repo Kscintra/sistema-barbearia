@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-19">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-19">
-<script src="/assets/pwa.js?v=20261217-19"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-20">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-20">
+<script src="/assets/pwa.js?v=20261217-20"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-19">
-<link rel="preload" href="/assets/comum.js?v=20261217-19" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-20">
+<link rel="preload" href="/assets/comum.js?v=20261217-20" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-19" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -29,7 +29,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-19"></script>
+<script src="/assets/comum.js?v=20261217-20"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -66,7 +66,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-19" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -81,6 +81,7 @@ function atualizarTopoPainel(barbearia, subtitulo) {
 }
 
 let socialCarregada = false, carregandoSocial = false, socialPagina = 0, socialTemMais = false, _sentinelaObs = null;
+let lojaCarregada = false, carregandoLoja = false, produtoEditandoId = null, produtoEditandoFoto = '';
 async function carregar(forcar) {
   if (!tok) return telaLogin();
   if (!forcar && !D) {
@@ -96,7 +97,7 @@ async function carregar(forcar) {
       <section class="bloqueio-hero">
         <div class="cadeado">🔒</div>
         <h2 class="bloqueio-titulo">SISTEMA<br><span class="dourado">BLOQUEADO</span></h2>
-        <p class="bloqueio-texto">O plano venceu ou foi cancelado. Agendamento, painel e área social estão pausados — <b>seus dados continuam salvos</b>, nada foi apagado. Renove o plano para liberar tudo de novo.</p>
+        <p class="bloqueio-texto">O plano venceu ou foi cancelado. Agendamento, painel e loja estão pausados — <b>seus dados continuam salvos</b>, nada foi apagado. Renove o plano para liberar tudo de novo.</p>
         <span class="selo-bloqueado">● BLOQUEADO</span>
         <button class="btn-renovar-plano" onclick="document.getElementById('renovar').scrollIntoView({behavior:'smooth'})">RENOVAR PLANO</button>
       </section>
@@ -109,10 +110,11 @@ async function carregar(forcar) {
       </div>`; return; }
     tok = ''; storeRemove('tok'); return telaLogin(d.erro);
   }
-  const postsAntes = D && D.posts;
+  const postsAntes = D && D.posts, produtosAntes = D && D.produtos;
   D = normalizarDadosServicos(d);
   if (!(D.posts || []).length && (postsAntes || []).length) D.posts = postsAntes;
-  cacheGravar('painel', { ...D, posts: null });
+  if (!(D.produtos || []).length && (produtosAntes || []).length) D.produtos = produtosAntes;
+  cacheGravar('painel', { ...D, posts: null, produtos: null });
   desenharRapido();
 }
 function desenharRapido() {
@@ -142,7 +144,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-19" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -172,7 +174,7 @@ async function entrar() {
   // Salva só o usuário (nunca a senha). O token não é salvo: ao reabrir ou
   // recarregar o link do painel, volta para a página de login e senha.
   lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado);
-  tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; socialCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
+  tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; socialCarregada = false; lojaCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
@@ -191,11 +193,11 @@ async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 
 function desenhar() {
   if (aba === 'barbeiros' && !masterEquipe()) aba = 'agenda'; // master único não tem aba de equipe
   if (aba === 'planos' && !master()) aba = 'agenda';
-  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],...(masterEquipe()?[['barbeiros','Barbeiros']]:[]),['config','Meus horários e serviços'],['whatsapp','WhatsApp'],['social','Social'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
+  const abas = [['agenda','Agenda'],['faturamento','Faturamento'],...(masterEquipe()?[['barbeiros','Barbeiros']]:[]),['config','Meus horários e serviços'],['whatsapp','WhatsApp'],['loja','Loja'],['link','Meu link'],...(master()?[['planos','Planos']]:[])];
   $('conteudo').innerHTML = `
     <nav class="abas">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
-  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, whatsapp: abaWhatsApp, social: abaSocial, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
+  ({ agenda: abaAgenda, faturamento: abaFaturamento, barbeiros: abaBarbeiros, config: abaConfig, whatsapp: abaWhatsApp, loja: abaLoja, link: abaLink, planos: abaPlanos }[aba] || abaAgenda)();
 }
 
 /* Agenda simples no celular: filtro Hoje/Amanhã/Todos, lista limpa
@@ -292,7 +294,7 @@ async function atualizarAgendamentosAuto() {
     ['faturamento_por_barbeiro', 'faturamento_total', 'faturamento_mes_por_barbeiro', 'faturamento_mes_total']
       .forEach(k => { if (d[k] != null) D[k] = d[k]; });
     agendaAtualizadoEm = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    cacheGravar('painel', { ...D, posts: null });
+    cacheGravar('painel', { ...D, posts: null, produtos: null });
     if (aba !== 'agenda') return; // dados novos já estão em D para quando voltar
     if (antes === JSON.stringify(D.agendamentos)) {
       const el = $('agenda-atualizado');
@@ -454,7 +456,7 @@ function abaConfig() {
       </div></div>`;
   }).join('');
   $('aba-conteudo').innerHTML = `${master() ? `<section class="card"><h2>Meu negócio</h2>
-    <p class="mut">Nome que aparece no topo do chatbot, na social, nas mensagens e no seu link. Ao trocar, o link novo é gerado e o antigo continua funcionando.</p>
+    <p class="mut">Nome que aparece no topo do chatbot, na loja, nas mensagens e no seu link. Ao trocar, o link novo é gerado e o antigo continua funcionando.</p>
     <label>Nome do negócio</label>
     <input id="perfil-nome" maxlength="80" value="${esc(D.barbearia.nome)}" placeholder="Nome do seu negócio" autocomplete="organization">
     <label>WhatsApp do negócio</label>
@@ -561,7 +563,7 @@ function removerLogoBarbearia() {
 }
 /* Tema do negócio: toque aplica a prévia na hora e salva no servidor
    (por barbearia); se salvar falhar, volta ao tema anterior. Reflete no
-   painel e no chat/social do cliente. */
+   painel e no chat/loja do cliente. */
 let temaSalvando = false;
 function marcarTemaOpcoes(tema) {
   document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => {
@@ -685,6 +687,138 @@ async function trocarMinhaSenha() {
   aviso(msg, d.mensagem || 'Senha trocada com sucesso.', 'ok');
 }
 
+
+/* ---------- loja do negócio (produtos; cliente vê e pede no WhatsApp) ---------- */
+async function carregarLojaPainel() {
+  if (carregandoLoja) return;
+  carregandoLoja = true;
+  const [r, d] = await api('/api/painel?loja=1&so_loja=1', null, tok, { timeout: 15000, carregando: 'Carregando produtos…' });
+  carregandoLoja = false;
+  if (!r.ok) {
+    const el = $('loja-lista-painel');
+    if (el && !lojaCarregada) el.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar a loja')}</div><button class="alt" style="width:100%" onclick="carregarLojaPainel()">Tentar de novo</button>`;
+    return;
+  }
+  D.produtos = d.produtos || [];
+  lojaCarregada = true;
+  if (aba === 'loja') preencherLojaPainel();
+}
+function produtoPainelHtml(prod) {
+  return `<article class="card produto ${prod.ativo ? '' : 'oculto'}">
+    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
+    <h3>${esc(prod.nome)} ${prod.ativo ? '' : '<span class="badge cliente">Oculto</span>'}</h3>
+    ${prod.descricao ? `<p class="mut descricao">${esc(prod.descricao)}</p>` : ''}
+    <div class="preco-produto">${money(prod.preco)}</div>
+    ${master() ? `<div class="acoes-post">
+      <button class="alt" onclick="editarProduto('${prod.id}')">Editar</button>
+      <button class="alt" onclick="alternarProduto('${prod.id}',${!prod.ativo})">${prod.ativo ? 'Ocultar' : 'Mostrar'}</button>
+      <button class="perigo" onclick="removerProduto('${prod.id}')">Remover</button>
+    </div>` : ''}
+  </article>`;
+}
+function preencherLojaPainel() {
+  const el = $('loja-lista-painel'); if (!el) return;
+  const produtos = D.produtos || [];
+  el.innerHTML = produtos.length
+    ? `<div class="loja-grade">${produtos.map(produtoPainelHtml).join('')}</div>`
+    : '<div class="card mut">Nenhum produto cadastrado ainda.</div>';
+}
+function limparFormProduto() {
+  produtoEditandoId = null; produtoEditandoFoto = '';
+  ['prod-nome', 'prod-preco', 'prod-descricao', 'prod-foto-link'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  const ativo = $('prod-ativo'); if (ativo) ativo.checked = true;
+  window.fotoProduto = null;
+  removerMidiaSocial('prod-arquivo', 'prod-previa', 'fotoProduto');
+  const titulo = $('prod-form-titulo'); if (titulo) titulo.textContent = 'Cadastrar produto';
+  const btn = $('prod-salvar'); if (btn) btn.textContent = 'Cadastrar produto';
+  const cancelar = $('prod-cancelar'); if (cancelar) cancelar.style.display = 'none';
+}
+function editarProduto(id) {
+  const prod = (D.produtos || []).find(x => x.id === id); if (!prod) return;
+  produtoEditandoId = id;
+  produtoEditandoFoto = prod.foto_url || '';
+  $('prod-nome').value = prod.nome || '';
+  $('prod-preco').value = prod.preco == null ? '' : String(prod.preco).replace('.', ',');
+  $('prod-descricao').value = prod.descricao || '';
+  $('prod-foto-link').value = /^https:\/\//i.test(prod.foto_url || '') ? prod.foto_url : '';
+  $('prod-ativo').checked = prod.ativo !== false;
+  window.fotoProduto = null;
+  $('prod-previa').innerHTML = prod.foto_url
+    ? `<img src="${esc(prod.foto_url)}" alt="Foto atual do produto" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px">`
+    : '';
+  $('prod-form-titulo').textContent = 'Editar produto';
+  $('prod-salvar').textContent = 'Salvar produto';
+  $('prod-cancelar').style.display = '';
+  $('prod-nome').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('prod-nome').focus({ preventScroll: true });
+}
+async function salvarProduto() {
+  const nome = $('prod-nome').value.trim();
+  const preco = $('prod-preco').value.trim();
+  if (nome.length < 2) return aviso($('prod-msg'), 'Informe o nome do produto.');
+  if (!preco) return aviso($('prod-msg'), 'Informe o preço do produto (ex.: 29,90).');
+  const foto = window.fotoProduto || $('prod-foto-link').value.trim() || produtoEditandoFoto || '';
+  const btn = $('prod-salvar');
+  const restaurar = botaoOcupado(btn, 'Salvando…');
+  const [r, d] = await api('/api/painel', {
+    acao: 'salvar_produto', id: produtoEditandoId, nome, preco,
+    descricao: $('prod-descricao').value, foto_url: foto, ativo: $('prod-ativo').checked,
+  }, tok, { timeout: 60000, carregando: 'Salvando produto…' });
+  restaurar(produtoEditandoId ? 'Salvar produto' : 'Cadastrar produto');
+  if (!r.ok) return aviso($('prod-msg'), d.erro || 'Não consegui salvar o produto. Tente de novo.');
+  D.produtos = d.produtos || D.produtos;
+  lojaCarregada = true;
+  limparFormProduto();
+  aviso($('prod-msg'), d.mensagem || 'Produto salvo na loja!', 'ok');
+  preencherLojaPainel();
+}
+async function alternarProduto(id, ativo) {
+  const [r, d] = await api('/api/painel', { acao: 'alternar_produto', id, ativo }, tok, { carregando: ativo ? 'Mostrando produto…' : 'Ocultando produto…' });
+  if (!r.ok) return alert(d.erro);
+  D.produtos = d.produtos || D.produtos;
+  preencherLojaPainel();
+}
+async function removerProduto(id) {
+  const prod = (D.produtos || []).find(x => x.id === id);
+  if (!confirm(`Remover "${prod ? prod.nome : 'este produto'}" da loja?`)) return;
+  const [r, d] = await api('/api/painel', { acao: 'remover_produto', id }, tok, { carregando: 'Removendo produto…' });
+  if (!r.ok) return alert(d.erro);
+  D.produtos = d.produtos || (D.produtos || []).filter(x => x.id !== id);
+  if (produtoEditandoId === id) limparFormProduto();
+  preencherLojaPainel();
+}
+function abaLoja() {
+  $('aba-conteudo').innerHTML = `
+  <section class="card"><h2>Loja do negócio</h2>
+    <p class="mut">Produtos que o cliente vê na aba <b>Loja</b> do seu link e pede direto no seu WhatsApp.</p>
+    ${master() ? `
+    <h3 id="prod-form-titulo">Cadastrar produto</h3>
+    <label for="prod-nome">Nome do produto</label>
+    <input id="prod-nome" placeholder="Ex.: Pomada modeladora 150g" maxlength="100">
+    <label for="prod-preco">Preço (R$)</label>
+    <input id="prod-preco" placeholder="Ex.: 29,90" inputmode="decimal">
+    <label for="prod-descricao">Descrição</label>
+    <textarea id="prod-descricao" rows="3" placeholder="Ex.: Fixação forte, efeito matte…" maxlength="600"></textarea>
+    <label class="foto-upload" for="prod-arquivo">📷 Foto do produto<small>Foto da galeria/câmera — é comprimida no celular antes de salvar</small></label>
+    <input id="prod-arquivo" class="foto-arquivo" type="file" accept="image/*">
+    <div id="prod-previa"></div>
+    <input id="prod-foto-link" placeholder="…ou link da foto (opcional)" inputmode="url">
+    <label class="linha" style="align-items:center"><input id="prod-ativo" type="checkbox" checked style="flex:none;width:22px;height:22px"> Visível na loja do cliente</label>
+    <div id="prod-msg"></div>
+    <button id="prod-salvar" style="width:100%" onclick="salvarProduto()">Cadastrar produto</button>
+    <button id="prod-cancelar" class="alt" style="width:100%;margin-top:8px;display:none" onclick="limparFormProduto()">Cancelar edição</button>`
+    : '<p class="mut">Só o master cadastra e edita os produtos da loja.</p>'}
+  </section>
+  <div class="linha"><span class="mut" style="flex:1">Produtos da loja</span>
+    <button class="alt" style="flex:none;padding:8px 14px" onclick="carregarLojaPainel()">↻ Atualizar</button></div>
+  <div id="loja-lista-painel">${lojaCarregada || (D.produtos || []).length ? '' : '<div class="card mut"><span class="spinner" aria-hidden="true"></span>Carregando produtos…</div>'}</div>`;
+  window.fotoProduto = null; produtoEditandoId = null; produtoEditandoFoto = '';
+  if (master()) ligarMidiaSocial('prod-arquivo', 'prod-previa', 'fotoProduto', 'prod-msg');
+  if ((D.produtos || []).length) preencherLojaPainel();
+  carregarLojaPainel();
+}
+
+/* ---------- social legada (sem aba na tela; posts preservados) ----------
 /* ---------- social da barbearia (leve: paginado, mídia lazy, comentários
    sob demanda, ações atualizam só o post — sem recarregar o painel) ---------- */
 const SOCIAL_POR_PAGINA = 8;

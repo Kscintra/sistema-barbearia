@@ -695,3 +695,22 @@ input[type=time]{min-width:0}
   .horario-linha{grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:14px}
   .tema-opcao{padding:12px 10px}
 }
+
+/* Loja: vitrine de produtos do cliente e lista do painel */
+.loja-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.produto{margin:0;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.produto img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#111;display:block}
+.produto-sem-foto{width:100%;aspect-ratio:1/1;border-radius:12px;background:#222;display:flex;align-items:center;justify-content:center;font-size:44px}
+.produto h3{margin:2px 0 0;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.produto .descricao{margin:0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.produto .preco-produto{font-size:19px;font-weight:800;color:#d4af37;margin-top:auto}
+.produto .btn-whats{margin:4px 0 0;padding:12px 10px;font-size:15px}
+.produto .acoes-post{margin-top:4px}
+.produto.oculto{opacity:.62}
+body.tema-estetica .produto img,body.tema-estetica .produto-sem-foto{background:#fdf3f5}
+body.tema-estetica .produto .preco-produto{color:#a84a68}
+body.tema-verde .produto img,body.tema-verde .produto-sem-foto{background:#f0f8f2}
+body.tema-verde .produto .preco-produto{color:#146c43}
+body.tema-azul .produto img,body.tema-azul .produto-sem-foto{background:#eff6ff}
+body.tema-azul .produto .preco-produto{color:#1d4ed8}
+@media (max-width:360px){.loja-grade{gap:8px}.produto{padding:10px}}

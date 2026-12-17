@@ -5,8 +5,8 @@ preto/dourado/branco, responsivo para celular.
 
 ## Estrutura
 - `index.html` — cliente (link do barbeiro): chat de agendamento, aba
-  **Meus horários** e social daquela barbearia, mais nada — barra inferior
-  Agendar/Meus horários/Social, sem
+  **Meus horários** e a **Loja** daquele negócio, mais nada — barra inferior
+  Agendar/Meus horários/Loja, sem
   planos/assinar/entrar e sem aba de serviços solta (serviços e
   preços ficam dentro do chat); abre no chatbot estilo WhatsApp
   (sem numeração/tesouras), agendamento guiado
@@ -20,17 +20,12 @@ preto/dourado/branco, responsivo para celular.
   daquela barbearia — API devolve campos enxutos, sem nome/WhatsApp nem
   dados de outros clientes — podendo cancelar horário ainda futuro
   (horário que já passou não cancela pela tela/API);
-  social otimizada para celular: feed paginado (8 posts/página, rolagem
-  infinita + botão), mídia fora do JSON (`api/midia.js` serve foto/vídeo
-  binário com cache e Range; vídeo só baixa perto da tela e pausa fora
-  dela, foto com lazy), comentários sob demanda paginados e curtir/
-  comentar/postar atualizam só o post, sem recarregar o feed; posts/
-  comentários/curtidas e upload de foto ou vídeo do celular
-  (galeria/câmera, prévia/player, foto comprimida até ~300 KB; vídeo curto
-  até 30 s e 2 MB finais em base64 — vídeos maiores até 30 MB são comprimidos
-  no navegador quando o aparelho suporta, senão aviso do limite — tudo salvo
-  na coluna `foto_url`, sem migration nova; clientes postam, só o master remove/fixa/promove —
-  master único no plano até 1, master com equipe nos planos 3/5); plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no Painel Usuário (master)).
+  Loja do negócio (substituiu a área social na tela; posts antigos ficam
+  preservados no banco/API, sem aba): vitrine em grade com foto, nome,
+  descrição e preço dos produtos ativos, carregada só ao abrir a aba
+  (`/api/publico?loja=1&so_loja=1`), e botão **Pedir no WhatsApp** que abre
+  `wa.me` do WhatsApp Business do negócio com o produto e o preço na
+  mensagem; plano pausado mostra só “agendamento temporariamente indisponível” ao cliente (planos/Pix/código vitalício só no Painel Usuário (master)).
   Endereço Neozor Mantovanelli, 701, Jaú/SP só nas mensagens de WhatsApp.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
@@ -46,7 +41,7 @@ preto/dourado/branco, responsivo para celular.
   (`body.tema-estetica`/`body.tema-verde`/`body.tema-azul` em `assets/estilo.css`,
   `aplicarTema` em `assets/comum.js`); salvo no mesmo perfil em
   `configuracoes`, sem migration nova, e refletindo no painel
-  (inclusive tela de plano bloqueado) e no chat/social do cliente.
+  (inclusive tela de plano bloqueado) e no chat/loja do cliente.
   Barbeiro comum vê o tema aplicado, só o master troca. O fundo do
   `<html>` acompanha o tema (sem margem/faixa preta lateral nos temas
   claros) e o layout é responsivo sem overflow horizontal no celular:
@@ -56,15 +51,19 @@ preto/dourado/branco, responsivo para celular.
   (separado por barbeiro + total só para master com equipe, planos 3/5;
   master único do plano 1 vê o dele), cadastro de barbeiros só pelo master
   com equipe até o limite da faixa (máx. 5), horários/serviços próprios de
-  cada barbeiro, aba Social da barbearia (master posta foto/vídeo com
-  legenda, fixa, destaca, edita legenda, remove posts/comentários e vê
-  curtidas/comentários; barbeiro comum só posta e comenta), Meu link,
+  cada barbeiro, aba **Loja** (master cadastra/edita/oculta/remove
+  produtos com foto da galeria/câmera comprimida no celular ou link,
+  nome, preço, descrição e visível/oculto; barbeiro comum só vê a lista;
+  produtos em `configuracoes`, chave `barbearia:<id>:loja`, sem migration
+  nova, máx. 60 — ações `salvar_produto`/`alternar_produto`/
+  `remover_produto` em `api/painel.js`, leitura leve `?loja=1&so_loja=1`
+  no painel e no público, cliente só recebe ativos), Meu link,
   esqueci minha senha; cada usuário (master/barbeiro) salva o próprio
   número/WhatsApp de recuperação em “Meus horários e serviços → Número
   para recuperação de senha” (senha atual para confirmar, número único
   entre usuários ativos, salvo canônico com DDI em `usuarios.telefone`);
   master edita nome/WhatsApp/Instagram/logo/tema da própria barbearia em
-  “Meus horários e serviços” — reflete no chatbot/social/mensagens,
+  “Meus horários e serviços” — reflete no chatbot/loja/mensagens,
   gera slug/link novo e o slug antigo continua resolvendo (alias em
   `configuracoes`, sem migration nova além da já existente)
   pelo telefone.
@@ -143,12 +142,12 @@ preto/dourado/branco, responsivo para celular.
   `botaoOcupado` em `assets/comum.js`, CSS em `assets/estilo.css`).
   O aviso é só visual (`pointer-events:none`): não trava a tela nem a
   rolagem; ao terminar, some e a tela mostra sucesso/erro como antes.
-  Carregar listas (painel, ADM, social, comentários, planos) também
+  Carregar listas (painel, ADM, loja, planos) também
   mostra spinner. Atualizações automáticas em segundo plano (agenda a
-  cada 30s, verificação de cadastro, rolagem infinita do social) são
+  cada 30s, verificação de cadastro, carregamento da loja) são
   silenciosas para não piscar na tela. Preparar logo/foto/vídeo mostra
   "Preparando…" e desabilita salvar/publicar até ficar pronto.
-- Bloqueio sem plano (cliente, social e agenda do painel); aviso de renovação
+- Bloqueio sem plano (cliente, loja e agenda do painel); aviso de renovação
   faltando 7 dias até vencer; vitalício sem aviso. Login com plano inativo
   entra só na tela de bloqueio/renovação do painel.
 - Cadastro pelo Painel ADM (Sistemas > Cadastrar novo sistema): slug e login
@@ -340,7 +339,7 @@ Os dois painéis são **PWAs instaláveis separados**, com ícone NexAgenda
   (nome *NexAgenda — Painel ADM*, `start_url`/`scope` `/dono/`) +
   `dono/sw.js`. Dá para instalar os dois lado a lado no mesmo celular.
 - O **link do cliente não é PWA** e não ganhou botão de instalar nem de
-  painel: continua só chat de agendamento + social daquela barbearia.
+  painel: continua só chat de agendamento + Meus horários + loja daquele negócio.
 
 **Botão Instalar app** (`assets/pwa.js`, só nos painéis): aparece no topo
 quando o aparelho oferece instalação — Android/Chrome pelo convite oficial

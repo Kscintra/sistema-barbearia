@@ -94,8 +94,8 @@ html[data-tema-cliente="azul"] .barra{background:#fff;border-top-color:#c9def8}
 html[data-tema-cliente="azul"] .barra button{color:#5c7396}
 html[data-tema-cliente="azul"] .barra .on{color:#2563eb}
 </style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-19">
-<link rel="preload" href="/assets/comum.js?v=20261217-19" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-20">
+<link rel="preload" href="/assets/comum.js?v=20261217-20" as="script">
 </head>
 <body class="cliente">
 <script>
@@ -133,9 +133,9 @@ else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-t
 <nav class="barra" id="barra">
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
   <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
-  <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
+  <button data-view="loja" onclick="ir('loja')"><span class="ico">🛍️</span>Loja</button>
 </nav>
-<script src="/assets/comum.js?v=20261217-19"></script>
+<script src="/assets/comum.js?v=20261217-20"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
@@ -146,6 +146,7 @@ function salvarCliente(nome, whatsapp) {
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
 let socialCarregada = false, carregandoSocial = false, carregando = false, clienteRenderizado = false;
+let lojaCarregada = false, carregandoLoja = false;
 let socialPagina = 0, socialTemMais = false, _meusPosts = null, _sentinelaObs = null;
 /* O tema salvo já entrou no primeiro desenho; aqui só revela a página
    na primeira visita, quando o tema acabou de chegar da API. */
@@ -187,7 +188,7 @@ async function carregar(forcar) {
     if (!forcar && !S) {
       try {
         const emCache = dadosClienteEmCache();
-        if (emCache) { S = normalizarDadosServicos(emCache); socialCarregada = false; aplicarDados(); }
+        if (emCache) { S = normalizarDadosServicos(emCache); socialCarregada = false; lojaCarregada = false; aplicarDados(); }
       } catch { cacheLimpar('publico:'); S = null; }
     }
     let r, d;
@@ -207,10 +208,11 @@ async function carregar(forcar) {
       if (!S) telaErroCarregar((d && d.erro) || 'Demorou demais para carregar. Confira sua internet e tente de novo.');
       return;
     }
-    const postsAntes = S && S.posts;
+    const postsAntes = S && S.posts, produtosAntes = S && S.produtos;
     S = normalizarDadosServicos(d);
     if (!S.posts && postsAntes) S.posts = postsAntes;
-    salvarDadosCliente({ ...S, posts: null });
+    if (!S.produtos && produtosAntes) S.produtos = produtosAntes;
+    salvarDadosCliente({ ...S, posts: null, produtos: null });
     aplicarDados();
   } catch (e) {
     if (!S) telaErroCarregar('Não consegui carregar. Tente de novo.');
@@ -241,14 +243,14 @@ function aplicarDados() {
   clienteRenderizado = true;
 }
 function ir(v) {
-  // Cliente tem chat de agendamento, Meus horários e social desta barbearia.
-  view = ['social', 'horarios'].includes(v) ? v : 'chat';
+  // Cliente tem chat de agendamento, Meus horários e a Loja deste negócio.
+  view = ['loja', 'horarios'].includes(v) ? v : 'chat';
   if (view !== 'chat') { chatSeq++; chatOcupado = false; }
   const st = $('status-chat'); if (st) st.style.display = view === 'chat' ? '' : 'none';
   document.querySelectorAll('#barra button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   if (!S) { telaErroCarregar('Ainda carregando…'); carregar(true); return; }
   if (!S.ativo) return telaIndisponivel();
-  (view === 'social' ? telaSocial : view === 'horarios' ? telaMeusHorarios : telaChat)();
+  (view === 'loja' ? telaLoja : view === 'horarios' ? telaMeusHorarios : telaChat)();
   window.scrollTo(0, 0);
 }
 
@@ -258,7 +260,7 @@ function telaIndisponivel() {
   $('conteudo').innerHTML = `<section class="card" style="text-align:center">
     <div class="cadeado">🔒</div>
     <h2>Agendamento temporariamente indisponível</h2>
-    <p class="mut">O agendamento e a área social da ${esc(S.barbearia.nome)} estão pausados no momento. Tente de novo mais tarde.</p>
+    <p class="mut">O agendamento e a loja da ${esc(S.barbearia.nome)} estão pausados no momento. Tente de novo mais tarde.</p>
     <button class="alt" style="width:100%" onclick="carregar(true)">Tentar de novo</button>
   </section>`;
 }
@@ -631,7 +633,51 @@ function passoServicosPrecos() {
     extra: listaServicosHtml(true) });
 }
 
-/* ---------- social (leve: paginado, mídia lazy, comentários sob demanda) ---------- */
+
+/* ---------- loja (produtos do negócio; pedido pelo WhatsApp) ---------- */
+async function carregarLoja() {
+  if (carregandoLoja) return;
+  carregandoLoja = true;
+  const [r, d] = await api('/api/publico?slug=' + encodeURIComponent(slugAtual()) + '&loja=1&so_loja=1', null, null, { timeout: 10000 });
+  carregandoLoja = false;
+  if (!r.ok) {
+    const el = $('loja-lista');
+    if (el && !lojaCarregada) el.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar a loja')}</div><button class="alt" style="width:100%" onclick="carregarLoja()">Tentar de novo</button>`;
+    return;
+  }
+  S.produtos = d.produtos || [];
+  if (d.barbearia && d.barbearia.whatsapp) S.barbearia.whatsapp = d.barbearia.whatsapp;
+  lojaCarregada = true;
+  if (view === 'loja') preencherLoja();
+}
+function produtoClienteHtml(prod) {
+  const whats = whatsappCanonico(S.barbearia.whatsapp || '');
+  const msg = `Olá! Vi na loja da ${S.barbearia.nome} e quero pedir:\n${prod.nome} — ${money(prod.preco)}\nAinda está disponível?`;
+  return `<article class="card produto">
+    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
+    <h3>${esc(prod.nome)}</h3>
+    ${prod.descricao ? `<p class="mut descricao">${esc(prod.descricao)}</p>` : ''}
+    <div class="preco-produto">${money(prod.preco)}</div>
+    ${whats ? `<a class="btn-whats" target="_blank" rel="noopener" href="https://wa.me/${esc(whats)}?text=${encodeURIComponent(msg)}">Pedir no WhatsApp</a>` : ''}
+  </article>`;
+}
+function preencherLoja() {
+  const el = $('loja-lista'); if (!el) return;
+  const produtos = S.produtos || [];
+  el.innerHTML = produtos.length
+    ? `<div class="loja-grade">${produtos.map(produtoClienteHtml).join('')}</div>`
+    : '<div class="card mut">Nenhum produto na loja ainda. Volte em breve!</div>';
+}
+function telaLoja() {
+  $('conteudo').innerHTML = `
+  <section class="card"><h2>Loja · ${esc(S.barbearia.nome)}</h2>
+    <p class="mut">Escolha um produto e peça direto no WhatsApp do negócio.</p></section>
+  <div id="loja-lista">${lojaCarregada || (S.produtos || []).length ? '' : '<div class="card mut"><span class="spinner" aria-hidden="true"></span>Carregando produtos…</div>'}</div>`;
+  if ((S.produtos || []).length) preencherLoja();
+  carregarLoja();
+}
+
+/* ---------- social legada (sem aba na tela; posts preservados) ---------- */
 const SOCIAL_POR_PAGINA = 8;
 const meusPostsSet = () => _meusPosts || (_meusPosts = new Set(JSON.parse(storeGet('meusPosts') || '[]')));
 async function carregarSocial(reiniciar) {

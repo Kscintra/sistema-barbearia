@@ -256,7 +256,7 @@ const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map
 /* Tema do negócio (salvo por negócio no perfil): 'barbearia' é o
    preto/dourado padrão; 'estetica' é o claro/rosa/dourado suave tipo
    Bortotto Glow; 'verde' e 'azul' são claros nas respectivas cores.
-   Vale para o painel e para o chat/social do cliente.
+   Vale para o painel e para o chat/loja do cliente.
    No Painel Usuário, aplicarTema só é chamado depois do login; aplicar
    o tema do assinante remove a identidade NexAgenda da tela de acesso. */
 const TEMAS_NEGOCIO = ['barbearia', 'estetica', 'verde', 'azul'];
@@ -546,7 +546,7 @@ function planosHtml(faixas, atualLimite, atualPlano, acao, whatsapp, modo){
       ${mensal ? '' : `<span class="plano-selo" data-economia${eco>0?'':' style="display:none"'}>Economize ${money(eco)}</span>`}
       <div class="plano-nome">PLANO ${mensal ? 'MENSAL' : 'ANUAL'}</div>
       <div class="plano-preco-grande"><span data-preco>${money(valor)}</span><small>/${mensal ? 'mês' : 'ano'}</small></div>
-      <p class="plano-desc" data-desc>${mensal ? '30' : '365'} dias de acesso · agendamento, painel e área social · ${sel === 1 ? 'master único, sem cadastrar outros barbeiros' : 'master com equipe: cadastra barbeiros e vê o faturamento separado'}</p>
+      <p class="plano-desc" data-desc>${mensal ? '30' : '365'} dias de acesso · agendamento, painel e loja · ${sel === 1 ? 'master único, sem cadastrar outros barbeiros' : 'master com equipe: cadastra barbeiros e vê o faturamento separado'}</p>
       <button class="btn-pix" data-pix onclick="pagarPlanoSelecionado('${id}','${tipo}',this)">${verbo === 'Renovar' ? '↻' : '✦'} ${verbo} ${tipo} · ${money(valor)} com Pix</button>
       <a class="btn-whats" data-whats target="_blank" rel="noopener" href="${whatsHref}">💬 Falar no WhatsApp</a>
     </div>`;
@@ -574,7 +574,7 @@ function selecionarFaixaPlano(id, limite){
     const whats = cardEl.querySelector('[data-whats]');
     whats.href = 'https://wa.me/' + ctx.whatsapp + '?text=' + encodeURIComponent(`Olá! Quero ${(ctx.verbo || 'Renovar').toLowerCase()} o plano ${tipo} (até ${limite} barbeiro${limite>1?'s':''}) por ${money(valor)}.`);
     const desc = cardEl.querySelector('[data-desc]');
-    if (desc) desc.textContent = `${tipo === 'mensal' ? '30' : '365'} dias de acesso · agendamento, painel e área social · ${limite === 1 ? 'master único, sem cadastrar outros barbeiros' : 'master com equipe: cadastra barbeiros e vê o faturamento separado'}`;
+    if (desc) desc.textContent = `${tipo === 'mensal' ? '30' : '365'} dias de acesso · agendamento, painel e loja · ${limite === 1 ? 'master único, sem cadastrar outros barbeiros' : 'master com equipe: cadastra barbeiros e vê o faturamento separado'}`;
     const selo = cardEl.querySelector('[data-economia]');
     if (selo) { const eco = f.mensal * 12 - f.anual; selo.textContent = eco > 0 ? `Economize ${money(eco)}` : ''; selo.style.display = eco > 0 ? '' : 'none'; }
   });

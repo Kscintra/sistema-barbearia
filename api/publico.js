@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, produtosLoja, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { carregarConfigWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
@@ -42,13 +42,22 @@ module.exports = async (req, res) => {
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, tema: perfil.tema || 'barbearia', logo_url: perfil.logo_url || '' },
         ativo: false, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
-        servicos: [], barbeiros: [], horarios: [], barbeiro_servicos: [], ocupados: [], posts: null,
+        servicos: [], barbeiros: [], horarios: [], barbeiro_servicos: [], ocupados: [], posts: null, produtos: null,
         horario_padrao: HORARIO_PADRAO,
       });
     }
     if (req.method === 'GET') {
       const q = req.query || {};
-      // Social sozinha e paginada: abrir/rolar o feed não baixa serviços,
+      // Loja sozinha: produtos ativos (com foto) só quando a aba Loja abre;
+      // cliente pede pelo WhatsApp do negócio.
+      if ((q.loja === '1' || q.loja === 'true') && (q.so_loja === '1' || q.so_loja === 'true')) {
+        const [produtos, perfilLoja] = await Promise.all([produtosLoja(b), perfilBarbearia(b)]);
+        if (res.setHeader) res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=30');
+        return json(res, 200, { ativo: true,
+          barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfilLoja.whatsapp_business.numero },
+          produtos });
+      }
+      // Social legada paginada: abrir/rolar o feed não baixa serviços,
       // agenda nem mídia (posts leves, 8 por página).
       if ((q.social === '1' || q.social === 'true') && (q.so_social === '1' || q.so_social === 'true')) {
         const feed = await feedSocial(b, { pagina: q.pagina, limite: q.limite || 8, fingerprint: q.fp });
@@ -82,7 +91,7 @@ module.exports = async (req, res) => {
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, tema: perfil.tema || 'barbearia', logo_url: perfil.logo_url || '' },
         ativo, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
-        servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts,
+        servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts, produtos: null,
         social_tem_mais: feed ? feed.tem_mais : false, social_proxima_pagina: feed ? feed.proxima_pagina : null,
         horario_padrao: HORARIO_PADRAO,
       });

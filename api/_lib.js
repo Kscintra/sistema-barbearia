@@ -336,7 +336,55 @@ function normalizarVinculos(vinculos, servicosNorm, mapa = {}) {
   }
   return [...vistos.values()];
 }
-/* ---- Social leve ----
+/* ---- Loja (produtos) sem migration ----
+   Produtos ficam em configuracoes, chave barbearia:<id>:loja, como
+   { produtos: [{ id, nome, preco, descricao, foto_url, ativo, criado_em }] }.
+   Foto enviada é comprimida no navegador (data URL pequena); link
+   https externo também vale. Cliente só vê ativos e pede no WhatsApp. */
+const LOJA_MAX_PRODUTOS = 60;
+const FOTO_PRODUTO_MAX_CHARS = 470000; // ~350 KB, igual ao teto da foto social
+function precoProduto(v) {
+  if (v == null || v === '') return null;
+  let t = String(v).trim().replace(/R\$/gi, '').replace(/\s/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n <= 999999 ? Math.round(n * 100) / 100 : null;
+}
+function fotoProdutoValida(v) {
+  if (v == null || v === '') return '';
+  const s = String(v).trim();
+  if (/^https:\/\/[^\s]{4,2000}$/i.test(s)) return s;
+  return s.length <= FOTO_PRODUTO_MAX_CHARS &&
+    /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null;
+}
+function normalizarProduto(p) {
+  if (!p || typeof p !== 'object') return null;
+  const nome = String(p.nome || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  if (nome.length < 2) return null;
+  const foto = fotoProdutoValida(p.foto_url);
+  if (foto === null) return null;
+  return {
+    id: uuidOk(p.id) ? p.id : crypto.randomUUID(),
+    nome,
+    preco: precoProduto(p.preco),
+    descricao: String(p.descricao || '').trim().slice(0, 600),
+    foto_url: foto,
+    ativo: p.ativo !== false,
+    criado_em: p.criado_em || new Date().toISOString(),
+  };
+}
+async function produtosLoja(b, opts = {}) {
+  const salvo = b && b.id ? await configChave('barbearia:' + b.id + ':loja') : null;
+  const lista = salvo && Array.isArray(salvo.produtos) ? salvo.produtos : [];
+  const produtos = lista.map(normalizarProduto).filter(Boolean).slice(0, LOJA_MAX_PRODUTOS);
+  return opts.incluirInativos ? produtos : produtos.filter(p => p.ativo);
+}
+async function salvarProdutosLoja(id, produtos) {
+  const limpos = (produtos || []).map(normalizarProduto).filter(Boolean).slice(0, LOJA_MAX_PRODUTOS);
+  await salvarConfigChave('barbearia:' + id + ':loja', { produtos: limpos });
+  return limpos;
+}
+/* ---- Social leve (legado: posts preservados no banco, sem aba na tela) ----
    A mídia (base64 na coluna foto_url) NUNCA vai no JSON do feed: post com
    foto/vídeo enviado vira midia_url=/api/midia?... (binário com cache do
    navegador/CDN e Range para vídeo). Link externo continua direto.
@@ -396,4 +444,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, telefoneRecuperacao, telefoneRecuperacaoEmUso, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, telefoneRecuperacao, telefoneRecuperacaoEmUso, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, LOJA_MAX_PRODUTOS, precoProduto, fotoProdutoValida, normalizarProduto, produtosLoja, salvarProdutosLoja, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

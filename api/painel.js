@@ -1,4 +1,4 @@
-const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, telefoneRecuperacao, telefoneRecuperacaoEmUso, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, telefoneRecuperacao, telefoneRecuperacaoEmUso, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, LOJA_MAX_PRODUTOS, precoProduto, fotoProdutoValida, normalizarProduto, produtosLoja, salvarProdutosLoja, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
@@ -31,7 +31,13 @@ module.exports = async (req, res) => {
 
     if (req.method === 'GET') {
       const q = req.query || {};
-      // Social sozinha e paginada: não baixa agenda/faturamento junto.
+      // Loja sozinha: produtos (com foto) só quando a aba Loja abre.
+      if ((q.loja === '1' || q.loja === 'true') && (q.so_loja === '1' || q.so_loja === 'true')) {
+        const produtos = await produtosLoja(b, { incluirInativos: true });
+        if (res.setHeader) res.setHeader('Cache-Control', 'private, no-store');
+        return json(res, 200, { produtos });
+      }
+      // Social legada paginada: não baixa agenda/faturamento junto.
       if ((q.social === '1' || q.social === 'true') && (q.so_social === '1' || q.so_social === 'true')) {
         const feed = await feedSocial(b, { pagina: q.pagina, limite: q.limite || 8, fingerprint: q.fp });
         if (res.setHeader) res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=60');
@@ -414,6 +420,44 @@ module.exports = async (req, res) => {
       return json(res, 200, { ok: true });
     }
 
+    // Loja: master cadastra/edita/remove produtos (foto, nome, preço,
+    // descrição, ativo). Fica em configuracoes, sem migration nova.
+    if (['salvar_produto', 'remover_produto', 'alternar_produto'].includes(d.acao)) {
+      if (!master) return json(res, 403, { erro: 'Só o master cadastra produtos na loja.' });
+      const atuais = await produtosLoja(b, { incluirInativos: true });
+      if (d.acao === 'remover_produto') {
+        if (!uuidOk(d.id) || !atuais.some(x => x.id === d.id))
+          return json(res, 404, { erro: 'Produto não encontrado. Atualize a loja.' });
+        const produtos = await salvarProdutosLoja(bid, atuais.filter(x => x.id !== d.id));
+        return json(res, 200, { ok: true, produtos, mensagem: 'Produto removido da loja.' });
+      }
+      if (d.acao === 'alternar_produto') {
+        const alvo = atuais.find(x => x.id === d.id);
+        if (!uuidOk(d.id) || !alvo) return json(res, 404, { erro: 'Produto não encontrado. Atualize a loja.' });
+        alvo.ativo = d.ativo !== false;
+        const produtos = await salvarProdutosLoja(bid, atuais);
+        return json(res, 200, { ok: true, produtos, mensagem: alvo.ativo ? 'Produto visível na loja.' : 'Produto oculto da loja.' });
+      }
+      const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+      if (nome.length < 2) return json(res, 400, { erro: 'Informe o nome do produto.' });
+      const preco = precoProduto(d.preco);
+      if (preco == null) return json(res, 400, { erro: 'Informe o preço do produto (ex.: 29,90).' });
+      const foto = fotoProdutoValida(d.foto_url);
+      if (foto === null) return json(res, 400, { erro: 'Foto inválida ou muito grande. Envie uma foto menor.' });
+      const existente = uuidOk(d.id) ? atuais.find(x => x.id === d.id) : null;
+      if (d.id && !existente) return json(res, 404, { erro: 'Produto não encontrado. Atualize a loja.' });
+      if (!existente && atuais.length >= LOJA_MAX_PRODUTOS)
+        return json(res, 400, { erro: 'Limite de ' + LOJA_MAX_PRODUTOS + ' produtos na loja. Remova um para cadastrar outro.' });
+      const produto = normalizarProduto({
+        id: existente ? existente.id : undefined, nome, preco,
+        descricao: d.descricao, foto_url: foto, ativo: d.ativo !== false,
+        criado_em: existente ? existente.criado_em : undefined,
+      });
+      const produtos = await salvarProdutosLoja(bid,
+        existente ? atuais.map(x => x.id === produto.id ? produto : x) : [produto, ...atuais]);
+      return json(res, 200, { ok: true, produto, produtos,
+        mensagem: existente ? 'Produto atualizado na loja.' : 'Produto cadastrado na loja!' });
+    }
     if (d.acao === 'social_admin') {
       if (!master) return json(res, 403, { erro: 'Só o master administra a social. Barbeiro comum só posta e comenta.' });
       if (!uuidOk(d.id)) return json(res, 400, { erro: 'Post/comentário inválido' });
