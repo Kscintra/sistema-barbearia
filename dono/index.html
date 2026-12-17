@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda ADM">
 <link rel="manifest" href="/dono/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-3">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-3">
-<script src="/assets/pwa.js?v=20261217-3"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-4">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-4">
+<script src="/assets/pwa.js?v=20261217-4"></script>
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-3">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-4">
 <style>
 /* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -101,7 +101,7 @@ body.dono .plano-preco{color:#e8c84a}
 <main class="largo">
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-3"></script>
+<script src="/assets/comum.js?v=20261217-4"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -151,7 +151,7 @@ async function redefinirSenha() { const [r, d] = await api('/api/auth', { acao: 
 
 function desenhar() {
   const pendentes = (D.assinaturas || []).length;
-  const abas = [['faturamento','💰 Faturamento'],['planos','👑 Planos' + (pendentes ? `<span class="n">${pendentes}</span>` : '')],['sistemas','💈 Sistemas'],['codigos','🔑 Vitalícios'],['logins','👤 Logins'],['config','⚙️ Config.']];
+  const abas = [['faturamento','💰 Faturamento'],['planos','👑 Planos' + (pendentes ? `<span class="n">${pendentes}</span>` : '')],['sistemas','💈 Sistemas'],['codigos','🔑 Vitalícios'],['logins','👤 Logins'],['config','⚙️ Configurações']];
   $('conteudo').innerHTML = `
     <nav class="abas nao-imprimir">${abas.map(([id, txt]) => `<button class="${aba === id ? 'on' : ''}" onclick="aba='${id}';desenhar()">${txt}</button>`).join('')}</nav>
     <div id="aba-conteudo"></div>`;
@@ -333,7 +333,20 @@ async function trocarSenha(usuarioId, nome) {
 
 function abaConfig() {
   const f = D.faixas;
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>Configurações</h2>
+  const dono = (D.usuarios || []).find(u => u.papel === 'dono');
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>🔐 Trocar senha do ADM</h2>
+    <p class="mut">Troca a senha do dono logado${dono ? ' (usuário <b>' + esc(dono.login) + '</b>)' : ''}. A senha fica guardada só criptografada (hash) no servidor.</p>
+    <label>Senha atual</label>
+    <input id="senha-atual" type="password" placeholder="Senha atual" autocomplete="current-password">
+    <label>Nova senha (mín. 6 caracteres)</label>
+    <input id="senha-nova" type="password" placeholder="Nova senha" autocomplete="new-password">
+    <label>Confirmar nova senha</label>
+    <input id="senha-confirmar" type="password" placeholder="Repita a nova senha" autocomplete="new-password"
+      onkeydown="if(event.key==='Enter')trocarMinhaSenha()">
+    <div id="senha-msg"></div>
+    <button style="width:100%" onclick="trocarMinhaSenha()">Trocar senha</button>
+  </section>
+  <section class="card"><h2>Configurações</h2>
     <h3>Faixas de plano (editáveis)</h3>
     ${[1,3,5].map(l => `<div class="item"><b>Até ${l} barbeiro${l>1?'s':''}</b>
       <div class="acoes-item">
@@ -355,6 +368,21 @@ async function salvarConfig() {
   const [r, d] = await api('/api/dono', { acao: 'salvar_config', faixas, pix: $('cfg-pix').value, whatsapp_renovacao: $('cfg-whats').value }, tok);
   aviso($('cfg-msg'), r.ok ? 'Configurações salvas.' : d.erro, r.ok ? 'ok' : 'erro');
   if (r.ok) setTimeout(carregar, 700);
+}
+async function trocarMinhaSenha() {
+  const atual = $('senha-atual').value, nova = $('senha-nova').value, confirmar = $('senha-confirmar').value;
+  const msg = $('senha-msg');
+  if (!atual) { aviso(msg, 'Não troquei a senha: informe a senha atual.'); return $('senha-atual').focus(); }
+  if (nova.length < 6) { aviso(msg, 'Não troquei a senha: a nova senha precisa ter no mínimo 6 caracteres.'); return $('senha-nova').focus(); }
+  if (nova !== confirmar) { aviso(msg, 'Não troquei a senha: a confirmação não é igual à nova senha.'); return $('senha-confirmar').focus(); }
+  if (nova === atual) { aviso(msg, 'Não troquei a senha: a nova senha precisa ser diferente da senha atual.'); return $('senha-nova').focus(); }
+  aviso(msg, '');
+  const [r, d] = await api('/api/dono',
+    { acao: 'trocar_minha_senha', senha_atual: atual, nova_senha: nova, confirmar_senha: confirmar },
+    tok, { carregando: 'Trocando senha…' });
+  if (!r.ok) return aviso(msg, d.erro || 'Não consegui trocar a senha. Tente de novo.');
+  $('senha-atual').value = ''; $('senha-nova').value = ''; $('senha-confirmar').value = '';
+  aviso(msg, d.mensagem || 'Senha do Painel ADM trocada com sucesso. Na próxima entrada, use a nova senha.', 'ok');
 }
 
 function assinaturasHtml(){

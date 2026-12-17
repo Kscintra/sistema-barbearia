@@ -144,6 +144,30 @@ module.exports = async (req, res) => {
       await sb('codigos_vitalicios?id=eq.' + c.id, { method: 'PATCH', body: JSON.stringify({ usado_por: d.barbearia_id, usado_em: new Date().toISOString() }) });
       return json(res, 200, { ok: true });
     }
+    if (d.acao === 'trocar_minha_senha') {
+      // Troca da senha do próprio dono logado (aba Configurações do ADM):
+      // exige a senha atual e grava só o hash da nova, nunca a senha aberta.
+      const atual = String(d.senha_atual || '');
+      const nova = String(d.nova_senha || '');
+      const confirmar = String(d.confirmar_senha || '');
+      if (!atual) return json(res, 400, { erro: 'Não troquei a senha: informe a senha atual.' });
+      if (nova.length < 6) return json(res, 400, { erro: 'Não troquei a senha: a nova senha precisa ter no mínimo 6 caracteres.' });
+      if (nova !== confirmar) return json(res, 400, { erro: 'Não troquei a senha: a confirmação não é igual à nova senha.' });
+      if (nova === atual) return json(res, 400, { erro: 'Não troquei a senha: a nova senha precisa ser diferente da senha atual.' });
+      if (!uuidOk(u.id)) return json(res, 401, { erro: 'Sessão inválida. Saia e entre de novo no Painel ADM.' });
+      const dono = (await sb('usuarios?id=eq.' + u.id + '&papel=eq.dono&ativo=eq.true&select=id,nome,login,senha_hash&limit=1'))[0];
+      if (!dono) return json(res, 404, { erro: 'Não troquei a senha: usuário ADM não encontrado. Saia e entre de novo.' });
+      const hashAtual = hash(atual);
+      const confere = dono.senha_hash && dono.senha_hash.length === hashAtual.length &&
+        crypto.timingSafeEqual(Buffer.from(dono.senha_hash), Buffer.from(hashAtual));
+      if (!confere) return json(res, 401, { erro: 'Não troquei a senha: a senha atual está incorreta.' });
+      // Filtro pelo hash antigo no PATCH: se a senha mudar nesse meio-tempo, não sobrescreve.
+      const atualizado = await sb('usuarios?id=eq.' + dono.id + '&papel=eq.dono&senha_hash=eq.' + encodeURIComponent(dono.senha_hash),
+        { method: 'PATCH', body: JSON.stringify({ senha_hash: hash(nova) }) });
+      if (!Array.isArray(atualizado) || !atualizado.length)
+        return json(res, 409, { erro: 'Não consegui trocar a senha agora. Confira a senha atual e tente de novo.' });
+      return json(res, 200, { ok: true, mensagem: 'Senha do Painel ADM trocada com sucesso. Na próxima entrada, use a nova senha.' });
+    }
     if (d.acao === 'redefinir_senha') {
       if (!uuidOk(d.usuario_id)) return json(res, 400, { erro: 'Não consegui trocar a senha: usuário inválido. Atualize a lista de logins e tente de novo.' });
       if (!d.nova_senha || String(d.nova_senha).length < 4) return json(res, 400, { erro: 'Não consegui trocar a senha: a nova senha precisa ter no mínimo 4 caracteres.' });

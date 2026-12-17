@@ -57,7 +57,9 @@ preto/dourado/branco, responsivo para celular.
   faturamento (mês/ano/total/previsão, gráfico 12 meses, mensal detalhado,
   PDF só de faturamento), sistemas ativos/bloqueados com filtro, renovar
   mensal/anual por faixa, 🗑️ cancelar sem apagar dados, códigos vitalícios,
-  lista de logins com troca de senha, faixas/Pix editáveis.
+  lista de logins com troca de senha, aba Configurações com faixas/Pix
+  editáveis e troca da senha do próprio dono logado (senha atual + nova +
+  confirmação, mín. 6 caracteres, só hash no servidor, sucesso/erro na tela).
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
   `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,
@@ -128,6 +130,10 @@ preto/dourado/branco, responsivo para celular.
   barbearia certa, e o vínculo usuário->barbearia é conferido/reparado no
   banco a cada login/painel (token antigo não dá "barbearia não encontrada").
   Trocar senha em ADM > Logins confirma sucesso/erro com mensagem clara.
+  Em ADM > Configurações o dono troca a própria senha informando a atual,
+  a nova (mín. 6) e a confirmação; o servidor confere o hash da atual e
+  grava só o hash da nova — senha atual errada, confirmação diferente ou
+  nova igual à atual retornam erro sem trocar nada.
 - Cancelar plano/usuário só bloqueia: agendamentos, clientes, posts e
   histórico ficam salvos e voltam ao renovar/reativar.
 - Pix de renovação: +5514991920991 · WhatsApp barbearia: +55 14 99128-6052.
