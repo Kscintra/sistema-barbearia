@@ -263,3 +263,35 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
 9. **Trocar/revogar token:** gere outro token do usuário do sistema na
    Meta, cole no painel e salve; depois revogue o antigo na Meta. Para
    desligar sem apagar a configuração, desmarque **Ativar** e salve.
+
+## PWA NexAgenda — painéis instaláveis
+
+Os dois painéis são **PWAs instaláveis separados**, com ícone NexAgenda
+(símbolo da logo sobre fundo escuro, em `assets/icons/`):
+
+- **Painel da barbearia** (`/painel/`): manifest
+  `painel/manifest.webmanifest` (nome *NexAgenda — Painel da Barbearia*,
+  `start_url`/`scope` `/painel/`) + `painel/sw.js`.
+- **Painel ADM** (`/dono/`): manifest `dono/manifest.webmanifest`
+  (nome *NexAgenda — Painel ADM*, `start_url`/`scope` `/dono/`) +
+  `dono/sw.js`. Dá para instalar os dois lado a lado no mesmo celular.
+- O **link do cliente não é PWA** e não ganhou botão de instalar nem de
+  painel: continua só chat de agendamento + social daquela barbearia.
+
+**Botão Instalar app** (`assets/pwa.js`, só nos painéis): aparece no topo
+quando o aparelho oferece instalação — Android/Chrome pelo convite oficial
+(`beforeinstallprompt`); no iPhone/iPad, onde o Safari não tem convite, o
+botão abre o passo a passo *Compartilhar → Adicionar à Tela de Início*.
+Abrindo já pelo ícone instalado (`standalone`), o botão some. Metas
+iOS/Android (`apple-mobile-web-app-*`, `theme-color`, `viewport-fit=cover`)
+nos dois painéis; no tema Estética a cor da barra acompanha o tema.
+
+**Cache seguro:** cada service worker guarda só a casca estática do próprio
+painel (HTML de login, CSS/JS versionados, manifest e ícones). Navegação é
+*network-first* (versão nova entra na hora; a casca guardada só abre sem
+internet). **Nunca** entra em cache: `/api/`, requisições com login
+(`Authorization`), POST, mídia/fotos de clientes e qualquer endereço de
+fora — agenda, faturamento e senhas sempre vêm da rede. Ao trocar a versão
+dos assets (`?v=`), subir também a versão do cache nos dois `sw.js`
+(`nexagenda-<painel>-v<versão>`); o cache antigo daquele painel é apagado
+na ativação, sem mexer no outro painel.

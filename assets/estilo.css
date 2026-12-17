@@ -306,3 +306,13 @@ body.tema-estetica .carregando-overlay{background:rgba(71,39,51,.14)}
 body.tema-estetica .carregando-caixa{background:#fff;color:#472733;border-color:#d9b878}
 body.tema-estetica .carregando-caixa .spinner{color:#c25e7e}
 @media print{.carregando-overlay{display:none!important}}
+
+/* ===== PWA NexAgenda (painéis instaláveis) ===== */
+.btn-instalar-pwa{white-space:nowrap}
+.btn-instalar-pwa[hidden]{display:none!important}
+.pwa-dica{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:95;max-width:520px;margin:0 auto;background:#1c1c1c;color:#fff;border:1px solid #d4af37;border-radius:18px;padding:16px 18px;box-shadow:0 14px 40px rgba(0,0,0,.5);line-height:1.5}
+.pwa-dica ol{margin:10px 0 12px;padding-left:22px}
+.pwa-dica li{margin:6px 0}
+.pwa-dica button{width:100%}
+body.tema-estetica .pwa-dica{background:#fff;color:#472733;border-color:#d9b878}
+@media print{.pwa-dica,.btn-instalar-pwa{display:none!important}}

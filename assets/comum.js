@@ -263,6 +263,8 @@ function aplicarTema(tema) {
     document.body.classList.toggle('tema-estetica', t === 'estetica');
     document.body.dataset.tema = t;
   }
+  const metaTema = document.querySelector('meta[name="theme-color"]');
+  if (metaTema) metaTema.setAttribute('content', t === 'estetica' ? '#fdf3f5' : '#0b0b0b');
   return t;
 }
 
