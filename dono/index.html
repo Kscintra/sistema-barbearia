@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-1">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-2">
 <style>
 /* Painel ADM — preto/dourado premium, limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -89,9 +89,9 @@ body.dono .plano-preco{color:#e8c84a}
   </div>
 </header>
 <main class="largo">
-  <div id="conteudo"><div class="card">Carregando…</div></div>
+  <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-1"></script>
+<script src="/assets/comum.js?v=20261217-2"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -106,7 +106,7 @@ async function carregar() {
   $('btn-sair').style.display = '';
   desenhar();
 }
-function sair() { tok = ''; storeRemove('donoTok'); location.reload(); }
+function sair() { mostrarCarregando('Saindo…'); tok = ''; storeRemove('donoTok'); location.reload(); }
 
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card login-card">
@@ -363,7 +363,7 @@ function assinaturasHtml(){
         <div><span>Link</span><strong>/?b=${esc(a.slug)}</strong></div>
       </div>
       <div class="acoes-item">
-        ${a.status === 'processando_pagamento' ? '<button class="cheio" disabled>Confirmando pagamento…</button>' : `<button class="cheio" onclick="acao({acao:'aprovar_assinatura',assinatura_id:'${a.id}'},'Confirmar pagamento e criar ${esc(a.nome_barbearia)} com login master ${esc(a.login)}?')">✓ Confirmar pagamento e liberar</button>`}
+        ${a.status === 'processando_pagamento' ? '<button class="cheio btn-carregando" disabled aria-busy="true"><span class="spinner" aria-hidden="true"></span>Confirmando pagamento…</button>' : `<button class="cheio" onclick="acao({acao:'aprovar_assinatura',assinatura_id:'${a.id}'},'Confirmar pagamento e criar ${esc(a.nome_barbearia)} com login master ${esc(a.login)}?')">✓ Confirmar pagamento e liberar</button>`}
         <a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${esc(a.whatsapp)}">💬 WhatsApp</a>
         ${a.status === 'processando_pagamento' ? '' : `<button class="perigo" onclick="acao({acao:'recusar_assinatura',assinatura_id:'${a.id}'},'Recusar esta assinatura?')">Recusar</button>`}
       </div></div>`).join('')}

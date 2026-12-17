@@ -14,6 +14,69 @@ function fingerprint() {
   if (!f) { f = 'fp-' + Math.random().toString(36).slice(2) + Date.now().toString(36); storeSet('fp', f); }
   return f;
 }
+/* ===== Carregando nos dois painéis (barbeiro e ADM) =====
+   Toda ação que chama a API mostra na hora: botão clicado desabilitado
+   com spinner + "Carregando…" (ou o texto específico de botaoOcupado,
+   ex.: "Salvando…") e um aviso leve flutuante com spinner. O aviso é
+   só visual (pointer-events:none): não trava a tela nem a rolagem.
+   Ao terminar, botão e aviso somem e a tela mostra sucesso/erro como
+   antes. Atualizações automáticas em segundo plano (agenda a cada 30s,
+   verificação de cadastro) passam { silencioso: true } para não piscar. */
+const ehPainelCarregando = () => /\/(painel|dono)(\/|$)/.test(location.pathname);
+const spinnerHtml = texto => `<span class="spinner" aria-hidden="true"></span>${esc(texto || 'Carregando…')}`;
+let _ultimoBotaoAcao = null;
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  if (!ehPainelCarregando() || !e.target || !e.target.closest) return;
+  const btn = e.target.closest('button, a.btn');
+  if (!btn || btn.disabled) return;
+  // Abas/filtros/faixas/sugestões são instantâneos; links externos/navegação
+  // não chamam API aqui — não viram o botão da próxima ação.
+  if (btn.closest('.abas, .agenda-filtros, .faixas, .whats-variaveis, .whats-sugestoes')) return;
+  if (btn.tagName === 'A' && (btn.target === '_blank' || !btn.getAttribute('onclick'))) return;
+  _ultimoBotaoAcao = { btn, em: Date.now() };
+}, true);
+let _carregandoQtd = 0, _carregandoEl = null;
+function mostrarCarregando(texto) {
+  if (!ehPainelCarregando() || typeof document === 'undefined' || !document.body) return () => {};
+  if (!_carregandoEl || !_carregandoEl.isConnected) {
+    _carregandoEl = document.createElement('div');
+    _carregandoEl.className = 'carregando-overlay';
+    _carregandoEl.setAttribute('role', 'status');
+    _carregandoEl.setAttribute('aria-live', 'polite');
+    _carregandoEl.innerHTML = '<div class="carregando-caixa"></div>';
+    document.body.appendChild(_carregandoEl);
+  }
+  _carregandoQtd++;
+  _carregandoEl.querySelector('.carregando-caixa').innerHTML = spinnerHtml(texto);
+  _carregandoEl.classList.add('on');
+  document.body.setAttribute('aria-busy', 'true');
+  let fechou = false;
+  return () => {
+    if (fechou) return; fechou = true;
+    _carregandoQtd = Math.max(0, _carregandoQtd - 1);
+    if (!_carregandoQtd && _carregandoEl) {
+      _carregandoEl.classList.remove('on');
+      document.body.removeAttribute('aria-busy');
+    }
+  };
+}
+function ocuparBotaoAcao(btn, texto) {
+  if (!btn || !btn.isConnected) return () => {};
+  if (btn.disabled || btn.classList.contains('btn-carregando')) {
+    // Já ocupado com texto específico (Salvando…, Cancelando…): só soma o spinner.
+    btn.classList.add('btn-carregando'); btn.setAttribute('aria-busy', 'true');
+    return () => { btn.classList.remove('btn-carregando'); btn.removeAttribute('aria-busy'); };
+  }
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.classList.add('btn-carregando'); btn.setAttribute('aria-busy', 'true');
+  btn.innerHTML = spinnerHtml(texto);
+  return () => {
+    btn.innerHTML = original;
+    btn.disabled = false;
+    btn.classList.remove('btn-carregando'); btn.removeAttribute('aria-busy');
+  };
+}
 const _apiEmVoo = new Map();
 async function api(caminho, corpo, token, opts = {}) {
   const chave = !corpo ? caminho + '|' + (token || '') : null;
@@ -36,7 +99,14 @@ async function api(caminho, corpo, token, opts = {}) {
     } finally { if (timer) clearTimeout(timer); }
   })();
   if (chave) { _apiEmVoo.set(chave, promessa); promessa.finally(() => _apiEmVoo.delete(chave)); }
-  return promessa;
+  if (!ehPainelCarregando() || opts.silencioso) return promessa;
+  const texto = opts.carregando || 'Carregando…';
+  const btn = opts.botao || (_ultimoBotaoAcao && Date.now() - _ultimoBotaoAcao.em < 120000 ? _ultimoBotaoAcao.btn : null);
+  _ultimoBotaoAcao = null; // consome: recarregar lista depois não reaproveita o botão
+  const pararOverlay = mostrarCarregando(texto);
+  const pararBotao = ocuparBotaoAcao(btn, texto);
+  try { return await promessa; }
+  finally { pararBotao(); pararOverlay(); }
 }
 const CACHE_V = 'v3:';
 try { Object.keys(sessionStorage).filter(k => /^(publico:|painel)/.test(k)).forEach(k => sessionStorage.removeItem(k)); } catch {}
@@ -55,10 +125,13 @@ function cacheLimpar(prefixo) {
 function botaoOcupado(btn, texto) {
   if (!btn) return () => {};
   const original = btn.innerHTML; // preserva ícone SVG ao restaurar
-  btn.disabled = true; if (texto) btn.textContent = texto;
+  btn.disabled = true;
+  btn.classList.add('btn-carregando'); btn.setAttribute('aria-busy', 'true');
+  if (texto) btn.innerHTML = spinnerHtml(texto);
   return (novoTexto, manterDesabilitado) => {
     btn.innerHTML = novoTexto || original;
     btn.disabled = !!manterDesabilitado;
+    btn.classList.remove('btn-carregando'); btn.removeAttribute('aria-busy');
   };
 }
 const whatsappCanonico = v => {
@@ -124,8 +197,11 @@ function normalizarDadosServicos(dados) {
 }
 function aviso(el, texto, tipo = 'erro') { if (el) el.innerHTML = texto ? `<div class="${tipo}">${esc(texto)}</div>` : ''; }
 async function copiar(texto, btn) {
-  try { await navigator.clipboard.writeText(texto); if (btn) { const t = btn.textContent; btn.textContent = 'Copiado!'; setTimeout(() => btn.textContent = t, 1600); } }
-  catch { prompt('Copie:', texto); }
+  const restaurar = botaoOcupado(btn, 'Copiando…');
+  try {
+    await navigator.clipboard.writeText(texto);
+    if (btn) { restaurar('Copiado!', true); setTimeout(() => restaurar(), 1600); }
+  } catch { restaurar(); prompt('Copie:', texto); }
 }
 /* Logo da barbearia: comprime no aparelho para quadrado pequeno (512px,
    WebP/PNG com transparência quando dá) antes de salvar no perfil. */
@@ -405,6 +481,9 @@ function ligarMidiaSocial(inputId, previaId, destino, msgId) {
     if (!arquivo) return;
     const ehVideo = !!mimeVideoSocial(arquivo) || /^video\//.test(arquivo.type || '');
     if (msgId) aviso($(msgId), ehVideo ? 'Preparando vídeo…' : 'Preparando foto…', 'aviso');
+    const pararCarregando = mostrarCarregando(ehVideo ? 'Preparando vídeo…' : 'Preparando foto…');
+    const btnPublicar = $('sp-publicar');
+    const restaurarPublicar = btnPublicar ? botaoOcupado(btnPublicar, 'Preparando…') : null;
     try {
       const { dataUrl, tipo } = await prepararMidiaSocial(arquivo, texto => { if (msgId) aviso($(msgId), texto, 'aviso'); });
       window[destino] = dataUrl;
@@ -416,6 +495,9 @@ function ligarMidiaSocial(inputId, previaId, destino, msgId) {
     } catch (e) {
       input.value = '';
       if (msgId) aviso($(msgId), e.message || 'Não consegui preparar esse arquivo.');
+    } finally {
+      if (restaurarPublicar) restaurarPublicar();
+      pararCarregando();
     }
   });
 }

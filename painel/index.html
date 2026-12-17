@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-1">
-<link rel="preload" href="/assets/comum.js?v=20261217-1" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-2">
+<link rel="preload" href="/assets/comum.js?v=20261217-2" as="script">
 </head>
 <body>
 <header class="topo">
@@ -17,9 +17,9 @@
 </header>
 <main class="largo">
   <div id="banner"></div>
-  <div id="conteudo"><div class="card">Carregando…</div></div>
+  <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-1"></script>
+<script src="/assets/comum.js?v=20261217-2"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -97,7 +97,7 @@ function desenharRapido() {
 }
 // Sair limpa a sessão (token + cache do painel). O usuário lembrado fica
 // preenchido para o próximo acesso; dá para apagar em "Esquecer usuário salvo".
-function sair() { tok = ''; D = null; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
+function sair() { mostrarCarregando('Saindo…'); tok = ''; D = null; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
 function esquecerUsuarioSalvo(ev) {
   ev.preventDefault();
   esquecerUsuario();
@@ -243,7 +243,7 @@ async function atualizarAgendamentosAuto() {
   if (!$('aba-conteudo')) return; // login/bloqueio: nada para atualizar
   agendaAtualizando = true;
   try {
-    const [r, d] = await api('/api/painel?agenda=1&so_agenda=1', null, tok, { timeout: 10000 });
+    const [r, d] = await api('/api/painel?agenda=1&so_agenda=1', null, tok, { timeout: 10000, silencioso: true });
     if (!r.ok) {
       // Plano venceu/bloqueou ou sessão caiu: carregar() mostra a tela certa.
       if (d.bloqueado || r.status === 401) carregar(true);
@@ -479,6 +479,8 @@ async function escolherLogoBarbearia(input) {
   const arquivo = input.files && input.files[0];
   if (!arquivo) return;
   aviso($('perfil-msg'), 'Preparando logo…', 'aviso');
+  const pararCarregando = mostrarCarregando('Preparando logo…');
+  const restaurarSalvar = botaoOcupado($('perfil-salvar'), 'Preparando logo…');
   try {
     logoPendente = await prepararLogoBarbearia(arquivo);
     definirLogoTopo($('perfil-logo-preview'), logoPendente, '✂', D.barbearia.nome);
@@ -487,7 +489,7 @@ async function escolherLogoBarbearia(input) {
   } catch (e) {
     input.value = '';
     aviso($('perfil-msg'), e.message || 'Não consegui preparar essa logo.');
-  }
+  } finally { restaurarSalvar(); pararCarregando(); }
 }
 function removerLogoBarbearia() {
   logoPendente = '';
@@ -515,6 +517,7 @@ async function escolherTema(tema, btn) {
   aplicarTema(tema);
   marcarTemaOpcoes(tema);
   document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => { b.disabled = true; });
+  if (btn) { btn.classList.add('btn-carregando'); btn.setAttribute('aria-busy', 'true'); }
   aviso($('tema-msg'), 'Salvando tema…', 'aviso');
   try {
     const [r, d] = await api('/api/painel', { acao: 'salvar_tema', tema }, tok);
@@ -530,7 +533,7 @@ async function escolherTema(tema, btn) {
     aviso($('tema-msg'), e.message || 'Não consegui salvar o tema. Tente de novo.');
   } finally {
     temaSalvando = false;
-    document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => { b.disabled = false; });
+    document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => { b.disabled = false; b.classList.remove('btn-carregando'); b.removeAttribute('aria-busy'); });
   }
 }
 async function salvarPerfilBarbearia() {
@@ -600,13 +603,13 @@ async function trocarMinhaSenha() {
 /* ---------- social da barbearia (leve: paginado, mídia lazy, comentários
    sob demanda, ações atualizam só o post — sem recarregar o painel) ---------- */
 const SOCIAL_POR_PAGINA = 8;
-async function carregarSocialPainel(reiniciar) {
+async function carregarSocialPainel(reiniciar, silencioso) {
   if (carregandoSocial || (!reiniciar && socialCarregada && !socialTemMais)) return;
   if (reiniciar) { socialPagina = 0; socialTemMais = false; }
   carregandoSocial = true; atualizarBotaoMaisPainel();
   const url = '/api/painel?social=1&so_social=1&limite=' + SOCIAL_POR_PAGINA + '&pagina=' + socialPagina +
     '&fp=' + encodeURIComponent(fingerprint());
-  const [r, d] = await api(url, null, tok, { timeout: 10000 });
+  const [r, d] = await api(url, null, tok, { timeout: 10000, silencioso: !!silencioso, carregando: 'Carregando posts…' });
   carregandoSocial = false;
   if (!r.ok) { atualizarBotaoMaisPainel(); return; }
   const novos = d.posts || [];
@@ -622,7 +625,8 @@ function atualizarBotaoMaisPainel() {
   const btn = $('btn-mais-posts'); if (!btn) return;
   btn.style.display = socialTemMais || carregandoSocial ? '' : 'none';
   btn.disabled = carregandoSocial;
-  btn.textContent = carregandoSocial ? 'Carregando…' : 'Carregar mais posts';
+  btn.innerHTML = carregandoSocial ? spinnerHtml('Carregando…') : 'Carregar mais posts';
+  btn.classList.toggle('btn-carregando', carregandoSocial);
 }
 function preencherFeedPainel() {
   const feedEl = $('feed-painel'); if (!feedEl) return;
@@ -639,7 +643,7 @@ function observarSentinelaPainel() {
   const sent = $('feed-sentinela'); if (!sent || !window.IntersectionObserver) return;
   if (_sentinelaObs) _sentinelaObs.disconnect();
   _sentinelaObs = new IntersectionObserver(e => {
-    if (e[0].isIntersecting && socialCarregada && socialTemMais && !carregandoSocial) carregarSocialPainel(false);
+    if (e[0].isIntersecting && socialCarregada && socialTemMais && !carregandoSocial) carregarSocialPainel(false, true);
   }, { rootMargin: '600px 0px' });
   _sentinelaObs.observe(sent);
 }
@@ -655,7 +659,7 @@ function abaSocial() {
     <button id="sp-publicar" style="width:100%" onclick="postarPainel()">Publicar como ${esc(D.usuario.nome)}</button></section>
   <div class="linha"><span class="mut" style="flex:1">Posts da barbearia</span>
     <button class="alt" style="flex:none;padding:8px 14px" onclick="carregarSocialPainel(true)">↻ Atualizar</button></div>
-  <div id="feed-painel">${socialCarregada ? '' : '<div class="card mut">Carregando posts…</div>'}</div>
+  <div id="feed-painel">${socialCarregada ? '' : '<div class="card mut"><span class="spinner" aria-hidden="true"></span>Carregando posts…</div>'}</div>
   <button id="btn-mais-posts" class="alt btn-mais" style="display:none" onclick="carregarSocialPainel(false)">Carregar mais posts</button>
   <div id="feed-sentinela"></div>`;
   window.fotoPainel = null;
@@ -713,7 +717,7 @@ async function carregarComentariosPainel(postId, reiniciar) {
   p._comCarregando = true;
   if (reiniciar) { p._comPagina = 0; p._comentarios = []; }
   const lista = $('com-lista-' + postId);
-  if (lista && reiniciar) lista.innerHTML = '<div class="mut">Carregando comentários…</div>';
+  if (lista && reiniciar) lista.innerHTML = '<div class="mut"><span class="spinner" aria-hidden="true"></span>Carregando comentários…</div>';
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'comentarios', post_id: postId, pagina: p._comPagina || 0, limite: 30 }, tok);
   p._comCarregando = false;
   if (!r.ok) { if (lista) lista.innerHTML = `<div class="erro">${esc(d.erro || 'Erro ao carregar comentários')}</div>`; return; }
@@ -725,9 +729,9 @@ async function carregarComentariosPainel(postId, reiniciar) {
   if (mais) mais.innerHTML = d.tem_mais ? `<button class="alt btn-mais" onclick="carregarComentariosPainel('${postId}',false)">Ver mais comentários</button>` : '';
 }
 async function postarPainel() {
-  const btn = $('sp-publicar'); if (btn) { btn.disabled = true; btn.textContent = 'Publicando…'; }
+  const btn = $('sp-publicar'); const restaurar = botaoOcupado(btn, 'Publicando…');
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'postar', texto: $('sp-texto').value, foto_url: window.fotoPainel || $('sp-foto').value.trim() || null, fingerprint: fingerprint() }, tok, { timeout: 60000 });
-  if (btn) { btn.disabled = false; btn.textContent = 'Publicar como ' + D.usuario.nome; }
+  restaurar('Publicar como ' + D.usuario.nome);
   if (!r.ok) return aviso($('sp-msg'), d.erro);
   D.posts = ordenarPostsSocial([d.post].concat(D.posts || [])); socialCarregada = true;
   $('sp-texto').value = ''; $('sp-foto').value = ''; removerMidiaSocial('sp-arquivo', 'sp-previa', 'fotoPainel');
@@ -739,9 +743,9 @@ async function comentarPainel(postId, btn) {
   const campo = $('ct-' + postId);
   const texto = campo ? campo.value.trim() : '';
   if (!texto) return alert('Escreva o comentário');
-  if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+  const restaurar = botaoOcupado(btn, 'Enviando…');
   const [r, d] = await api('/api/social', { slug: D.barbearia.slug, acao: 'comentar', post_id: postId, texto }, tok);
-  if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
+  restaurar('Enviar');
   if (!r.ok) return alert(d.erro);
   if (campo) campo.value = '';
   const p = acharPostPainel(postId);
@@ -1048,7 +1052,7 @@ async function aplicarCodigoBloqueado(btn) {
 async function mostrarCadastro(ev) {
   ev.preventDefault();
   const area = $('l-cadastro');
-  area.innerHTML = '<p class="mut">Carregando planos…</p>';
+  area.innerHTML = '<p class="mut"><span class="spinner" aria-hidden="true"></span>Carregando planos…</p>';
   const [r, d] = await api('/api/publico?planos=1');
   area.innerHTML = `<h3>Cadastrar-se</h3>
     <p class="mut"><b>1.</b> Preencha seus dados e escolha o login e a senha.<br>
@@ -1135,7 +1139,7 @@ async function consultarStatusCadastro(acao, btn, silencioso) {
   const pendente = window._cadastroPendente;
   if (!pendente) return;
   const restaurar = btn ? botaoOcupado(btn, acao === 'ja_paguei' ? 'Verificando…' : 'Consultando…') : null;
-  const [r, d] = await api('/api/publico', { acao, ...pendente });
+  const [r, d] = await api('/api/publico', { acao, ...pendente }, null, { silencioso: !!silencioso });
   if (restaurar) restaurar(acao === 'ja_paguei' ? 'Já paguei' : 'Verificar confirmação');
   if (!r.ok) {
     if (!silencioso) aviso($('cadastro-msg'), d.erro || 'Não consegui verificar agora.');

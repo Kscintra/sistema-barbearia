@@ -105,6 +105,18 @@ preto/dourado/branco, responsivo para celular.
   de 24h), ativar/desativar, remover token, status e envio de teste.
   Ao agendar, o servidor tenta o envio automático e registra último
   envio/teste; falha não desfaz o agendamento e mantém os links wa.me.
+- Carregando nos dois painéis (barbeiro e ADM): toda ação que chama a
+  API mostra na hora o botão clicado desabilitado com spinner e texto
+  ("Carregando…" ou o específico, ex.: "Salvando…", "Cancelando…")
+  mais um aviso leve flutuante com spinner (`mostrarCarregando`/
+  `botaoOcupado` em `assets/comum.js`, CSS em `assets/estilo.css`).
+  O aviso é só visual (`pointer-events:none`): não trava a tela nem a
+  rolagem; ao terminar, some e a tela mostra sucesso/erro como antes.
+  Carregar listas (painel, ADM, social, comentários, planos) também
+  mostra spinner. Atualizações automáticas em segundo plano (agenda a
+  cada 30s, verificação de cadastro, rolagem infinita do social) são
+  silenciosas para não piscar na tela. Preparar logo/foto/vídeo mostra
+  "Preparando…" e desabilita salvar/publicar até ficar pronto.
 - Bloqueio sem plano (cliente, social e agenda do painel); aviso de renovação
   faltando 7 dias até vencer; vitalício sem aviso. Login com plano inativo
   entra só na tela de bloqueio/renovação do painel.

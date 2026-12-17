@@ -288,3 +288,21 @@ body .tema-opcao.tema-barbearia{background:#141414;color:#fff;border-color:#333}
 body .tema-opcao.tema-estetica{background:#fdf3f5;color:#472733;border-color:#efd3dc}
 body .tema-opcao.on{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
 body.tema-estetica .tema-opcao.on{border-color:#c25e7e;box-shadow:0 0 0 1px #c25e7e}
+
+/* ===== Carregando (painel do barbeiro e Painel ADM) =====
+   Spinner no botão ocupado + aviso leve flutuante. O overlay é só
+   visual (pointer-events:none): mostra que está trabalhando sem
+   travar a tela, a rolagem ou os outros botões. */
+.spinner{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:8px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:girar-carregando .7s linear infinite}
+@keyframes girar-carregando{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:1.6s}}
+button.btn-carregando,.btn.btn-carregando{display:inline-flex;align-items:center;justify-content:center;gap:0}
+button.btn-carregando:disabled{opacity:.75;cursor:wait}
+.carregando-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;padding:0 16px calc(84px + env(safe-area-inset-bottom));background:rgba(0,0,0,.18);opacity:0;visibility:hidden;transition:opacity .15s ease,visibility .15s;pointer-events:none}
+.carregando-overlay.on{opacity:1;visibility:visible}
+.carregando-caixa{display:flex;align-items:center;background:#1c1c1c;color:#fff;border:1px solid #d4af37;border-radius:999px;padding:13px 20px;font-weight:700;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.carregando-caixa .spinner{width:20px;height:20px;color:#d4af37}
+body.tema-estetica .carregando-overlay{background:rgba(71,39,51,.14)}
+body.tema-estetica .carregando-caixa{background:#fff;color:#472733;border-color:#d9b878}
+body.tema-estetica .carregando-caixa .spinner{color:#c25e7e}
+@media print{.carregando-overlay{display:none!important}}
