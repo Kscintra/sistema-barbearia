@@ -2,23 +2,23 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0b">
+<meta name="theme-color" content="#0a0f24">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-5">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-5">
-<script src="/assets/pwa.js?v=20261217-5"></script>
-<title>Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-5">
-<link rel="preload" href="/assets/comum.js?v=20261217-5" as="script">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-6">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-6">
+<script src="/assets/pwa.js?v=20261217-6"></script>
+<title>NexAgenda — Painel Usuário</title>
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-6">
+<link rel="preload" href="/assets/comum.js?v=20261217-6" as="script">
 </head>
-<body>
+<body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar" id="avatar">✂</div>
-  <div><h1 id="titulo">Painel Usuário</h1><div class="sub" id="subtitulo">Master único (plano 1) ou master com equipe (planos 3/5)</div></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-6" alt="Logo NexAgenda"></div>
+  <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
     <a class="btn alt" id="btn-chat" href="/">Chat</a>
@@ -29,7 +29,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-5"></script>
+<script src="/assets/comum.js?v=20261217-6"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -49,12 +49,31 @@ const masterEquipe = () => master() && Number(D.barbearia.limite_barbeiros) >= 3
 const masterUnico = () => master() && Number(D.barbearia.limite_barbeiros) < 3;
 const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '—';
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
+/* Antes do login (entrar, cadastrar-se e recuperar senha), a tela é
+   sempre NexAgenda: paleta navy/azul/ciano e logo oficial. O tema do
+   assinante (Barbearia/Estética) só é aplicado depois do login, em
+   atualizarTopoPainel/aplicarTema. */
+function aplicarAcessoNexAgenda() {
+  document.body.classList.add('acesso-nexagenda');
+  document.body.classList.remove('tema-estetica');
+  document.body.dataset.tema = 'nexagenda';
+  const metaTema = document.querySelector('meta[name="theme-color"]');
+  if (metaTema) metaTema.setAttribute('content', '#0a0f24');
+  $('titulo').textContent = 'NexAgenda';
+  $('subtitulo').textContent = 'Painel Usuário';
+  document.title = 'NexAgenda — Painel Usuário';
+  const avatar = $('avatar');
+  avatar.classList.add('avatar-nexagenda', 'com-logo');
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-6" alt="Logo NexAgenda">';
+  $('btn-chat').href = '/';
+}
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
 function atualizarTopoPainel(barbearia, subtitulo) {
-  aplicarTema(barbearia && barbearia.tema); // tema salvo desta barbearia
+  aplicarTema(barbearia && barbearia.tema); // tema salvo desta barbearia, só após o login
   const nome = (barbearia && barbearia.nome) || 'Barbearia';
   $('titulo').textContent = 'Painel Usuário · ' + nome;
   document.title = 'Painel Usuário — ' + nome;
+  $('avatar').classList.remove('avatar-nexagenda');
   definirLogoTopo($('avatar'), barbearia && barbearia.logo_url, iniciais(nome), nome);
   if (subtitulo != null) $('subtitulo').textContent = subtitulo;
 }
@@ -115,9 +134,15 @@ function esquecerUsuarioSalvo(ev) {
 }
 
 function telaLogin(erroMsg) {
+  aplicarAcessoNexAgenda();
+  $('banner').innerHTML = '';
   $('btn-sair').style.display = 'none';
   const salvo = usuarioSalvo();
-  $('conteudo').innerHTML = `<section class="card" style="max-width:460px;margin:24px auto">
+  $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
+    <div class="marca-nexagenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-6" alt="Logo NexAgenda">
+      <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
+    </div>
     <h2>Entrar no Painel Usuário</h2>
     <p class="mut">Login do master (único no plano até 1 barbeiro; com equipe nos planos até 3 ou 5) e dos barbeiros, com plano ativo.</p>
     <form onsubmit="entrar();return false">

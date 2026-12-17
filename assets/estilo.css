@@ -316,3 +316,62 @@ body.tema-estetica .carregando-caixa .spinner{color:#c25e7e}
 .pwa-dica button{width:100%}
 body.tema-estetica .pwa-dica{background:#fff;color:#472733;border-color:#d9b878}
 @media print{.pwa-dica,.btn-instalar-pwa{display:none!important}}
+
+/* ===== Identidade NexAgenda (navy/azul/ciano) =====
+   Vale para o acesso do Painel Usuário antes do login (entrar,
+   cadastrar-se e recuperar senha) e para todo o Painel ADM. Depois que
+   o assinante entra, aplicarTema remove .acesso-nexagenda e o tema
+   configurado por ele (Barbearia/Estética) assume o Painel Usuário. */
+.avatar.avatar-nexagenda{width:48px;height:48px;border-radius:14px;background:#0a0f24;border:1px solid #263b78;box-shadow:0 6px 18px rgba(37,99,235,.35)}
+.avatar.avatar-nexagenda img{border-radius:13px}
+.marca-nexagenda{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left;margin:2px 0 20px}
+.marca-nexagenda img{width:76px;height:76px;border-radius:20px;display:block;box-shadow:0 12px 30px rgba(37,99,235,.38)}
+.marca-nexagenda-nome{font-size:30px;font-weight:900;line-height:1.05;letter-spacing:-.03em;background:linear-gradient(90deg,#fff 8%,#60a5fa 58%,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.marca-nexagenda-sub{color:#a9b8d8;font-size:14px;font-weight:700;margin-top:4px}
+body.acesso-nexagenda,body.dono{background:radial-gradient(900px 520px at 85% -10%,rgba(34,211,238,.18),transparent 60%),radial-gradient(800px 520px at -10% 0,rgba(37,99,235,.28),transparent 58%),#050a1f;color:#eef4ff}
+body.acesso-nexagenda .topo,body.dono .topo{background:rgba(10,15,36,.94);border-bottom:1px solid #263b78;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+body.acesso-nexagenda .topo h1,body.dono .topo h1{color:#fff}
+body.acesso-nexagenda .topo .sub,body.dono .topo .sub{color:#a9b8d8}
+body.acesso-nexagenda a,body.dono a{color:#67e8f9}
+body.acesso-nexagenda .card,body.acesso-nexagenda .post,body.dono .card,body.dono .post{background:linear-gradient(180deg,rgba(24,38,82,.96),rgba(13,22,52,.96));border:1px solid #2b4486;box-shadow:0 18px 44px rgba(0,0,0,.30)}
+body.acesso-nexagenda .card h2,body.dono .card h2{color:#7dd3fc}
+body.acesso-nexagenda .card h3,body.dono .card h3{color:#eef4ff}
+body.acesso-nexagenda .mut,body.dono .mut{color:#a9b8d8}
+body.acesso-nexagenda label,body.dono label{color:#c7d5f5}
+body.acesso-nexagenda button,body.acesso-nexagenda .btn,body.dono button,body.dono .btn{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;border:0;box-shadow:0 8px 22px rgba(37,99,235,.28)}
+body.acesso-nexagenda button.alt,body.acesso-nexagenda .btn.alt,body.dono button.alt,body.dono .btn.alt{background:#14224d;color:#eef4ff;border:1px solid #36549c;box-shadow:none}
+body.acesso-nexagenda button.perigo,body.dono button.perigo{background:#3b1220;color:#fda4af;border:1px solid #7f1d3a;box-shadow:none}
+body.acesso-nexagenda input,body.acesso-nexagenda select,body.acesso-nexagenda textarea,body.dono input,body.dono select,body.dono textarea{background:#0a1330;color:#eef4ff;border:1px solid #36549c}
+body.acesso-nexagenda input::placeholder,body.acesso-nexagenda textarea::placeholder,body.dono input::placeholder,body.dono textarea::placeholder{color:#7f91bb}
+body.acesso-nexagenda input:focus,body.acesso-nexagenda select:focus,body.acesso-nexagenda textarea:focus,body.dono input:focus,body.dono select:focus,body.dono textarea:focus{outline:2px solid rgba(34,211,238,.75);outline-offset:1px;border-color:#22d3ee}
+body.acesso-nexagenda .aviso,body.dono .aviso{background:#102a4c;border-color:#0ea5e9;color:#bae6fd}
+body.acesso-nexagenda .erro,body.dono .erro{background:#3b1220;border-color:#7f1d3a;color:#fecdd3}
+body.acesso-nexagenda .ok,body.dono .ok{background:#07332e;border-color:#14b8a6;color:#99f6e4}
+body.acesso-nexagenda .item,body.acesso-nexagenda .stat,body.dono .item,body.dono .stat{background:rgba(10,19,48,.72);border-color:#2b4486}
+body.acesso-nexagenda .stat .v,body.dono .stat .v{color:#67e8f9}
+body.acesso-nexagenda .stat .r,body.dono .stat .r{color:#a9b8d8}
+body.acesso-nexagenda .faixa,body.dono .faixa{background:#0a1330;color:#dbeafe;border-color:#36549c}
+body.acesso-nexagenda .faixa.on,body.dono .faixa.on{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;border-color:#22d3ee}
+body.acesso-nexagenda .plano,body.acesso-nexagenda .plano-card,body.acesso-nexagenda .codigo-card,body.dono .plano,body.dono .plano-card,body.dono .codigo-card{background:linear-gradient(180deg,rgba(24,38,82,.92),rgba(10,19,48,.94));border-color:#2b4486}
+body.acesso-nexagenda .plano.atual,body.dono .plano.atual{border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee}
+body.acesso-nexagenda .plano-selo,body.dono .plano-selo{background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}
+body.acesso-nexagenda .plano-nome,body.acesso-nexagenda .codigo-card h3,body.dono .plano-nome,body.dono .codigo-card h3{color:#eef4ff}
+body.acesso-nexagenda .plano-preco,body.acesso-nexagenda .plano-preco-grande,body.dono .plano-preco,body.dono .plano-preco-grande{color:#67e8f9}
+body.acesso-nexagenda .plano-preco small,body.acesso-nexagenda .plano-preco-grande small,body.dono .plano-preco small,body.dono .plano-preco-grande small{color:#a9b8d8}
+body.acesso-nexagenda .plano-desc,body.acesso-nexagenda .codigo-card p,body.dono .plano-desc,body.dono .codigo-card p{color:#c7d5f5}
+body.acesso-nexagenda .btn-pix,body.acesso-nexagenda .btn-ativar-codigo,body.dono .btn-pix,body.dono .btn-ativar-codigo{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff}
+body.acesso-nexagenda .codigo-card label,body.dono .codigo-card label{color:#eef4ff}
+body.acesso-nexagenda .codigo-card input,body.dono .codigo-card input{background:#0a1330;border-color:#36549c}
+body.acesso-nexagenda .abas button,body.dono .abas button{background:#0a1330;color:#dbeafe;border:1px solid #36549c}
+body.acesso-nexagenda .abas button.on,body.dono .abas button.on{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff;border-color:#22d3ee}
+body.acesso-nexagenda .badge,body.dono .badge{background:linear-gradient(135deg,#2563eb,#0891b2);color:#fff}
+body.acesso-nexagenda .badge.cliente,body.dono .badge.cliente{background:#1e2c5c;color:#c7d5f5}
+body.acesso-nexagenda td,body.acesso-nexagenda th,body.dono td,body.dono th{border-bottom-color:#263b78}
+body.acesso-nexagenda th,body.dono th{color:#a9b8d8}
+body.acesso-nexagenda .foto-upload,body.dono .foto-upload{background:#0a1330;color:#eef4ff;border-color:#22d3ee}
+body.acesso-nexagenda .foto-upload small,body.dono .foto-upload small{color:#a9b8d8}
+body.acesso-nexagenda .carregando-overlay,body.dono .carregando-overlay{background:rgba(5,10,31,.42)}
+body.acesso-nexagenda .carregando-caixa,body.dono .carregando-caixa{background:#101a3d;color:#eef4ff;border-color:#22d3ee}
+body.acesso-nexagenda .carregando-caixa .spinner,body.dono .carregando-caixa .spinner{color:#22d3ee}
+body.acesso-nexagenda .pwa-dica,body.dono .pwa-dica{background:#101a3d;color:#eef4ff;border-color:#22d3ee}
+@media print{body.dono{background:#fff;color:#000}body.dono .card,body.dono .stat,body.dono .item{background:#fff;border-color:#ccc;color:#000}body.dono .card h2,body.dono .stat .v{color:#000}}

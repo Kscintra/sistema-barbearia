@@ -270,6 +270,19 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
    Meta, cole no painel e salve; depois revogue o antigo na Meta. Para
    desligar sem apagar a configuração, desmarque **Ativar** e salve.
 
+## Identidade NexAgenda nos painéis
+
+A paleta da logo NexAgenda (navy, azul e ciano) e o ícone oficial
+(`assets/icons/nexagenda-192.png`) valem para:
+
+- **Painel Usuário antes do login**: entrar, cadastrar-se/escolher plano
+  e recuperar senha sempre abrem com a identidade NexAgenda, sem herdar
+  o tema de nenhum assinante. O tema configurado pelo assinante
+  (Barbearia preto/dourado ou Estética claro/rosa/dourado) só é aplicado
+  **depois do login**, junto do nome/logo da barbearia dele.
+- **Painel ADM inteiro**: login e todas as abas usam a paleta e a logo
+  NexAgenda.
+
 ## PWA NexAgenda — painéis instaláveis
 
 Os dois painéis são **PWAs instaláveis separados**, com ícone NexAgenda

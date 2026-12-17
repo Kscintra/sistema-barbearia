@@ -255,11 +255,14 @@ function definirLogoTopo(el, logoUrl, textoSemLogo, nome) {
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 /* Tema da barbearia (salvo por barbearia no perfil): 'barbearia' é o
    preto/dourado padrão; 'estetica' é o claro/rosa/dourado suave tipo
-   Bortotto Glow. Vale para o painel e para o chat/social do cliente. */
+   Bortotto Glow. Vale para o painel e para o chat/social do cliente.
+   No Painel Usuário, aplicarTema só é chamado depois do login; aplicar
+   o tema do assinante remove a identidade NexAgenda da tela de acesso. */
 const normalizarTema = tema => (tema === 'estetica' ? 'estetica' : 'barbearia');
 function aplicarTema(tema) {
   const t = normalizarTema(tema);
   if (document.body) {
+    document.body.classList.remove('acesso-nexagenda');
     document.body.classList.toggle('tema-estetica', t === 'estetica');
     document.body.dataset.tema = t;
   }
