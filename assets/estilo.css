@@ -374,19 +374,6 @@ body.acesso-nexagenda .carregando-overlay,body.dono .carregando-overlay{backgrou
 body.acesso-nexagenda .carregando-caixa,body.dono .carregando-caixa{background:#101a3d;color:#eef4ff;border-color:#22d3ee}
 body.acesso-nexagenda .carregando-caixa .spinner,body.dono .carregando-caixa .spinner{color:#22d3ee}
 body.acesso-nexagenda .pwa-dica,body.dono .pwa-dica{background:#101a3d;color:#eef4ff;border-color:#22d3ee}
-/* Site do cliente carregando: topo/barra/chat também NexAgenda até o tema
-   do assinante chegar (aplicarTema remove .acesso-nexagenda). */
-body.acesso-nexagenda .topo-muse{border-bottom:2px solid #22d3ee}
-body.acesso-nexagenda .logo-tesoura{background:#0a0f24;border-color:#263b78;color:#67e8f9}
-body.acesso-nexagenda .logo-tesoura.com-logo{background:#0a0f24}
-body.acesso-nexagenda .status-chat{color:#67e8f9}
-body.acesso-nexagenda .barra{background:rgba(10,15,36,.97);border-top:1px solid #263b78}
-body.acesso-nexagenda .barra button,body.acesso-nexagenda .barra a{color:#a9b8d8;background:none;box-shadow:none}
-body.acesso-nexagenda .barra .on{color:#22d3ee}
-body.acesso-nexagenda .chat{background-color:#050a1f;background-image:radial-gradient(rgba(34,211,238,.14) 1px,transparent 1.5px)}
-body.acesso-nexagenda .bolha.bot{background:#14224d;border:1px solid #2b4486;color:#eef4ff}
-body.acesso-nexagenda .digitando{background:#14224d;border:1px solid #2b4486}
-body.acesso-nexagenda .digitando span{background:#67e8f9}
 @media print{body.dono{background:#fff;color:#000}body.dono .card,body.dono .stat,body.dono .item{background:#fff;border-color:#ccc;color:#000}body.dono .card h2,body.dono .stat .v{color:#000}}
 
 /* Meus horários (cliente) */
@@ -451,3 +438,6 @@ body.tema-estetica .horario-periodo{color:#8a6672}
   .opcoes button,.servico,.grade button,.cal button{transition:none}
 }
 @media print{.status-chat,.digitando{display:none!important}.chat{background:#fff;min-height:0}}
+
+/* Cliente sem tema salvo ainda: oculto só até a API dizer o tema. */
+body.aguardando-tema{visibility:hidden}

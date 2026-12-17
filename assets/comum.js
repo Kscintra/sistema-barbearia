@@ -263,8 +263,13 @@ function aplicarTema(tema) {
   const t = normalizarTema(tema);
   if (document.body) {
     document.body.classList.remove('acesso-nexagenda');
+    document.body.classList.remove('aguardando-tema');
     document.body.classList.toggle('tema-estetica', t === 'estetica');
     document.body.dataset.tema = t;
+  }
+  if (document.documentElement) {
+    document.documentElement.dataset.temaCliente = t;
+    document.documentElement.classList.add('tema-conhecido');
   }
   const metaTema = document.querySelector('meta[name="theme-color"]');
   if (metaTema) metaTema.setAttribute('content', t === 'estetica' ? '#fdf3f5' : '#0b0b0b');

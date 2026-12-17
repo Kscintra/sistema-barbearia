@@ -309,12 +309,15 @@ A paleta da logo NexAgenda (navy, azul e ciano) e o ícone oficial
   o tema de nenhum assinante. O tema configurado pelo assinante
   (Barbearia preto/dourado ou Estética claro/rosa/dourado) só é aplicado
   **depois do login**, junto do nome/logo da barbearia dele.
-- **Site do cliente carregando**: ao abrir o link do cliente, a tela de
-  carregamento inicial (splash com logo, nome e spinner, em CSS crítico
-  no próprio `index.html`) usa a paleta NexAgenda desde o primeiro
-  desenho, sem piscar o tema antigo da barbearia. Quando os dados
-  chegam, `aplicarTema` aplica o tema do assinante e a splash sai; numa
-  tela de erro de carregamento, a paleta NexAgenda continua.
+- **Site do cliente entra direto no tema do assinante**: sem tela de
+  carregamento da marca. Tema, nome, Instagram e logo ficam salvos no
+  aparelho por slug (`clienteTema:`/`clientePerfil:`) e são aplicados
+  antes do primeiro desenho (CSS crítico no `index.html`); os dados
+  recentes em cache local (até 5 min) abrem a conversa na hora enquanto
+  a API — cuja busca começa já no `<head>`, em paralelo com CSS/JS —
+  atualiza por baixo sem recomeçar a conversa. Na primeira visita,
+  quando o tema ainda não é conhecido, a página fica oculta só até a
+  API responder, para não piscar o tema errado.
 - **Painel ADM inteiro**: login e todas as abas usam a paleta e a logo
   NexAgenda. No campo de senha do login do ADM há um botão de olho
   para mostrar/ocultar a senha digitada (só alterna a exibição no
