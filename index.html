@@ -4,24 +4,24 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agendamento — Barbearia</title>
 <style>body{margin:0;background:#0b0b0b;color:#fff;font-family:system-ui,sans-serif}.topo{position:sticky;top:0;background:#111;padding:12px 16px;display:flex;gap:12px;align-items:center}main{max-width:560px;margin:0 auto;padding:14px 14px 96px}.card{background:#171717;border:1px solid #2c2c2c;border-radius:16px;padding:16px;margin:12px 0}.bolha{max-width:86%;padding:11px 14px;border-radius:16px;background:#1f2c34}.barra{position:fixed;left:0;right:0;bottom:0;background:#111;display:flex;justify-content:space-around;padding:8px}</style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-11">
-<link rel="preload" href="/assets/comum.js?v=20261217-11" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-12">
+<link rel="preload" href="/assets/comum.js?v=20261217-12" as="script">
 </head>
-<body>
+<body class="cliente">
 <header class="topo topo-muse">
   <div class="logo-tesoura" id="logo-barbearia">✂</div>
-  <div><h1 id="nome-barbearia">Barbearia</h1><div class="sub" id="sub-barbearia" style="display:none"></div></div>
+  <div><h1 id="nome-barbearia">Barbearia</h1><div class="sub" id="sub-barbearia" style="display:none"></div><div class="status-chat" id="status-chat" role="status" aria-live="polite">online</div></div>
 </header>
 <main>
   <div id="banner"></div>
-  <div id="conteudo"><div class="chat"><div class="bolha bot">Olá! Bem-vindo. Como posso ajudar?</div><div class="card mut" id="carregando">Carregando…</div></div></div>
+  <div id="conteudo"><div class="chat"><div class="digitando" aria-label="digitando"><span></span><span></span><span></span></div></div></div>
 </main>
 <nav class="barra" id="barra">
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
   <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
 </nav>
-<script src="/assets/comum.js?v=20261217-11"></script>
+<script src="/assets/comum.js?v=20261217-12"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
@@ -90,6 +90,8 @@ function aplicarDados() {
 function ir(v) {
   // Cliente tem chat de agendamento, Meus horários e social desta barbearia.
   view = ['social', 'horarios'].includes(v) ? v : 'chat';
+  if (view !== 'chat') { chatSeq++; chatOcupado = false; }
+  const st = $('status-chat'); if (st) st.style.display = view === 'chat' ? '' : 'none';
   document.querySelectorAll('#barra button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   if (!S) { telaErroCarregar('Ainda carregando…'); carregar(true); return; }
   if (!S.ativo) return telaIndisponivel();
@@ -99,6 +101,7 @@ function ir(v) {
 
 /* ---------- indisponível (plano pausado: cliente não vê planos) ---------- */
 function telaIndisponivel() {
+  const st = $('status-chat'); if (st) st.style.display = 'none';
   $('conteudo').innerHTML = `<section class="card" style="text-align:center">
     <div class="cadeado">🔒</div>
     <h2>Agendamento temporariamente indisponível</h2>
@@ -107,10 +110,70 @@ function telaIndisponivel() {
   </section>`;
 }
 
-/* ---------- chatbot ---------- */
-function bolha(texto, quem = 'bot') { return `<div class="bolha ${quem}">${esc(texto)}</div>`; }
+/* ---------- chatbot (fluido, tipo WhatsApp) ----------
+   A conversa anda em sequência: a bolha do cliente entra na hora, o
+   "digitando…" aparece por um instante curto e só então vem a resposta
+   com as respostas rápidas/horários. Uma fila (chatOcupado) impede
+   toque duplo e as opções anteriores são travadas, então não dá para
+   disparar dois passos ao mesmo tempo nem travar o celular. */
+let chatSeq = 0, chatOcupado = false;
+const semMovimento = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const esperarChat = ms => new Promise(ok => setTimeout(ok, semMovimento() ? 0 : ms));
+const horaAgora = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function bolha(texto, quem = 'bot') {
+  const meta = `<span class="bolha-meta" aria-hidden="true">${horaAgora()}${quem === 'eu' ? ' <span class="checks">✓✓</span>' : ''}</span>`;
+  return `<div class="bolha ${quem}">${esc(texto)}${meta}</div>`;
+}
 function opcoes(itens) {
-  return `<div class="opcoes">${itens.map(i => `<button onclick="${i.fn}">${esc(i.txt)}</button>`).join('')}</div>`;
+  return `<div class="opcoes" role="group" aria-label="Respostas rápidas">${itens.map(i => `<button onclick="${i.fn}">${esc(i.txt)}</button>`).join('')}</div>`;
+}
+function definirStatusChat(texto) { const el = $('status-chat'); if (el) el.textContent = texto; }
+let _rolagemPendente = false;
+function rolarChat() {
+  if (_rolagemPendente) return;
+  _rolagemPendente = true;
+  requestAnimationFrame(() => {
+    _rolagemPendente = false;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: semMovimento() ? 'auto' : 'smooth' });
+  });
+}
+function empurrar(html) { const c = $('chat'); if (!c) return; c.insertAdjacentHTML('beforeend', html); rolarChat(); }
+function travarAnteriores(manterCalendario) {
+  const c = $('chat'); if (!c) return;
+  c.querySelectorAll('button, input, textarea, select').forEach(el => {
+    if (manterCalendario && el.closest('#cal-area')) return;
+    el.disabled = true;
+  });
+  c.querySelectorAll('.opcoes, .lista-servicos, .grade, .horarios').forEach(el => {
+    if (manterCalendario && el.closest('#cal-area')) return;
+    el.classList.add('encerrado');
+  });
+}
+function inserirDigitando() {
+  definirStatusChat('digitando…');
+  empurrar('<div class="digitando" id="digitando" aria-label="digitando"><span></span><span></span><span></span></div>');
+  return () => { const el = $('digitando'); if (el) el.remove(); definirStatusChat('online'); };
+}
+async function conversa({ eu = null, bot = null, extra = '', depois = null, manterCalendario = false, espera = null } = {}) {
+  if (chatOcupado || !$('chat')) return;
+  chatOcupado = true;
+  const seq = chatSeq;
+  try {
+    travarAnteriores(manterCalendario);
+    if (eu) empurrar(bolha(eu, 'eu'));
+    const bots = bot == null ? [] : (Array.isArray(bot) ? bot : [bot]);
+    if (bots.length || extra) {
+      const parar = inserirDigitando();
+      const tempo = espera != null ? espera : Math.min(420 + bots.join(' ').length * 4, 850);
+      await esperarChat(tempo);
+      parar();
+      if (seq !== chatSeq || !$('chat')) return;
+      bots.forEach(b => empurrar(bolha(b)));
+      if (extra) empurrar(extra);
+    }
+    if (depois && seq === chatSeq) depois();
+    rolarChat();
+  } finally { if (seq === chatSeq) chatOcupado = false; }
 }
 function mensagemBoasVindas() {
   const template = (S.barbearia.mensagens && S.barbearia.mensagens.boas_vindas) ||
@@ -124,21 +187,24 @@ function mensagemBoasVindas() {
 }
 function telaChat() {
   fluxo.servico = fluxo.barbeiro = fluxo.data = fluxo.horario = null; fluxo.mesOffset = 0;
-  $('conteudo').innerHTML = `<div class="chat" id="chat">
-    ${bolha(mensagemBoasVindas())}
-    ${opcoes([
-      { txt: 'Agendar horário', fn: 'passoServico()' },
-      { txt: 'Consultar agendamento', fn: 'passoConsultar()' },
-      { txt: 'Cancelar agendamento', fn: 'passoConsultar(true)' },
-      { txt: 'Serviços e preços', fn: 'passoServicosPrecos()' },
-      { txt: 'Falar com atendente', fn: 'atendente()' },
-    ])}
-  </div><div id="chat-extra"></div>`;
+  chatSeq++; chatOcupado = false; definirStatusChat('online');
+  $('conteudo').innerHTML = `<div class="chat" id="chat" aria-live="polite"></div><div id="chat-extra"></div>`;
+  conversa({ bot: mensagemBoasVindas(), espera: 450, extra: opcoes([
+    { txt: 'Agendar horário', fn: 'passoServico()' },
+    { txt: 'Consultar agendamento', fn: 'passoConsultar()' },
+    { txt: 'Cancelar agendamento', fn: 'passoConsultar(true)' },
+    { txt: 'Serviços e preços', fn: 'passoServicosPrecos()' },
+    { txt: 'Falar com atendente', fn: 'atendente()' },
+  ]) });
 }
-function empurrar(html) { $('chat').insertAdjacentHTML('beforeend', html); window.scrollTo(0, document.body.scrollHeight); }
 function atendente() {
-  empurrar(bolha('Falar com atendente', 'eu') + bolha('É só chamar no WhatsApp da barbearia:') +
-    `<div class="opcoes"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(S.barbearia.whatsapp)}">WhatsApp (${esc(S.barbearia.whatsapp.slice(2,4))}) ${esc(S.barbearia.whatsapp.slice(4,9))}-${esc(S.barbearia.whatsapp.slice(9))}</a></div>`);
+  conversa({ eu: 'Falar com atendente', bot: 'É só chamar no WhatsApp da barbearia:',
+    extra: `<div class="opcoes"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(S.barbearia.whatsapp)}">WhatsApp (${esc(S.barbearia.whatsapp.slice(2,4))}) ${esc(S.barbearia.whatsapp.slice(4,9))}-${esc(S.barbearia.whatsapp.slice(9))}</a></div>` });
+}
+function listaServicosHtml(comDuracao) {
+  return `<div class="lista-servicos">${S.servicos.map((sv, i) => `<button class="servico" style="animation-delay:${Math.min(i * 35, 210)}ms" onclick="${comDuracao ? `passoServico('${sv.id}')` : `escolherServico('${sv.id}')`}">
+    <span>${esc(sv.nome)}${comDuracao ? `<br><small class="mut">${sv.duracao_min || 30} min</small>` : ''}</span>
+    <span class="preco">${money(sv.preco)}</span></button>`).join('')}</div>`;
 }
 function servicosDoBarbeiro(barbeiroId) {
   const vincs = (S.barbeiro_servicos || []).filter(v => v.barbeiro_id === barbeiroId);
@@ -151,8 +217,7 @@ function barbeirosDoServico(servicoId) {
 }
 function passoServico(servicoId) {
   if (servicoId) { const s = S.servicos.find(x => x.id === servicoId); if (s) return escolherServico(s.id); }
-  empurrar(bolha('Agendar horário', 'eu') + bolha('Qual serviço você quer?') +
-    `<div>${S.servicos.map(s => `<button class="servico" onclick="escolherServico('${s.id}')"><span>${esc(s.nome)}</span><span class="preco">${money(s.preco)}</span></button>`).join('')}</div>`);
+  conversa({ eu: 'Agendar horário', bot: 'Qual serviço você quer?', extra: listaServicosHtml(false) });
 }
 function escolherServico(id) {
   fluxo.servico = S.servicos.find(s => s.id === id);
@@ -163,21 +228,20 @@ function escolherServico(id) {
     fluxo.barbeiro = barbeiros[0];
     const serv = servicosDoBarbeiro(fluxo.barbeiro.id).find(s => s.id === fluxo.servico.id);
     if (serv) fluxo.servico = serv;
-    empurrar(bolha(`${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, 'eu') +
-      bolha('Escolha o dia:') + '<div id="cal-area"></div>');
-    desenharCalendario();
+    conversa({ eu: `${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, bot: 'Escolha o dia:',
+      extra: '<div id="cal-area" class="cal-area"></div>', depois: desenharCalendario });
     return;
   }
-  empurrar(bolha(`${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`, 'eu') +
-    bolha(barbeiros.length ? 'Com qual barbeiro?' : 'Nenhum barbeiro atende esse serviço no momento.') +
-    opcoes(barbeiros.map(b => ({ txt: b.nome, fn: `escolherBarbeiro('${b.id}')` }))));
+  conversa({ eu: `${fluxo.servico.nome} · ${money(fluxo.servico.preco)}`,
+    bot: barbeiros.length ? 'Com qual barbeiro?' : 'Nenhum barbeiro atende esse serviço no momento.',
+    extra: opcoes(barbeiros.map(b => ({ txt: b.nome, fn: `escolherBarbeiro('${b.id}')` }))) });
 }
 function escolherBarbeiro(id) {
   fluxo.barbeiro = S.barbeiros.find(b => b.id === id);
   const serv = servicosDoBarbeiro(id).find(s => s.id === fluxo.servico.id);
   if (serv) fluxo.servico = serv;
-  empurrar(bolha(fluxo.barbeiro.nome, 'eu') + bolha('Escolha o dia:') + '<div id="cal-area"></div>');
-  desenharCalendario();
+  conversa({ eu: fluxo.barbeiro.nome, bot: 'Escolha o dia:',
+    extra: '<div id="cal-area" class="cal-area"></div>', depois: desenharCalendario });
 }
 function regraDia(barbeiroId, dataISO) {
   const dow = new Date(dataISO + 'T12:00:00Z').getUTCDay();
@@ -213,74 +277,89 @@ function escolherData(iso) {
     .map(o => { const s = S.servicos.find(x => x.id === o.servico_id); return [paraMin(o.horario), paraMin(o.horario) + ((s && s.duracao_min) || 30)]; });
   const agora = new Date();
   const minutosAgora = iso === S.hoje ? agora.getHours() * 60 + agora.getMinutes() : -1;
-  let botoes = '';
+  const periodos = [
+    { nome: 'Manhã', ate: 12 * 60, botoes: '' },
+    { nome: 'Tarde', ate: 18 * 60, botoes: '' },
+    { nome: 'Noite', ate: 24 * 60, botoes: '' },
+  ];
+  let qtdHorarios = 0;
   for (let t = paraMin(regra.inicio); t + dur <= paraMin(regra.fim); t += 30) {
     const almoco = regra.almoco_inicio && t < paraMin(regra.almoco_fim) && t + dur > paraMin(regra.almoco_inicio);
     const ocupado = ocupados.some(([a, b]) => t < b && t + dur > a);
     const passou = t <= minutosAgora;
-    botoes += `<button ${almoco || ocupado || passou ? 'disabled' : ''} onclick="escolherHorario('${paraHora(t)}',this)">${paraHora(t)}</button>`;
+    const periodo = periodos.find(x => t < x.ate) || periodos[2];
+    periodo.botoes += `<button style="animation-delay:${Math.min(qtdHorarios * 25, 250)}ms" ${almoco || ocupado || passou ? 'disabled' : ''} onclick="escolherHorario('${paraHora(t)}',this)">${paraHora(t)}</button>`;
+    qtdHorarios++;
   }
-  empurrar(bolha(fmtData(iso), 'eu') + bolha('Horários disponíveis:') + `<div class="grade">${botoes || '<p class="mut">Sem horários nesse dia.</p>'}</div>`);
+  const horariosHtml = qtdHorarios
+    ? `<div class="horarios">${periodos.filter(x => x.botoes).map(x =>
+        `<div class="horario-periodo">${x.nome}</div><div class="grade">${x.botoes}</div>`).join('')}</div>`
+    : '<p class="mut">Sem horários nesse dia. Toque em outro dia no calendário.</p>';
+  // Calendário continua ativo: dá para trocar o dia sem recomeçar.
+  conversa({ eu: fmtData(iso), bot: 'Horários disponíveis:', extra: horariosHtml, manterCalendario: true });
 }
 function escolherHorario(h, btn) {
   fluxo.horario = h;
   if (btn) { btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('sel')); btn.classList.add('sel'); }
-  empurrar(bolha(h, 'eu') + bolha('Para confirmar, me passa seu nome e WhatsApp:') + `
-    <div class="card" style="margin:4px 0">
+  conversa({ eu: h, bot: 'Para confirmar, me passa seu nome e WhatsApp:', extra: `
+    <div class="card chat-card" style="margin:4px 0">
       <input id="c-nome" placeholder="Seu nome" value="${esc(fluxo.nome)}" autocomplete="name" oninput="salvarCliente(this.value,null)">
       <input id="c-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}" autocomplete="tel" oninput="salvarCliente(null,this.value)">
       <p class="mut" style="margin:4px 0 8px">Nome e telefone ficam salvos neste celular para preencher automaticamente da próxima vez.</p>
       <div id="c-msg"></div>
       <button style="width:100%" onclick="resumo()">Ver resumo</button>
-    </div>`);
+    </div>` });
 }
 function resumo() {
   fluxo.nome = $('c-nome').value.trim(); fluxo.whatsapp = $('c-whats').value.trim();
   if (!fluxo.nome || soDigitos(fluxo.whatsapp).length < 10) return aviso($('c-msg'), 'Informe nome e WhatsApp com DDD');
   salvarCliente(fluxo.nome, fluxo.whatsapp);
-  empurrar(bolha('Confira seu agendamento:') + `<div class="card" style="margin:4px 0">
+  conversa({ bot: 'Confira seu agendamento:', extra: `<div class="card chat-card" style="margin:4px 0">
       <p><b>${esc(fluxo.servico.nome)}</b> · ${money(fluxo.servico.preco)}<br>
       Barbeiro: ${esc(fluxo.barbeiro.nome)}<br>
       ${fmtData(fluxo.data)} às ${esc(fluxo.horario)}<br>
       ${esc(fluxo.nome)} · ${esc(fluxo.whatsapp)}</p>
       <div id="r-msg"></div>
       <div class="linha"><button onclick="confirmar(this)">Confirmar agendamento</button>
-      <button class="alt" onclick="telaChat()">Recomeçar</button></div></div>`);
+      <button class="alt" onclick="telaChat()">Recomeçar</button></div></div>` });
 }
 let confirmando = false;
 async function confirmar(btn) {
   if (confirmando) return;
   confirmando = true;
   const restaurar = botaoOcupado(btn, 'Confirmando…');
+  const pararDigitando = inserirDigitando();
   try {
     const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: whatsappCanonico(fluxo.whatsapp), servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario });
+    pararDigitando();
     if (!r.ok) { restaurar('Confirmar agendamento'); return aviso($('r-msg'), d.erro || 'Não consegui confirmar. Tente de novo.'); }
     restaurar('Confirmado ✓', true);
     cacheLimpar('publico:');
     const automatico = d.whatsapp_automatico && d.whatsapp_automatico.enviado;
-    empurrar(bolha(`Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}` +
-      (automatico ? '\n\n✅ Confirmação enviada automaticamente para o seu WhatsApp.' : '')) + `
+    conversa({ espera: 350, bot: `Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}` +
+      (automatico ? '\n\n✅ Confirmação enviada automaticamente para o seu WhatsApp.' : ''), extra: `
       <div class="opcoes">
         <a class="btn" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Enviar no WhatsApp da barbearia</a>
         ${automatico ? '' : `<a class="btn alt" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_cliente)}">Receber confirmação no meu WhatsApp</a>`}
         <button class="alt" onclick="telaChat()">Novo agendamento</button>
-      </div>`);
+      </div>` });
     // Atualiza horários em segundo plano, sem segurar a tela de sucesso.
     api('/api/publico?slug=' + encodeURIComponent(slugAtual())).then(([r2, d2]) => {
       if (r2.ok) { const posts = S && S.posts; S = normalizarDadosServicos(d2); if (!S.posts) S.posts = posts; }
     });
-  } finally { confirmando = false; }
+  } catch (e) { pararDigitando(); restaurar('Confirmar agendamento'); aviso($('r-msg'), 'Não consegui confirmar. Tente de novo.'); }
+  finally { confirmando = false; }
 }
 let consultaSeq = 0;
 function passoConsultar(cancelar) {
   const n = ++consultaSeq;
-  empurrar(bolha(cancelar ? 'Cancelar agendamento' : 'Consultar agendamento', 'eu') +
-    bolha('Me passa seu WhatsApp para eu localizar:') + `<div class="card" style="margin:4px 0">
+  conversa({ eu: cancelar ? 'Cancelar agendamento' : 'Consultar agendamento',
+    bot: 'Me passa seu WhatsApp para eu localizar:', extra: `<div class="card chat-card" style="margin:4px 0">
       <input id="q-whats-${n}" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel" value="${esc(fluxo.whatsapp)}" oninput="salvarCliente(null,this.value)">
       <div id="q-msg-${n}"></div>
       <button style="width:100%" onclick="consultar(${!!cancelar},${n},this)">${cancelar ? 'Buscar para cancelar' : 'Consultar'}</button>
-      <div id="q-lista-${n}"></div></div>`);
-  setTimeout(() => { const el = $('q-whats-' + n); if (el) el.focus({ preventScroll: true }); }, 50);
+      <div id="q-lista-${n}"></div></div>`,
+    depois: () => { const el = $('q-whats-' + n); if (el && !fluxo.whatsapp) el.focus({ preventScroll: true }); } });
 }
 async function consultar(cancelar, n, btn) {
   const whats = whatsappCanonico($('q-whats-' + n).value);
@@ -393,10 +472,8 @@ async function cancelarMeuHorario(id, btn) {
 
 /* ---------- serviços e preços (dentro do chat) ---------- */
 function passoServicosPrecos() {
-  empurrar(bolha('Serviços e preços', 'eu') + bolha('Estes são os serviços da barbearia. Toque em um para agendar:') +
-    `<div>${S.servicos.map(s => `<button class="servico" onclick="passoServico('${s.id}')">
-      <span>${esc(s.nome)}<br><small class="mut">${s.duracao_min || 30} min</small></span>
-      <span class="preco">${money(s.preco)}</span></button>`).join('')}</div>`);
+  conversa({ eu: 'Serviços e preços', bot: 'Estes são os serviços da barbearia. Toque em um para agendar:',
+    extra: listaServicosHtml(true) });
 }
 
 /* ---------- social (leve: paginado, mídia lazy, comentários sob demanda) ---------- */

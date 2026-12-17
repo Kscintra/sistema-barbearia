@@ -345,3 +345,21 @@ fora — agenda, faturamento e senhas sempre vêm da rede. Ao trocar a versão
 dos assets (`?v=`), subir também a versão do cache nos dois `sw.js`
 (`nexagenda-<painel>-v<versão>`); o cache antigo daquele painel é apagado
 na ativação, sem mexer no outro painel.
+
+## Chat do cliente fluido (tipo WhatsApp)
+
+No link do cliente, a conversa de agendamento anda em sequência, como
+no WhatsApp: a bolha do cliente entra na hora (com hora e ✓✓), aparece
+o **“digitando…”** com o status no topo e só então vem a resposta com
+respostas rápidas, serviços, calendário ou horários (agrupados em
+Manhã/Tarde/Noite) — tudo com rolagem suave até a última mensagem.
+
+- Uma trava de sequência impede toque duplo e as opções anteriores são
+  travadas a cada passo, então não dá para disparar dois passos ao
+  mesmo tempo. O calendário continua ativo ao ver os horários, para
+  trocar o dia sem recomeçar.
+- Animações só com `transform`/`opacity` e respeito a
+  `prefers-reduced-motion` (sem animação e sem espera do “digitando…”),
+  para não travar o celular.
+- Temas preservados: Barbearia preto/dourado e Estética claro/rosa
+  ganham o mesmo chat fluido nas próprias cores.

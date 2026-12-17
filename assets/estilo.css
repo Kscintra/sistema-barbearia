@@ -380,3 +380,61 @@ body.acesso-nexagenda .pwa-dica,body.dono .pwa-dica{background:#101a3d;color:#ee
 .meus-horarios h2{margin-bottom:6px}
 .meu-horario .linha{justify-content:space-between}
 body.tema-estetica .meu-horario{background:#fffafb}
+
+/* ===== Chat do cliente fluido, tipo WhatsApp =====
+   Bolhas com hora/checks, "digitando…", respostas rápidas, serviços e
+   horários entrando em sequência. Só transform/opacity nas animações
+   (não trava o celular) e respeito a prefers-reduced-motion. Os temas
+   Barbearia (preto/dourado) e Estética (claro/rosa) são preservados. */
+body.cliente .topo{box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.status-chat{font-size:12.5px;color:#25d366;font-weight:600;line-height:1.35}
+.status-chat::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.chat{gap:7px;padding:16px 10px 20px;border-radius:18px;background-color:#0b141a;background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.5px);background-size:22px 22px;min-height:46vh}
+.chat button,.barra button{-webkit-tap-highlight-color:transparent}
+.bolha{border-radius:9px;padding:9px 12px;box-shadow:0 1px 1.5px rgba(0,0,0,.4);animation:bolha-entra .28s cubic-bezier(.2,.9,.3,1.15) both}
+.bolha.bot{border-top-left-radius:2px}
+.bolha.eu{border-top-right-radius:2px}
+.bolha-meta{float:right;margin:11px 0 0 14px;font-size:11px;line-height:1;opacity:.68;white-space:nowrap}
+.bolha .checks{color:#53bdeb;font-weight:700;letter-spacing:-2px}
+@keyframes bolha-entra{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.digitando{display:flex;gap:4px;align-items:center;align-self:flex-start;background:#1f2c34;padding:14px;border-radius:9px;border-top-left-radius:2px;box-shadow:0 1px 1.5px rgba(0,0,0,.4);animation:bolha-entra .25s ease both}
+.digitando span{width:7px;height:7px;border-radius:50%;background:#aebac1;animation:digitando-pula 1s ease-in-out infinite}
+.digitando span:nth-child(2){animation-delay:.15s}
+.digitando span:nth-child(3){animation-delay:.3s}
+@keyframes digitando-pula{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+.opcoes{animation:bolha-entra .3s ease .05s both}
+.opcoes button,.opcoes .btn{border-radius:999px;padding:10px 15px;transition:transform .12s ease,background .15s ease,color .15s ease}
+.opcoes button:active,.opcoes .btn:active{transform:scale(.96)}
+.encerrado{opacity:.5}
+.encerrado button{pointer-events:none}
+.lista-servicos{display:flex;flex-direction:column}
+.servico{align-items:center;animation:bolha-entra .3s ease both;transition:transform .12s ease,border-color .15s ease}
+.servico:active{transform:scale(.985);border-color:#d4af37}
+.servico .preco{background:rgba(212,175,55,.14);border-radius:999px;padding:5px 11px}
+.cal-area,.chat-card{background:#171717;border:1px solid #2c2c2c;border-radius:14px;padding:12px 14px;animation:bolha-entra .3s ease .05s both}
+.chat-card{margin:4px 0}
+.chat input:focus{outline:2px solid rgba(37,211,102,.65);outline-offset:1px;border-color:#25d366}
+.horarios{animation:bolha-entra .3s ease .05s both}
+.horario-periodo{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#bdbdbd;margin:12px 2px 2px}
+.horarios .grade{margin:6px 0 2px}
+.grade button{border-radius:999px;animation:bolha-entra .3s ease both;transition:transform .12s ease,background .15s ease,color .15s ease}
+.grade button:not(:disabled):active{transform:scale(.94)}
+.cal button{transition:transform .12s ease,background .15s ease,color .15s ease}
+.cal button:not(:disabled):active{transform:scale(.92)}
+body.tema-estetica .status-chat{color:#a84a68}
+body.tema-estetica .chat{background-color:#f7e8ec;background-image:radial-gradient(rgba(194,94,126,.14) 1px,transparent 1.5px)}
+body.tema-estetica .bolha{box-shadow:0 1px 1.5px rgba(71,39,51,.16)}
+body.tema-estetica .bolha .checks{color:#a84a68}
+body.tema-estetica .digitando{background:#fff;border:1px solid #efd3dc}
+body.tema-estetica .digitando span{background:#d98aa5}
+body.tema-estetica .servico:active{border-color:#c25e7e}
+body.tema-estetica .servico .preco{background:rgba(217,184,120,.22)}
+body.tema-estetica .cal-area,body.tema-estetica .chat-card{background:#fff;border-color:#efd3dc}
+body.tema-estetica .chat input:focus{outline-color:rgba(194,94,126,.55);border-color:#c25e7e}
+body.tema-estetica .horario-periodo{color:#8a6672}
+@media (prefers-reduced-motion:reduce){
+  .bolha,.opcoes,.servico,.grade button,.cal-area,.chat-card,.horarios,.digitando{animation:none}
+  .digitando span{animation:none;opacity:.7}
+  .opcoes button,.servico,.grade button,.cal button{transition:none}
+}
+@media print{.status-chat,.digitando{display:none!important}.chat{background:#fff;min-height:0}}
