@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda ADM">
 <link rel="manifest" href="/dono/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-8">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-8">
-<script src="/assets/pwa.js?v=20261217-8"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-9">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-9">
+<script src="/assets/pwa.js?v=20261217-9"></script>
 <title>NexAgenda — Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-8">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-9">
 <style>
 /* Painel ADM — identidade NexAgenda (navy/azul/ciano), limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -70,6 +70,11 @@ body.dono .pendente .valor-grande{color:#67e8f9;font-size:26px;font-weight:800;m
 body.dono .login-card{max-width:460px;margin:28px auto;text-align:left}
 body.dono .login-card h2{text-align:center}
 body.dono .login-card .mut{text-align:center}
+body.dono .campo-senha{position:relative}
+body.dono .campo-senha input{padding-right:56px}
+body.dono .campo-senha .olho-senha{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:11px;color:#a9b8d8;cursor:pointer}
+body.dono .campo-senha .olho-senha:hover,body.dono .campo-senha .olho-senha:focus-visible{color:#67e8f9;background:#14224d;outline:2px solid #22d3ee;outline-offset:-2px}
+body.dono .campo-senha .olho-senha svg{width:24px;height:24px;display:block}
 body.dono .plano{border-color:#2b4486}
 body.dono .plano.atual{border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee}
 body.dono .plano-preco{color:#67e8f9}
@@ -89,7 +94,7 @@ body.dono .plano-preco{color:#67e8f9}
 </head>
 <body class="dono">
 <header class="topo">
-  <div class="avatar avatar-nexagenda"><img src="/assets/icons/nexagenda-192.png?v=20261217-8" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda"><img src="/assets/icons/nexagenda-192.png?v=20261217-9" alt="Logo NexAgenda"></div>
   <div><h1>NexAgenda</h1><div class="sub">Painel ADM · central separada — só você acessa</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -101,7 +106,7 @@ body.dono .plano-preco{color:#67e8f9}
 <main class="largo">
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-8"></script>
+<script src="/assets/comum.js?v=20261217-9"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -118,16 +123,35 @@ async function carregar() {
 }
 function sair() { mostrarCarregando('Saindo…'); tok = ''; storeRemove('donoTok'); location.reload(); }
 
+function iconeOlho(visivel) {
+  return visivel
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
+}
+function alternarSenhaLogin(btn) {
+  const campo = $('l-senha');
+  const mostrar = campo.type === 'password';
+  campo.type = mostrar ? 'text' : 'password';
+  btn.innerHTML = iconeOlho(mostrar);
+  btn.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+  btn.setAttribute('aria-pressed', String(mostrar));
+  btn.title = mostrar ? 'Ocultar senha' : 'Mostrar senha';
+  campo.focus();
+}
+
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card login-card">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-8" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-9" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel ADM</div></div>
     </div>
     <h2>Entrar — Painel ADM</h2>
     <p class="mut">Área separada, só para o ADM do sistema.</p>
     <input id="l-login" placeholder="Usuário ADM" autocomplete="username">
-    <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+    <div class="campo-senha">
+      <input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
+      <button type="button" class="olho-senha" onclick="alternarSenhaLogin(this)" aria-label="Mostrar senha" aria-pressed="false" aria-controls="l-senha" title="Mostrar senha">${iconeOlho(false)}</button>
+    </div>
     <div id="l-msg"></div>
     <button style="width:100%" onclick="entrar()">Entrar</button>
     <p style="text-align:center"><a href="#" onclick="esqueci(event)">Esqueci minha senha</a></p>

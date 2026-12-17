@@ -293,7 +293,9 @@ A paleta da logo NexAgenda (navy, azul e ciano) e o ícone oficial
   (Barbearia preto/dourado ou Estética claro/rosa/dourado) só é aplicado
   **depois do login**, junto do nome/logo da barbearia dele.
 - **Painel ADM inteiro**: login e todas as abas usam a paleta e a logo
-  NexAgenda.
+  NexAgenda. No campo de senha do login do ADM há um botão de olho
+  para mostrar/ocultar a senha digitada (só alterna a exibição no
+  aparelho; a senha continua guardada só criptografada no servidor).
 
 ## PWA NexAgenda — painéis instaláveis
 
