@@ -17,13 +17,13 @@
     perfil = JSON.parse(localStorage.getItem('clientePerfil:' + slug) || 'null');
     tema = localStorage.getItem('clienteTema:' + slug) || (perfil && perfil.tema);
   } catch (e) {}
-  tema = (tema === 'estetica' || tema === 'barbearia') ? tema : null;
+  tema = (['estetica','verde','azul','barbearia'].indexOf(tema) >= 0) ? tema : null;
   document.documentElement.dataset.slugCliente = slug;
   if (tema) {
     document.documentElement.dataset.temaCliente = tema;
     document.documentElement.classList.add('tema-conhecido');
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', tema === 'estetica' ? '#fdf3f5' : '#0b0b0b');
+    if (meta) meta.setAttribute('content', ({estetica:'#fdf3f5',verde:'#f0f8f2',azul:'#eff6ff'})[tema] || '#0b0b0b');
   }
   window.__perfilClienteInicial = perfil;
   window.__temaClienteInicial = tema;
@@ -67,13 +67,35 @@ html[data-tema-cliente="estetica"] .digitando span{background:#d98aa5}
 html[data-tema-cliente="estetica"] .barra{background:#fff;border-top-color:#efd3dc}
 html[data-tema-cliente="estetica"] .barra button{color:#8a6672}
 html[data-tema-cliente="estetica"] .barra .on{color:#c25e7e}
+html[data-tema-cliente="verde"] body{background:#f0f8f2;color:#173d2a}
+html[data-tema-cliente="verde"] .topo{background:#fff;border-bottom-color:#8fc7a5}
+html[data-tema-cliente="verde"] .logo-tesoura{background:#fff;border-color:#8fc7a5;color:#1f8a55}
+html[data-tema-cliente="verde"] .topo .sub{color:#5f7a69}
+html[data-tema-cliente="verde"] .status-chat{color:#146c43}
+html[data-tema-cliente="verde"] .chat{background:#e7f4ec}
+html[data-tema-cliente="verde"] .digitando{background:#fff;border:1px solid #cce7d5}
+html[data-tema-cliente="verde"] .digitando span{background:#57ad7d}
+html[data-tema-cliente="verde"] .barra{background:#fff;border-top-color:#cce7d5}
+html[data-tema-cliente="verde"] .barra button{color:#5f7a69}
+html[data-tema-cliente="verde"] .barra .on{color:#1f8a55}
+html[data-tema-cliente="azul"] body{background:#eff6ff;color:#17365d}
+html[data-tema-cliente="azul"] .topo{background:#fff;border-bottom-color:#93c5fd}
+html[data-tema-cliente="azul"] .logo-tesoura{background:#fff;border-color:#93c5fd;color:#2563eb}
+html[data-tema-cliente="azul"] .topo .sub{color:#5c7396}
+html[data-tema-cliente="azul"] .status-chat{color:#1d4ed8}
+html[data-tema-cliente="azul"] .chat{background:#e3efff}
+html[data-tema-cliente="azul"] .digitando{background:#fff;border:1px solid #c9def8}
+html[data-tema-cliente="azul"] .digitando span{background:#60a5fa}
+html[data-tema-cliente="azul"] .barra{background:#fff;border-top-color:#c9def8}
+html[data-tema-cliente="azul"] .barra button{color:#5c7396}
+html[data-tema-cliente="azul"] .barra .on{color:#2563eb}
 </style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-15">
-<link rel="preload" href="/assets/comum.js?v=20261217-15" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-16">
+<link rel="preload" href="/assets/comum.js?v=20261217-16" as="script">
 </head>
 <body class="cliente">
 <script>
-if (window.__temaClienteInicial === 'estetica') document.body.classList.add('tema-estetica');
+if (window.__temaClienteInicial && window.__temaClienteInicial !== 'barbearia') document.body.classList.add('tema-' + window.__temaClienteInicial);
 else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-tema');
 </script>
 <header class="topo topo-muse">
@@ -109,7 +131,7 @@ else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-t
   <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
 </nav>
-<script src="/assets/comum.js?v=20261217-15"></script>
+<script src="/assets/comum.js?v=20261217-16"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };

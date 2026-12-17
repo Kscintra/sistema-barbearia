@@ -274,7 +274,7 @@ body.tema-estetica .agenda-anteriores summary{color:#8a6672}
 body.tema-estetica .btn-lixeira:active{background:#f8d7d7}
 @media print{body.tema-estetica .card h2,body.tema-estetica .stat .v{color:#000}}
 
-/* Seletor de tema em Minha barbearia: cada opção mostra as próprias
+/* Seletor de tema em Meu negócio: cada opção mostra as próprias
    cores, independente do tema ativo no momento. */
 .tema-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
 .tema-opcao{text-align:left;border-radius:16px;padding:14px;border:2px solid transparent;line-height:1.35}
@@ -321,7 +321,7 @@ body.tema-estetica .pwa-dica{background:#fff;color:#472733;border-color:#d9b878}
    Vale para o acesso do Painel Usuário antes do login (entrar,
    cadastrar-se e recuperar senha) e para todo o Painel ADM. Depois que
    o assinante entra, aplicarTema remove .acesso-nexagenda e o tema
-   configurado por ele (Barbearia/Estética) assume o Painel Usuário. */
+   configurado por ele (Barbearia/Estética/Verde/Azul) assume o Painel Usuário. */
 .avatar.avatar-nexagenda{width:48px;height:48px;border-radius:14px;background:#0a0f24;border:1px solid #263b78;box-shadow:0 6px 18px rgba(37,99,235,.35)}
 .avatar.avatar-nexagenda img{border-radius:13px}
 .marca-nexagenda{display:flex;align-items:center;justify-content:center;gap:14px;text-align:left;margin:2px 0 20px}
@@ -385,7 +385,7 @@ body.tema-estetica .meu-horario{background:#fffafb}
    Bolhas com hora/checks, "digitando…", respostas rápidas, serviços e
    horários entrando em sequência. Só transform/opacity nas animações
    (não trava o celular) e respeito a prefers-reduced-motion. Os temas
-   Barbearia (preto/dourado) e Estética (claro/rosa) são preservados. */
+   Barbearia, Estética, Verde e Azul são preservados. */
 body.cliente .topo{box-shadow:0 4px 18px rgba(0,0,0,.35)}
 .status-chat{font-size:12.5px;color:#25d366;font-weight:600;line-height:1.35}
 .status-chat::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
@@ -441,3 +441,207 @@ body.tema-estetica .horario-periodo{color:#8a6672}
 
 /* Cliente sem tema salvo ainda: oculto só até a API dizer o tema. */
 body.aguardando-tema{visibility:hidden}
+
+/* ===== Temas Verde e Azul (claros) =====
+   Mesma estrutura do tema Estética, nas cores verde/azul. Ativados por
+   body.tema-verde / body.tema-azul a partir do tema salvo por negócio. */
+   Ativado por body.tema-verde (aplicarTema em comum.js), a partir do
+body.tema-verde{background:#f0f8f2;color:#173d2a}
+body.tema-verde a{color:#146c43}
+body.tema-verde .topo,body.tema-verde .topo-muse{background:#fff;border-bottom-color:#bfe3cd}
+body.tema-verde .topo-muse{border-bottom:2px solid #8fc7a5}
+body.tema-verde .topo .sub,body.tema-verde .topo-muse .sub{color:#5f7a69}
+body.tema-verde .avatar{background:#1f8a55;color:#fff}
+body.tema-verde .avatar.com-logo,body.tema-verde .logo-tesoura.com-logo{background:#fff}
+body.tema-verde .logo-tesoura{background:#fff;border-color:#8fc7a5;color:#1f8a55}
+body.tema-verde .card,body.tema-verde .post{background:#fff;border-color:#cce7d5}
+body.tema-verde .card h2{color:#146c43}
+body.tema-verde .mut{color:#5f7a69}
+body.tema-verde button,body.tema-verde .btn{background:#1f8a55;color:#fff}
+body.tema-verde button.alt,body.tema-verde .btn.alt{background:#fff;color:#173d2a;border:1px solid #a9d3b8}
+body.tema-verde button.perigo{background:#fdecec;color:#b03a3a;border:1px solid #e5a3a3}
+body.tema-verde input,body.tema-verde select,body.tema-verde textarea{background:#fff;color:#173d2a;border-color:#a9d3b8}
+body.tema-verde label{color:#355946}
+body.tema-verde .aviso{background:#fff6e0;border-color:#8fc7a5;color:#7a5a14}
+body.tema-verde .erro{background:#fdecec;border-color:#e5a3a3;color:#8c2f2f}
+body.tema-verde .ok{background:#e6f5ec;border-color:#8fc7a5;color:#205c38}
+body.tema-verde .bolha.bot{background:#fff;border:1px solid #cce7d5;color:#173d2a}
+body.tema-verde .bolha.eu{background:#cdeeda;color:#173d2a}
+body.tema-verde .opcoes button{background:#fff;color:#173d2a;border:1px solid #57ad7d}
+body.tema-verde .opcoes button:active,body.tema-verde .opcoes button.sel{background:#1f8a55;color:#fff}
+body.tema-verde .grade button,body.tema-verde .cal button{background:#fff;color:#173d2a;border:1px solid #a9d3b8}
+body.tema-verde .grade button.sel,body.tema-verde .cal button.sel{background:#1f8a55;color:#fff;border-color:#1f8a55}
+body.tema-verde .cal .dow{color:#5f7a69}
+body.tema-verde .servico{background:#fff;color:#173d2a;border-color:#cce7d5}
+body.tema-verde .servico .preco{color:#146c43}
+body.tema-verde .barra{background:#fff;border-top-color:#cce7d5}
+body.tema-verde .barra button,body.tema-verde .barra a{color:#5f7a69;background:none}
+body.tema-verde .barra .on{color:#1f8a55}
+body.tema-verde .badge{background:#8fc7a5;color:#173d2a}
+body.tema-verde .badge.cliente{background:#e2f2e7;color:#355946}
+body.tema-verde .post img,body.tema-verde .post video{background:#f0f8f2}
+body.tema-verde .post video{background:linear-gradient(160deg,#fff,#e2f2e7)}
+body.tema-verde .midia-selo{border-color:#8fc7a5}
+body.tema-verde .comentario{background:#f0f8f2}
+body.tema-verde .acoes-post button{background:#fff;color:#173d2a;border:1px solid #a9d3b8}
+body.tema-verde .acoes-post button.curtido{border-color:#1f8a55;color:#1f8a55}
+body.tema-verde .abas button{background:#fff;color:#173d2a;border:1px solid #a9d3b8}
+body.tema-verde .abas button.on{background:#1f8a55;color:#fff;border-color:#1f8a55}
+body.tema-verde .item,body.tema-verde .stat{background:#f7fcf8;border-color:#cce7d5}
+body.tema-verde .stat .v{color:#146c43}
+body.tema-verde .stat .r{color:#5f7a69}
+body.tema-verde .barras .barra-g{background:#57ad7d}
+body.tema-verde .barras .rot{color:#5f7a69}
+body.tema-verde td,body.tema-verde th{border-bottom-color:#dcefe2}
+body.tema-verde th{color:#5f7a69}
+body.tema-verde .foto-upload{background:#fff;color:#173d2a;border-color:#57ad7d}
+body.tema-verde .foto-upload small{color:#5f7a69}
+body.tema-verde .plano{background:#fff;border-color:#cce7d5}
+body.tema-verde .plano.atual{border-color:#1f8a55;box-shadow:0 0 0 1px #1f8a55}
+body.tema-verde .plano h3{color:#173d2a}
+body.tema-verde .plano-preco{color:#146c43}
+body.tema-verde .plano-preco small{color:#5f7a69}
+body.tema-verde .faixa{background:#fff;color:#173d2a;border-color:#a9d3b8}
+body.tema-verde .faixa.on{background:#1f8a55;color:#fff;border-color:#1f8a55}
+body.tema-verde .plano-card,body.tema-verde .codigo-card,body.tema-verde .bloqueio-hero{background:#fff;border-color:#bfe3cd}
+body.tema-verde .plano-selo{background:#8fc7a5;color:#173d2a}
+body.tema-verde .plano-nome,body.tema-verde .codigo-card h3,body.tema-verde .secao-renovar{color:#173d2a}
+body.tema-verde .plano-preco-grande{color:#146c43}
+body.tema-verde .plano-preco-grande small{color:#5f7a69}
+body.tema-verde .plano-desc,body.tema-verde .codigo-card p,body.tema-verde .bloqueio-texto{color:#355946}
+body.tema-verde .btn-pix,body.tema-verde .btn-ativar-codigo,body.tema-verde .btn-renovar-plano{background:#1f8a55;color:#fff}
+body.tema-verde .codigo-card label{color:#173d2a}
+body.tema-verde .codigo-card input{background:#fff;border-color:#a9d3b8}
+body.tema-verde .cadeado{background:#e2f2e7;border-color:#8fc7a5}
+body.tema-verde .bloqueio-titulo .dourado{color:#146c43}
+body.tema-verde .selo-bloqueado{background:#fdecec;color:#b03a3a;border-color:#e5a3a3}
+body.tema-verde .agenda-filtros button{background:#fff;color:#173d2a;border:1px solid #a9d3b8}
+body.tema-verde .agenda-filtros button.on{background:#1f8a55;color:#fff;border-color:#1f8a55}
+body.tema-verde .agenda-dia{color:#146c43}
+body.tema-verde .agenda-item{border-bottom-color:#dcefe2}
+body.tema-verde .agenda-hora{color:#146c43}
+body.tema-verde .agenda-meta{color:#5f7a69}
+body.tema-verde .agenda-item.cancelado .agenda-hora{color:#5f7a69}
+body.tema-verde .agenda-anteriores{border-top-color:#dcefe2}
+body.tema-verde .agenda-anteriores summary{color:#5f7a69}
+body.tema-verde .btn-lixeira:active{background:#f8d7d7}
+@media print{body.tema-verde .card h2,body.tema-verde .stat .v{color:#000}}
+body.tema-verde .tema-opcao.on{border-color:#1f8a55;box-shadow:0 0 0 1px #1f8a55}
+body.tema-verde .carregando-overlay{background:rgba(23,61,42,.14)}
+body.tema-verde .carregando-caixa{background:#fff;color:#173d2a;border-color:#8fc7a5}
+body.tema-verde .carregando-caixa .spinner{color:#1f8a55}
+body.tema-verde .pwa-dica{background:#fff;color:#173d2a;border-color:#8fc7a5}
+body.tema-verde .meu-horario{background:#f7fcf8}
+body.tema-verde .status-chat{color:#146c43}
+body.tema-verde .chat{background-color:#e7f4ec;background-image:radial-gradient(rgba(31,138,85,.14) 1px,transparent 1.5px)}
+body.tema-verde .bolha{box-shadow:0 1px 1.5px rgba(23,61,42,.16)}
+body.tema-verde .bolha .checks{color:#146c43}
+body.tema-verde .digitando{background:#fff;border:1px solid #cce7d5}
+body.tema-verde .digitando span{background:#57ad7d}
+body.tema-verde .servico:active{border-color:#1f8a55}
+body.tema-verde .servico .preco{background:rgba(143,199,165,.25)}
+body.tema-verde .cal-area,body.tema-verde .chat-card{background:#fff;border-color:#cce7d5}
+body.tema-verde .chat input:focus{outline-color:rgba(31,138,85,.55);border-color:#1f8a55}
+body.tema-verde .horario-periodo{color:#5f7a69}
+   Ativado por body.tema-azul (aplicarTema em comum.js), a partir do
+body.tema-azul{background:#eff6ff;color:#17365d}
+body.tema-azul a{color:#1d4ed8}
+body.tema-azul .topo,body.tema-azul .topo-muse{background:#fff;border-bottom-color:#bfdbfe}
+body.tema-azul .topo-muse{border-bottom:2px solid #93c5fd}
+body.tema-azul .topo .sub,body.tema-azul .topo-muse .sub{color:#5c7396}
+body.tema-azul .avatar{background:#2563eb;color:#fff}
+body.tema-azul .avatar.com-logo,body.tema-azul .logo-tesoura.com-logo{background:#fff}
+body.tema-azul .logo-tesoura{background:#fff;border-color:#93c5fd;color:#2563eb}
+body.tema-azul .card,body.tema-azul .post{background:#fff;border-color:#c9def8}
+body.tema-azul .card h2{color:#1d4ed8}
+body.tema-azul .mut{color:#5c7396}
+body.tema-azul button,body.tema-azul .btn{background:#2563eb;color:#fff}
+body.tema-azul button.alt,body.tema-azul .btn.alt{background:#fff;color:#17365d;border:1px solid #a9c8f5}
+body.tema-azul button.perigo{background:#fdecec;color:#b03a3a;border:1px solid #e5a3a3}
+body.tema-azul input,body.tema-azul select,body.tema-azul textarea{background:#fff;color:#17365d;border-color:#a9c8f5}
+body.tema-azul label{color:#34557f}
+body.tema-azul .aviso{background:#fff6e0;border-color:#93c5fd;color:#7a5a14}
+body.tema-azul .erro{background:#fdecec;border-color:#e5a3a3;color:#8c2f2f}
+body.tema-azul .ok{background:#e6f5ec;border-color:#8fc7a5;color:#205c38}
+body.tema-azul .bolha.bot{background:#fff;border:1px solid #c9def8;color:#17365d}
+body.tema-azul .bolha.eu{background:#dbeafe;color:#17365d}
+body.tema-azul .opcoes button{background:#fff;color:#17365d;border:1px solid #60a5fa}
+body.tema-azul .opcoes button:active,body.tema-azul .opcoes button.sel{background:#2563eb;color:#fff}
+body.tema-azul .grade button,body.tema-azul .cal button{background:#fff;color:#17365d;border:1px solid #a9c8f5}
+body.tema-azul .grade button.sel,body.tema-azul .cal button.sel{background:#2563eb;color:#fff;border-color:#2563eb}
+body.tema-azul .cal .dow{color:#5c7396}
+body.tema-azul .servico{background:#fff;color:#17365d;border-color:#c9def8}
+body.tema-azul .servico .preco{color:#1d4ed8}
+body.tema-azul .barra{background:#fff;border-top-color:#c9def8}
+body.tema-azul .barra button,body.tema-azul .barra a{color:#5c7396;background:none}
+body.tema-azul .barra .on{color:#2563eb}
+body.tema-azul .badge{background:#93c5fd;color:#17365d}
+body.tema-azul .badge.cliente{background:#dbeafe;color:#34557f}
+body.tema-azul .post img,body.tema-azul .post video{background:#eff6ff}
+body.tema-azul .post video{background:linear-gradient(160deg,#fff,#dbeafe)}
+body.tema-azul .midia-selo{border-color:#93c5fd}
+body.tema-azul .comentario{background:#eff6ff}
+body.tema-azul .acoes-post button{background:#fff;color:#17365d;border:1px solid #a9c8f5}
+body.tema-azul .acoes-post button.curtido{border-color:#2563eb;color:#2563eb}
+body.tema-azul .abas button{background:#fff;color:#17365d;border:1px solid #a9c8f5}
+body.tema-azul .abas button.on{background:#2563eb;color:#fff;border-color:#2563eb}
+body.tema-azul .item,body.tema-azul .stat{background:#f7fbff;border-color:#c9def8}
+body.tema-azul .stat .v{color:#1d4ed8}
+body.tema-azul .stat .r{color:#5c7396}
+body.tema-azul .barras .barra-g{background:#60a5fa}
+body.tema-azul .barras .rot{color:#5c7396}
+body.tema-azul td,body.tema-azul th{border-bottom-color:#dbeafe}
+body.tema-azul th{color:#5c7396}
+body.tema-azul .foto-upload{background:#fff;color:#17365d;border-color:#60a5fa}
+body.tema-azul .foto-upload small{color:#5c7396}
+body.tema-azul .plano{background:#fff;border-color:#c9def8}
+body.tema-azul .plano.atual{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb}
+body.tema-azul .plano h3{color:#17365d}
+body.tema-azul .plano-preco{color:#1d4ed8}
+body.tema-azul .plano-preco small{color:#5c7396}
+body.tema-azul .faixa{background:#fff;color:#17365d;border-color:#a9c8f5}
+body.tema-azul .faixa.on{background:#2563eb;color:#fff;border-color:#2563eb}
+body.tema-azul .plano-card,body.tema-azul .codigo-card,body.tema-azul .bloqueio-hero{background:#fff;border-color:#bfdbfe}
+body.tema-azul .plano-selo{background:#93c5fd;color:#17365d}
+body.tema-azul .plano-nome,body.tema-azul .codigo-card h3,body.tema-azul .secao-renovar{color:#17365d}
+body.tema-azul .plano-preco-grande{color:#1d4ed8}
+body.tema-azul .plano-preco-grande small{color:#5c7396}
+body.tema-azul .plano-desc,body.tema-azul .codigo-card p,body.tema-azul .bloqueio-texto{color:#34557f}
+body.tema-azul .btn-pix,body.tema-azul .btn-ativar-codigo,body.tema-azul .btn-renovar-plano{background:#2563eb;color:#fff}
+body.tema-azul .codigo-card label{color:#17365d}
+body.tema-azul .codigo-card input{background:#fff;border-color:#a9c8f5}
+body.tema-azul .cadeado{background:#dbeafe;border-color:#93c5fd}
+body.tema-azul .bloqueio-titulo .dourado{color:#1d4ed8}
+body.tema-azul .selo-bloqueado{background:#fdecec;color:#b03a3a;border-color:#e5a3a3}
+body.tema-azul .agenda-filtros button{background:#fff;color:#17365d;border:1px solid #a9c8f5}
+body.tema-azul .agenda-filtros button.on{background:#2563eb;color:#fff;border-color:#2563eb}
+body.tema-azul .agenda-dia{color:#1d4ed8}
+body.tema-azul .agenda-item{border-bottom-color:#dbeafe}
+body.tema-azul .agenda-hora{color:#1d4ed8}
+body.tema-azul .agenda-meta{color:#5c7396}
+body.tema-azul .agenda-item.cancelado .agenda-hora{color:#5c7396}
+body.tema-azul .agenda-anteriores{border-top-color:#dbeafe}
+body.tema-azul .agenda-anteriores summary{color:#5c7396}
+body.tema-azul .btn-lixeira:active{background:#f8d7d7}
+@media print{body.tema-azul .card h2,body.tema-azul .stat .v{color:#000}}
+body.tema-azul .tema-opcao.on{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb}
+body.tema-azul .carregando-overlay{background:rgba(23,54,93,.14)}
+body.tema-azul .carregando-caixa{background:#fff;color:#17365d;border-color:#93c5fd}
+body.tema-azul .carregando-caixa .spinner{color:#2563eb}
+body.tema-azul .pwa-dica{background:#fff;color:#17365d;border-color:#93c5fd}
+body.tema-azul .meu-horario{background:#f7fbff}
+body.tema-azul .status-chat{color:#1d4ed8}
+body.tema-azul .chat{background-color:#e3efff;background-image:radial-gradient(rgba(37,99,235,.14) 1px,transparent 1.5px)}
+body.tema-azul .bolha{box-shadow:0 1px 1.5px rgba(23,54,93,.16)}
+body.tema-azul .bolha .checks{color:#1d4ed8}
+body.tema-azul .digitando{background:#fff;border:1px solid #c9def8}
+body.tema-azul .digitando span{background:#60a5fa}
+body.tema-azul .servico:active{border-color:#2563eb}
+body.tema-azul .servico .preco{background:rgba(147,197,253,.28)}
+body.tema-azul .cal-area,body.tema-azul .chat-card{background:#fff;border-color:#c9def8}
+body.tema-azul .chat input:focus{outline-color:rgba(37,99,235,.55);border-color:#2563eb}
+body.tema-azul .horario-periodo{color:#5c7396}
+body .tema-opcao.tema-verde{background:#f0f8f2;color:#173d2a;border-color:#cce7d5}
+body .tema-opcao.tema-azul{background:#eff6ff;color:#17365d;border-color:#c9def8}
+body.tema-verde .tema-opcao.on{border-color:#1f8a55;box-shadow:0 0 0 1px #1f8a55}
+body.tema-azul .tema-opcao.on{border-color:#2563eb;box-shadow:0 0 0 1px #2563eb}

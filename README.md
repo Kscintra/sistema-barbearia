@@ -35,14 +35,15 @@ preto/dourado/branco, responsivo para celular.
   Topo do chat/painel sempre com o nome da barbearia daquele link/login
   (nunca nome fixo de outra), sem cidade fixa: embaixo só o @instagram,
   e só quando houver. A logo de cada barbearia (upload comprimido no
-  celular em Minha barbearia no Painel Usuário (master), com prévia e
+  celular em Meu negócio no Painel Usuário (master), com prévia e
   remover — sem opção de logo no Painel ADM) aparece no círculo do topo
   do chat e do painel no lugar da tesoura/iniciais; sem logo, volta o
   ícone padrão. Fica em `configuracoes` no perfil da barbearia, sem
   migration nova. Tema visual por barbearia, escolhido pelo master em
-  Minha barbearia (toque aplica e salva na hora, ação `salvar_tema`):
-  Barbearia preto/dourado (padrão) ou Estética claro/rosa/dourado suave
-  tipo Bortotto Glow (`body.tema-estetica` em `assets/estilo.css`,
+  Meu negócio (toque aplica e salva na hora, ação `salvar_tema`):
+  Barbearia preto/dourado (padrão), Estética claro/rosa/dourado suave
+  tipo Bortotto Glow, Verde claro/verde ou Azul claro/azul
+  (`body.tema-estetica`/`body.tema-verde`/`body.tema-azul` em `assets/estilo.css`,
   `aplicarTema` em `assets/comum.js`); salvo no mesmo perfil em
   `configuracoes`, sem migration nova, e refletindo no painel
   (inclusive tela de plano bloqueado) e no chat/social do cliente.
@@ -307,7 +308,7 @@ A paleta da logo NexAgenda (navy, azul e ciano) e o ícone oficial
 - **Painel Usuário antes do login**: entrar, cadastrar-se/escolher plano
   e recuperar senha sempre abrem com a identidade NexAgenda, sem herdar
   o tema de nenhum assinante. O tema configurado pelo assinante
-  (Barbearia preto/dourado ou Estética claro/rosa/dourado) só é aplicado
+  (Barbearia, Estética, Verde ou Azul) só é aplicado
   **depois do login**, junto do nome/logo da barbearia dele.
 - **Site do cliente entra direto no tema do assinante**: sem tela de
   carregamento da marca. Tema, nome, Instagram e logo ficam salvos no
@@ -343,7 +344,7 @@ quando o aparelho oferece instalação — Android/Chrome pelo convite oficial
 botão abre o passo a passo *Compartilhar → Adicionar à Tela de Início*.
 Abrindo já pelo ícone instalado (`standalone`), o botão some. Metas
 iOS/Android (`apple-mobile-web-app-*`, `theme-color`, `viewport-fit=cover`)
-nos dois painéis; no tema Estética a cor da barra acompanha o tema.
+nos dois painéis; nos temas claros a cor da barra acompanha o tema.
 
 **Cache seguro:** cada service worker guarda só a casca estática do próprio
 painel (HTML de login, CSS/JS versionados, manifest e ícones). Navegação é
@@ -370,5 +371,5 @@ Manhã/Tarde/Noite) — tudo com rolagem suave até a última mensagem.
 - Animações só com `transform`/`opacity` e respeito a
   `prefers-reduced-motion` (sem animação e sem espera do “digitando…”),
   para não travar o celular.
-- Temas preservados: Barbearia preto/dourado e Estética claro/rosa
-  ganham o mesmo chat fluido nas próprias cores.
+- Temas preservados: Barbearia, Estética, Verde e Azul ganham o
+  mesmo chat fluido nas próprias cores.

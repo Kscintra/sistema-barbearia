@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-15">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-15">
-<script src="/assets/pwa.js?v=20261217-15"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-16">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-16">
+<script src="/assets/pwa.js?v=20261217-16"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-15">
-<link rel="preload" href="/assets/comum.js?v=20261217-15" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-16">
+<link rel="preload" href="/assets/comum.js?v=20261217-16" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-15" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-16" alt="Logo NexAgenda"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -29,7 +29,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-15"></script>
+<script src="/assets/comum.js?v=20261217-16"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -51,11 +51,11 @@ const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '�
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
 /* Antes do login (entrar, cadastrar-se e recuperar senha), a tela é
    sempre NexAgenda: paleta navy/azul/ciano e logo oficial. O tema do
-   assinante (Barbearia/Estética) só é aplicado depois do login, em
+   assinante (Barbearia/Estética/Verde/Azul) só é aplicado depois do login, em
    atualizarTopoPainel/aplicarTema. */
 function aplicarAcessoNexAgenda() {
   document.body.classList.add('acesso-nexagenda');
-  document.body.classList.remove('tema-estetica');
+  document.body.classList.remove('tema-estetica', 'tema-verde', 'tema-azul');
   document.body.dataset.tema = 'nexagenda';
   const metaTema = document.querySelector('meta[name="theme-color"]');
   if (metaTema) metaTema.setAttribute('content', '#0a0f24');
@@ -64,7 +64,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-15" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-16" alt="Logo NexAgenda">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -140,7 +140,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-15" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-16" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -483,6 +483,18 @@ function abaConfig() {
         <span class="tema-desc">Claro, rosa e dourado suave</span>
         <span class="tema-selo">✓ Tema atual</span>
       </button>
+      <button type="button" class="tema-opcao tema-verde ${normalizarTema(D.barbearia.tema) === 'verde' ? 'on' : ''}" data-tema="verde" aria-pressed="${normalizarTema(D.barbearia.tema) === 'verde'}" onclick="escolherTema('verde',this)">
+        <span class="tema-amostras"><span class="tema-amostra" style="background:#f0f8f2"></span><span class="tema-amostra" style="background:#1f8a55"></span><span class="tema-amostra" style="background:#bfe3cd"></span></span>
+        <span class="tema-nome">Verde</span>
+        <span class="tema-desc">Claro e verde</span>
+        <span class="tema-selo">✓ Tema atual</span>
+      </button>
+      <button type="button" class="tema-opcao tema-azul ${normalizarTema(D.barbearia.tema) === 'azul' ? 'on' : ''}" data-tema="azul" aria-pressed="${normalizarTema(D.barbearia.tema) === 'azul'}" onclick="escolherTema('azul',this)">
+        <span class="tema-amostras"><span class="tema-amostra" style="background:#eff6ff"></span><span class="tema-amostra" style="background:#2563eb"></span><span class="tema-amostra" style="background:#bfdbfe"></span></span>
+        <span class="tema-nome">Azul</span>
+        <span class="tema-desc">Claro e azul</span>
+        <span class="tema-selo">✓ Tema atual</span>
+      </button>
     </div>
     <div id="tema-msg"></div>
     <div id="perfil-msg"></div>
@@ -545,7 +557,7 @@ function removerLogoBarbearia() {
   $('perfil-logo-remover').style.display = 'none';
   aviso($('perfil-msg'), 'Logo removida da prévia. Toque em Salvar para aplicar.', 'aviso');
 }
-/* Tema da barbearia: toque aplica a prévia na hora e salva no servidor
+/* Tema do negócio: toque aplica a prévia na hora e salva no servidor
    (por barbearia); se salvar falhar, volta ao tema anterior. Reflete no
    painel e no chat/social do cliente. */
 let temaSalvando = false;

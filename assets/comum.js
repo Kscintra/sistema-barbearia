@@ -253,18 +253,20 @@ function definirLogoTopo(el, logoUrl, textoSemLogo, nome) {
   }
 }
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
-/* Tema da barbearia (salvo por barbearia no perfil): 'barbearia' é o
+/* Tema do negócio (salvo por negócio no perfil): 'barbearia' é o
    preto/dourado padrão; 'estetica' é o claro/rosa/dourado suave tipo
-   Bortotto Glow. Vale para o painel e para o chat/social do cliente.
+   Bortotto Glow; 'verde' e 'azul' são claros nas respectivas cores.
+   Vale para o painel e para o chat/social do cliente.
    No Painel Usuário, aplicarTema só é chamado depois do login; aplicar
    o tema do assinante remove a identidade NexAgenda da tela de acesso. */
-const normalizarTema = tema => (tema === 'estetica' ? 'estetica' : 'barbearia');
+const TEMAS_NEGOCIO = ['barbearia', 'estetica', 'verde', 'azul'];
+const normalizarTema = tema => (TEMAS_NEGOCIO.includes(tema) ? tema : 'barbearia');
 function aplicarTema(tema) {
   const t = normalizarTema(tema);
   if (document.body) {
     document.body.classList.remove('acesso-nexagenda');
     document.body.classList.remove('aguardando-tema');
-    document.body.classList.toggle('tema-estetica', t === 'estetica');
+    TEMAS_NEGOCIO.forEach(nome => document.body.classList.toggle('tema-' + nome, t === nome && nome !== 'barbearia'));
     document.body.dataset.tema = t;
   }
   if (document.documentElement) {
@@ -272,7 +274,7 @@ function aplicarTema(tema) {
     document.documentElement.classList.add('tema-conhecido');
   }
   const metaTema = document.querySelector('meta[name="theme-color"]');
-  if (metaTema) metaTema.setAttribute('content', t === 'estetica' ? '#fdf3f5' : '#0b0b0b');
+  if (metaTema) metaTema.setAttribute('content', { estetica: '#fdf3f5', verde: '#f0f8f2', azul: '#eff6ff' }[t] || '#0b0b0b');
   return t;
 }
 

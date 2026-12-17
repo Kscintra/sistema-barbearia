@@ -122,11 +122,11 @@ async function salvarConfigChave(chave, valor) {
     body: JSON.stringify({ chave, valor }),
   });
 }
-// Tema visual de cada barbearia: 'barbearia' (preto/dourado, padrão) ou
-// 'estetica' (claro/rosa/dourado suave, tipo Bortotto Glow). Qualquer
-// outro valor salvo cai no padrão.
-const TEMAS_BARBEARIA = ['barbearia', 'estetica'];
-const normalizarTema = v => (v === 'estetica' ? 'estetica' : 'barbearia');
+// Tema visual de cada negócio: 'barbearia' (preto/dourado, padrão),
+// 'estetica' (claro/rosa/dourado suave, tipo Bortotto Glow), 'verde'
+// (claro/verde) ou 'azul' (claro/azul). Outro valor cai no padrão.
+const TEMAS_BARBEARIA = ['barbearia', 'estetica', 'verde', 'azul'];
+const normalizarTema = v => (TEMAS_BARBEARIA.includes(v) ? v : 'barbearia');
 // Instagram, logo e tema ficam em configuracoes (sem coluna nova): chave por barbearia.
 // Logo é imagem comprimida no navegador (data URL pequena, validada aqui).
 const LOGO_MAX_CHARS = 280000; // ~210 KB de imagem

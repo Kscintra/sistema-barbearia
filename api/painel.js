@@ -150,12 +150,10 @@ module.exports = async (req, res) => {
     if (d.acao === 'salvar_tema') {
       if (!master) return json(res, 403, { erro: 'Só o master muda o tema da barbearia' });
       if (!TEMAS_BARBEARIA.includes(d.tema))
-        return json(res, 400, { erro: 'Tema inválido. Escolha Barbearia (preto/dourado) ou Estética (claro/rosa/dourado).' });
+        return json(res, 400, { erro: 'Tema inválido. Escolha Barbearia, Estética, Verde ou Azul.' });
       await salvarPerfilBarbearia(bid, { tema: d.tema });
       return json(res, 200, { ok: true, tema: d.tema,
-        mensagem: d.tema === 'estetica'
-          ? 'Tema Estética salvo. Ele aparece no painel e no chat do cliente.'
-          : 'Tema Barbearia salvo. Ele aparece no painel e no chat do cliente.' });
+        mensagem: 'Tema ' + ({ barbearia: 'Barbearia', estetica: 'Estética', verde: 'Verde', azul: 'Azul' }[d.tema] || d.tema) + ' salvo. Ele aparece no painel e no chat do cliente.' });
     }
     if (d.acao === 'salvar_perfil_barbearia') {
       if (!master) return json(res, 403, { erro: 'Só o master edita o nome da barbearia' });
