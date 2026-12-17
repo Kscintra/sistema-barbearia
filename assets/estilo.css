@@ -720,3 +720,12 @@ body.tema-azul .produto .preco-produto{color:#1d4ed8}
 body.tema-estetica .aviso-novo-agendamento{border-color:#c25e7e}
 body.tema-verde .aviso-novo-agendamento{border-color:#1f8a55}
 body.tema-azul .aviso-novo-agendamento{border-color:#2563eb}
+
+/* Aviso de primeiro login para ativar notificações (Painel Usuário) */
+.aviso-notificacoes-fundo{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}
+.aviso-notificacoes{margin:0;width:100%;max-width:420px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.aviso-notificacoes h2{margin-top:0}
+body.tema-estetica .aviso-notificacoes-fundo{background:rgba(71,39,51,.45)}
+body.tema-verde .aviso-notificacoes-fundo{background:rgba(23,61,42,.45)}
+body.tema-azul .aviso-notificacoes-fundo{background:rgba(23,54,93,.45)}
+@media print{.aviso-notificacoes-fundo{display:none!important}}

@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-21">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-21">
-<script src="/assets/pwa.js?v=20261217-21"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-22">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-22">
+<script src="/assets/pwa.js?v=20261217-22"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-21">
-<link rel="preload" href="/assets/comum.js?v=20261217-21" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-22">
+<link rel="preload" href="/assets/comum.js?v=20261217-22" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -30,7 +30,7 @@
   <div id="aviso-agendamento" aria-live="polite"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-21"></script>
+<script src="/assets/comum.js?v=20261217-22"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -67,7 +67,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -179,6 +179,7 @@ function desenharRapido() {
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
   sincronizarPushSilencioso();
+  talvezMostrarAvisoNotificacoes();
 }
 // Sair limpa a sessão (token + cache do painel). O usuário lembrado fica
 // preenchido para o próximo acesso; dá para apagar em "Esquecer usuário salvo".
@@ -196,7 +197,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -790,25 +791,29 @@ async function preencherStatusPush() {
   pushAtivoNesteAparelho = false;
   mostrar('Notificações ainda não ativadas neste aparelho. Toque em Ativar notificações e permita quando o celular perguntar.');
 }
-async function ativarNotificacoesPush(btn) {
+async function ativarNotificacoesPush(btn, msgEl, rotulo) {
+  const msg = msgEl || $('push-msg');
+  const textoBotao = rotulo || 'Ativar notificações';
   const restaurar = botaoOcupado(btn, 'Ativando…');
   try {
     const cfg = (D && D.notificacoes_push) || {};
     if (!cfg.configurado || !cfg.chave_publica) {
-      restaurar('Ativar notificações');
-      return aviso($('push-msg'), cfg.mensagem || 'Push ainda não configurado no servidor.');
+      restaurar(textoBotao);
+      aviso(msg, cfg.mensagem || 'Push ainda não configurado no servidor.'); return false;
     }
     if (!pushSuportado()) {
-      restaurar('Ativar notificações');
-      return aviso($('push-msg'), ehIOSPush() && !appInstaladoPush()
+      restaurar(textoBotao);
+      aviso(msg, ehIOSPush() && !appInstaladoPush()
         ? 'No iPhone: Compartilhar → Adicionar à Tela de Início, abra pelo ícone e ative aqui.'
         : 'Este navegador não suporta notificação push.');
+      return false;
     }
     const permissao = await Notification.requestPermission();
     if (permissao !== 'granted') {
-      restaurar('Ativar notificações');
-      aviso($('push-msg'), 'Permissão não concedida. Sem permitir, o celular não mostra a notificação.');
-      return preencherStatusPush();
+      restaurar(textoBotao);
+      aviso(msg, 'Permissão não concedida. Sem permitir, o celular não mostra a notificação.');
+      preencherStatusPush();
+      return false;
     }
     const reg = await navigator.serviceWorker.ready;
     const chaveBytes = chavePushParaBytes(cfg.chave_publica);
@@ -825,16 +830,18 @@ async function ativarNotificacoesPush(btn) {
     const [r, d] = await api('/api/painel',
       { acao: 'ativar_notificacoes_push', subscription: sub.toJSON() }, tok,
       { carregando: 'Ativando notificações…' });
-    restaurar('Ativar notificações');
-    if (!r.ok) return aviso($('push-msg'), d.erro || 'Não consegui ativar. Tente de novo.');
+    restaurar(textoBotao);
+    if (!r.ok) { aviso(msg, d.erro || 'Não consegui ativar. Tente de novo.'); return false; }
     if (d.notificacoes_push) D.notificacoes_push = d.notificacoes_push;
     pushAtivoNesteAparelho = true;
     pushSincronizadoPara = D.usuario.id;
-    aviso($('push-msg'), d.mensagem || 'Notificações ativadas neste aparelho.', 'ok');
+    aviso(msg, d.mensagem || 'Notificações ativadas neste aparelho.', 'ok');
     preencherStatusPush();
+    return true;
   } catch (e) {
-    restaurar('Ativar notificações');
-    aviso($('push-msg'), 'Não consegui ativar neste aparelho. Confira se o app está instalado e tente de novo.');
+    restaurar(textoBotao);
+    aviso(msg, 'Não consegui ativar neste aparelho. Confira se o app está instalado e tente de novo.');
+    return false;
   }
 }
 async function desativarNotificacoesPush(btn) {
@@ -899,6 +906,75 @@ if ('serviceWorker' in navigator) {
       sincronizarPushSilencioso();
     }
   });
+}
+
+/* Aviso de primeiro login para ativar notificações: aparece uma única
+   vez por usuário neste aparelho (guardado no aparelho), com "Ativar
+   agora" / "Agora não" — respondido, não repete nos próximos logins
+   (dá para ativar depois em Meus horários e serviços > Notificações no
+   celular). Só aparece quando ativar é possível de verdade (push
+   configurado no servidor, navegador suporta e permissão ainda não
+   decidida); sem VAPID/sem suporte, não queima o aviso — ele aparece no
+   primeiro login em que der para ativar (ex.: iPhone depois de instalar
+   o app). Já permitido/bloqueado neste aparelho: não mostra. */
+let avisoNotificacoesMostradoPara = '';
+const chaveAvisoNotificacoes = () => 'painelAvisoNotificacoes:' +
+  ((D && D.usuario && (D.usuario.id || String(D.usuario.login || '').toLowerCase())) || '');
+function talvezMostrarAvisoNotificacoes() {
+  try {
+    if (!tok || !D || !D.usuario) return;
+    if (avisoNotificacoesMostradoPara === (D.usuario.id || D.usuario.login)) return;
+    if ($('aviso-notificacoes')) return;
+    const chave = chaveAvisoNotificacoes();
+    if (storeGet(chave)) return; // já respondeu neste aparelho: não repete
+    const cfg = D.notificacoes_push || {};
+    if (!cfg.configurado || !cfg.chave_publica || !pushSuportado()) return;
+    if (Notification.permission !== 'default') {
+      storeSet(chave, Notification.permission); // já permitido ou bloqueado
+      return;
+    }
+    avisoNotificacoesMostradoPara = D.usuario.id || D.usuario.login;
+    const fundo = document.createElement('div');
+    fundo.className = 'aviso-notificacoes-fundo';
+    fundo.id = 'aviso-notificacoes';
+    fundo.innerHTML = `<section class="card aviso-notificacoes" role="dialog" aria-modal="true"
+        aria-labelledby="aviso-notificacoes-titulo">
+      <h2 id="aviso-notificacoes-titulo">🔔 Ativar notificações?</h2>
+      <p class="mut">Quando alguém agendar${master() ? '' : ' com você'}, chega uma
+        <b>notificação neste celular</b>, mesmo com o painel fechado.</p>
+      <p class="mut">Se deixar para depois, dá para ativar em
+        <b>Meus horários e serviços → Notificações no celular</b>.</p>
+      <div id="aviso-notificacoes-msg"></div>
+      <div class="linha" style="margin-top:12px">
+        <button id="aviso-notificacoes-ativar" style="flex:1" onclick="ativarNotificacoesDoAviso(this)">Ativar agora</button>
+        <button class="alt" id="aviso-notificacoes-depois" style="flex:1" onclick="fecharAvisoNotificacoes()">Agora não</button>
+      </div></section>`;
+    fundo.addEventListener('keydown', e => {
+      if (e.key === 'Escape') fecharAvisoNotificacoes();
+    });
+    document.body.appendChild(fundo);
+    const btn = $('aviso-notificacoes-ativar');
+    if (btn) btn.focus({ preventScroll: true });
+  } catch { /* sem aviso: ativar continua no card de notificações */ }
+}
+function fecharAvisoNotificacoes(escolha) {
+  // Qualquer resposta grava no aparelho: o aviso não repete no próximo login.
+  if (D && D.usuario) storeSet(chaveAvisoNotificacoes(), escolha || 'agora-nao');
+  const el = $('aviso-notificacoes');
+  if (el) el.remove();
+}
+async function ativarNotificacoesDoAviso(btn) {
+  // Marca já no toque: mesmo negando a permissão no prompt do celular,
+  // o aviso não volta nos próximos logins.
+  if (D && D.usuario) storeSet(chaveAvisoNotificacoes(), 'ativar-agora');
+  const depois = $('aviso-notificacoes-depois');
+  if (depois) depois.disabled = true;
+  const ok = await ativarNotificacoesPush(btn, $('aviso-notificacoes-msg'), 'Ativar agora');
+  if (depois) depois.disabled = false;
+  if (ok) {
+    if (btn) { btn.textContent = 'Pronto'; btn.onclick = () => fecharAvisoNotificacoes('ativou'); }
+    if (depois) depois.style.display = 'none';
+  }
 }
 
 async function salvarTelefoneRecuperacao() {

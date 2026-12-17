@@ -136,7 +136,14 @@ preto/dourado/branco, responsivo para celular.
      — FCM/Mozilla/Apple/Windows — e nunca devolvido a outro usuário;
      inscrição morta 404/410 é removida no envio). Toque na notificação
      abre/foca o Painel Usuário. Sem as envs VAPID (abaixo), o botão
-     explica que o push não está configurado e nada é fingido.
+     explica que o push não está configurado e nada é fingido. No
+     primeiro login de cada usuário em cada aparelho aparece um aviso
+     para ativar (**Ativar agora** / **Agora não**), uma única vez por
+     usuário/aparelho — respondido, não repete nos próximos logins (a
+     ativação continua disponível no card acima); o aviso só aparece
+     quando ativar é possível (VAPID configurado, navegador com suporte
+     e permissão ainda não decidida), sem queimar a vez enquanto o push
+     não estiver configurado ou o app não estiver instalado no iPhone.
   2. **WhatsApp ao usuário pela API oficial da Meta** já configurada da
      barbearia, nos números pessoais salvos de master/barbeiro
      (`usuarios.telefone`, o mesmo do "Esqueci minha senha"; o número
