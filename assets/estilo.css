@@ -82,7 +82,7 @@ td,th{padding:9px 6px;border-bottom:1px solid #2a2a2a;text-align:left}
 th{color:#bdbdbd;font-weight:600}
 .check{display:flex;align-items:center;gap:10px;padding:8px 0}
 .check input{width:auto;margin:0;transform:scale(1.25)}
-.horario-linha{display:grid;grid-template-columns:64px 1fr 1fr;gap:8px;align-items:center;margin:8px 0}
+.horario-linha{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:center;margin:8px 0}
 .horario-linha input{margin:0;padding:10px}
 body.dono{background:#0d1020}
 body.dono .topo{background:#12162e;border-color:#2a3160}
@@ -685,7 +685,7 @@ td,th{overflow-wrap:anywhere}
 body.tema-estetica .check input{accent-color:#c25e7e}
 body.tema-verde .check input{accent-color:#1f8a55}
 body.tema-azul .check input{accent-color:#2563eb}
-.horario-linha{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr)}
+.horario-linha{grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);column-gap:6px}
 .horario-linha>span{min-width:0;overflow-wrap:anywhere}
 .horario-linha input{width:100%;min-width:0;padding:10px 4px;text-align:center}
 input[type=time]{min-width:0}
