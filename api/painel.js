@@ -1,5 +1,6 @@
 const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, telefoneRecuperacao, telefoneRecuperacaoEmUso, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, LOJA_MAX_PRODUTOS, precoProduto, fotoProdutoValida, normalizarProduto, produtosLoja, salvarProdutosLoja, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
+const { statusPush, statusPushUsuario, registrarPush, removerPush, enviarPushTeste, normalizarSubscription } = require('./_push');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -100,11 +101,13 @@ module.exports = async (req, res) => {
       ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
       const perfil = await perfilBarbearia(b).catch(() => ({}));
       const whatsApiCfg = await carregarConfigWhatsAppApi(bid).catch(() => null);
+      const pushStatus = await statusPushUsuario(bid, u.id).catch(() => statusPush());
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel, telefone: u.telefone || '' },
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', tema: normalizarTema(perfil.tema), logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
+        notificacoes_push: pushStatus,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
         agendamentos: visiveis, barbeiros, servicos, horarios, barbeiro_servicos: vinculos, usuarios, posts, resets,
         social_tem_mais: socialMeta.tem_mais, social_proxima_pagina: socialMeta.proxima_pagina,
@@ -116,6 +119,41 @@ module.exports = async (req, res) => {
     }
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
     const d = req.body || {};
+
+    // Notificações push neste aparelho (PWA): cada master/barbeiro ativa
+    // no próprio celular. Sem VAPID na Vercel, responde com honestidade e
+    // não guarda inscrição nenhuma.
+    if (d.acao === 'status_notificacoes_push') {
+      const endpoint = d.endpoint ? String(d.endpoint).slice(0, 2000) : '';
+      return json(res, 200, { ok: true,
+        notificacoes_push: await statusPushUsuario(bid, u.id, endpoint) });
+    }
+    if (d.acao === 'ativar_notificacoes_push') {
+      const status = statusPush();
+      if (!status.configurado) return json(res, 503, { erro: status.mensagem, notificacoes_push: status });
+      const sub = normalizarSubscription(d.subscription);
+      if (!sub) return json(res, 400, { erro: 'Inscrição de notificação inválida neste aparelho. Feche e abra o app instalado e tente ativar de novo.' });
+      const resultado = await registrarPush(bid, u, meuBarbeiro && meuBarbeiro.id, sub,
+        req.headers && req.headers['user-agent']);
+      return json(res, 200, { ok: true, ...resultado,
+        notificacoes_push: await statusPushUsuario(bid, u.id, sub.endpoint),
+        mensagem: 'Notificações ativadas neste aparelho. Quando alguém agendar' +
+          (master ? '' : ' com você') + ', o aviso chega neste celular.' });
+    }
+    if (d.acao === 'desativar_notificacoes_push') {
+      const endpoint = String(d.endpoint || '').slice(0, 2000);
+      if (!endpoint) return json(res, 400, { erro: 'Aparelho não identificado para desativar.' });
+      const resultado = await removerPush(bid, u.id, endpoint);
+      return json(res, 200, { ok: true, ...resultado,
+        notificacoes_push: await statusPushUsuario(bid, u.id),
+        mensagem: 'Notificações desativadas neste aparelho.' });
+    }
+    if (d.acao === 'testar_notificacao_push') {
+      const resultado = await enviarPushTeste(bid, u.id, b.nome);
+      return json(res, resultado.enviados ? 200 : 502, { ok: !!resultado.enviados,
+        teste: resultado, mensagem: resultado.mensagem,
+        notificacoes_push: await statusPushUsuario(bid, u.id) });
+    }
 
     if (d.acao === 'cancelar_agendamento') {
       if (!uuidOk(d.id)) return json(res, 400, { erro: 'Agendamento inválido. Atualize a agenda e tente de novo.' });
@@ -131,7 +169,7 @@ module.exports = async (req, res) => {
       const nomeServ = (servicoReal(serv.nome) || {}).nome || serv.nome || '';
       const whatsBusiness = normalizarWhatsAppBusiness(perfil.whatsapp_business, b);
       const msg = renderMensagemWhats(whatsBusiness.mensagens.cancelamento, {
-        nome: a.cliente_nome, servico: nomeServ, data: fmtData(a.data),
+        nome: a.cliente_nome, cliente: a.cliente_nome, whatsapp_cliente: whatsappCanonico(a.cliente_whatsapp), servico: nomeServ, data: fmtData(a.data),
         hora: String(a.horario).slice(0, 5), barbearia: b.nome, barbeiro: barb.nome || '', endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '',
       });
       const link = linkWhatsApp(a.cliente_whatsapp, msg);
@@ -230,6 +268,8 @@ module.exports = async (req, res) => {
         const idioma = String(api.template_idioma || 'pt_BR').trim();
         const modo = api.modo === 'texto' ? 'texto' : 'template';
         const parametros = normalizarParametrosTemplate(api.template_parametros);
+        const templateNovo = String(api.template_novo_agendamento || '').trim().toLowerCase();
+        const parametrosNovo = normalizarParametrosTemplate(api.template_novo_agendamento_parametros);
         if (phoneNumberId && (phoneNumberId.length < 5 || phoneNumberId.length > 30))
           return json(res, 400, { erro: 'Phone Number ID inválido: copie só os números do ID do número na Meta.' });
         if (template && !/^[a-z0-9_]{1,80}$/.test(template))
@@ -237,7 +277,11 @@ module.exports = async (req, res) => {
         if (!/^[a-z]{2}(_[A-Z]{2})?$/.test(idioma))
           return json(res, 400, { erro: 'Idioma do template inválido. Ex.: pt_BR.' });
         if (!validarParametrosTemplate(parametros))
-          return json(res, 400, { erro: 'Parâmetros do template inválidos. Use só nome, servico, data, hora, barbearia, barbeiro ou endereco, separados por vírgula.' });
+          return json(res, 400, { erro: 'Parâmetros do template inválidos. Use só nome, cliente, whatsapp_cliente, servico, data, hora, barbearia, barbeiro ou endereco, separados por vírgula.' });
+        if (templateNovo && !/^[a-z0-9_]{1,80}$/.test(templateNovo))
+          return json(res, 400, { erro: 'Nome do template de novo agendamento inválido: use letras minúsculas, números e underline, igual ao aprovado na Meta.' });
+        if (!validarParametrosTemplate(parametrosNovo))
+          return json(res, 400, { erro: 'Parâmetros do template de novo agendamento inválidos. Use só cliente, whatsapp_cliente, servico, data, hora, barbearia, barbeiro ou endereco, separados por vírgula.' });
         let tokenCifrado = whatsApi && whatsApi.token_cifrado;
         if (api.remover_token) tokenCifrado = null;
         const tokenNovo = String(api.access_token || '').trim();
@@ -254,6 +298,8 @@ module.exports = async (req, res) => {
           ...(whatsApi || {}), ativo, phone_number_id: phoneNumberId,
           template_confirmacao: template, template_idioma: idioma,
           template_parametros: parametros, modo, token_cifrado: tokenCifrado || null,
+          template_novo_agendamento: templateNovo,
+          template_novo_agendamento_parametros: parametrosNovo,
         });
       }
       await salvarPerfilBarbearia(bid, { whatsapp_business });
@@ -277,7 +323,7 @@ module.exports = async (req, res) => {
         return json(res, 400, { erro: 'API oficial ainda não está ativa/configurada. Salve Phone Number ID, token e template e marque ativar.', whatsapp_api: statusApi });
       const perfilTeste = await perfilBarbearia(b).catch(() => ({}));
       const whatsTeste = normalizarWhatsAppBusiness(perfilTeste.whatsapp_business, b);
-      const varsTeste = { nome: 'Cliente teste', servico: 'Corte', data: fmtData(new Date().toISOString().slice(0, 10)),
+      const varsTeste = { nome: 'Cliente teste', cliente: 'Cliente teste', whatsapp_cliente: destino, servico: 'Corte', data: fmtData(new Date().toISOString().slice(0, 10)),
         hora: '09:00', barbearia: b.nome, barbeiro: u.nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '' };
       const resultado = await enviarWhatsAppApi(cfgApi, destino, varsTeste,
         renderMensagemWhats(whatsTeste.mensagens.confirmacao, varsTeste));

@@ -82,7 +82,8 @@ preto/dourado/branco, responsivo para celular.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
   `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,
-  `api/_whatsapp.js`, `api/_lib.js` — APIs usando só env do servidor.
+  `api/_whatsapp.js`, `api/_push.js`, `api/_lib.js` — APIs usando só env
+  do servidor.
 - `seed.sql` — Bruno Prado, serviços/preços reais, master e dono iniciais.
 - `migration.sql` — rode no Supabase depois do schema: curtidas
   (`post_likes`), recuperação de senha (`password_resets`), configurações
@@ -120,6 +121,37 @@ preto/dourado/branco, responsivo para celular.
   são links wa.me prontos; com ela configurada/ativada por barbearia, a
   confirmação ao agendar sai automática pelo WhatsApp Business cadastrado
   (se não configurada ou se a Meta recusar/falhar, a mensagem pronta continua disponível).
+- **Aviso de novo agendamento ao usuário** (master recebe de todos os
+  barbeiros; barbeiro, só dos horários dele; usuário desativado não
+  recebe; mesmo aparelho/número nunca recebe dobrado), por três caminhos
+  independentes — falha de um não desfaz o agendamento nem bloqueia os
+  outros, e a resposta ao cliente traz só contagens/status
+  (`notificacoes_usuario`), sem número nem endpoint de ninguém:
+  1. **Push no celular** (Web Push/VAPID, `api/_push.js`, sem dependência):
+     cada master/barbeiro ativa no próprio aparelho em Painel Usuário >
+     Meus horários e serviços > **Notificações no celular** (ativar,
+     enviar teste, desativar aqui). Inscrições em `configuracoes`, chave
+     `barbearia:<id>:push_subscriptions`, sem migration (máx. 5 aparelhos
+     por usuário, 30 por negócio; endpoint só de serviço de push conhecido
+     — FCM/Mozilla/Apple/Windows — e nunca devolvido a outro usuário;
+     inscrição morta 404/410 é removida no envio). Toque na notificação
+     abre/foca o Painel Usuário. Sem as envs VAPID (abaixo), o botão
+     explica que o push não está configurado e nada é fingido.
+  2. **WhatsApp ao usuário pela API oficial da Meta** já configurada da
+     barbearia, nos números pessoais salvos de master/barbeiro
+     (`usuarios.telefone`, o mesmo do "Esqueci minha senha"; o número
+     Business remetente nunca é destinatário de si mesmo). No modo
+     template exige **template próprio de novo agendamento** aprovado
+     (aba WhatsApp; variáveis `cliente, whatsapp_cliente, servico, data,
+     hora, barbearia, barbeiro` por padrão) — o template de confirmação
+     do cliente não é reaproveitado; no modo texto livre, só dentro da
+     janela de 24h. Sem API ativa, sem número salvo ou sem template, o
+     resultado é fallback honesto e o último aviso fica no status da aba.
+  3. **Painel aberto** (fallback sempre disponível): a atualização
+     automática de 30s detecta agendamento confirmado novo e mostra aviso
+     na tela + vibração + título com 🔔 (e notificação do aparelho se a
+     permissão já foi dada e não há push ativo naquele celular, para não
+     duplicar). A primeira carga só marca a base, sem alertar o passado.
 - WhatsApp Business por barbearia (Painel Usuário, aba WhatsApp;
   só o master altera): número cadastrado e mensagens editáveis de
   boas-vindas, confirmação, lembrete e cancelamento, com sugestões prontas,
@@ -182,6 +214,20 @@ preto/dourado/branco, responsivo para celular.
   de salvar tokens, ou eles ficam ilegíveis e precisam ser colados de novo.
 - `WHATSAPP_GRAPH_VERSION` — opcional: versão da Graph API da Meta
   (padrão `v23.0`). Só mude seguindo a documentação da Meta.
+- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` — notificações
+  push no celular do master/barbeiro (Web Push). As três juntas ligam o
+  push; sem elas, o botão de ativar avisa que não está configurado e vale
+  o fallback (painel aberto + WhatsApp). Formato: pública = ponto EC P-256
+  não comprimido (65 bytes) em base64url; privada = escalar (32 bytes) em
+  base64url, **só no servidor** (nunca no navegador/GitHub — a pública é
+  pública por natureza e vai ao aparelho como `applicationServerKey`);
+  subject = contato do remetente (`mailto:...` ou `https://...`, ex.:
+  `https://nexagenda-phi.vercel.app/`). Gerar o par uma vez, fora do
+  repositório, e colar só na Vercel:
+  `node -e "const c=require('crypto');const k=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'});const p=k.publicKey.export({format:'jwk'});console.log('VAPID_PUBLIC_KEY='+Buffer.concat([Buffer.from([4]),Buffer.from(p.x,'base64url'),Buffer.from(p.y,'base64url')]).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+k.privateKey.export({format:'jwk'}).d)"`
+  Não troque o par depois que os usuários ativarem: inscrição feita com a
+  chave antiga para de receber até a pessoa tocar em **Reativar neste
+  aparelho** (o painel detecta a troca de chave e refaz a inscrição).
 - `PAGAMENTO_WEBHOOK_SECRET` — opcional, só quando houver provedor/adaptador
   de pagamento ligado: segredo longo (mín. 16 caracteres) para assinar o
   webhook de confirmação. Sem provedor, não preencha achando que isso liga o
@@ -281,17 +327,25 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
    `nome, servico, data, hora, barbearia, barbeiro`. Aguarde o status
    **Aprovado**; template rejeitado/pendente não envia. Se mudar a ordem
    das variáveis no template, mude a ordem dos parâmetros no painel.
-6. **Ligar no painel:** Painel Usuário > aba **WhatsApp** > seção
+6. **Template de novo agendamento (aviso ao usuário):** crie outro template
+   de **utilidade** aprovado, por exemplo nome `novo_agendamento`, corpo
+   `Novo agendamento na {{6}}: {{1}} ({{2}}) marcou {{3}} em {{4}} às {{5}} com {{7}}.` —
+   ajuste o texto/ordem ao que aprovar e informe no painel os parâmetros
+   na mesma ordem (padrão: `cliente, whatsapp_cliente, servico, data,
+   hora, barbearia, barbeiro`). O aviso vai para o WhatsApp pessoal salvo
+   do master e do barbeiro do horário; sem esse template (modo template),
+   o aviso ao usuário não sai pelo WhatsApp.
+7. **Ligar no painel:** Painel Usuário > aba **WhatsApp** > seção
    **API oficial do WhatsApp (Meta)**: cole Phone Number ID e token,
-   escolha **Template aprovado**, informe nome/idioma/parâmetros, marque
-   **Ativar confirmação automática** e salve. O token é criptografado no
-   servidor e nunca aparece de novo; campo vazio ao salvar mantém o token
-   atual, e a caixa de remover apaga o token salvo.
-7. **Testar:** informe um WhatsApp seu em “WhatsApp para receber o teste”
+   escolha **Template aprovado**, informe nome/idioma/parâmetros dos dois
+   templates, marque **Ativar confirmação automática** e salve. O token é
+   criptografado no servidor e nunca aparece de novo; campo vazio ao
+   salvar mantém o token atual, e a caixa de remover apaga o token salvo.
+8. **Testar:** informe um WhatsApp seu em “WhatsApp para receber o teste”
    e toque em **Enviar teste pela API**. Confira a chegada e o status na
    tela. Depois faça um agendamento de teste pelo link do cliente: ele
    deve ver “Confirmação enviada automaticamente para o seu WhatsApp”.
-8. **Se falhar:** o agendamento continua confirmado e os links `wa.me`
+9. **Se falhar:** o agendamento continua confirmado e os links `wa.me`
    continuam disponíveis. Confira no status o último erro e revise:
    token expirado/sem permissão, Phone Number ID de outra WABA, template
    não aprovado, nome/idioma/parâmetros diferentes do template, número de
@@ -299,7 +353,7 @@ cliente continua recebendo a mensagem pronta para enviar pelo WhatsApp.
    Texto livre só funciona dentro da janela de atendimento de 24h depois
    de o cliente falar com a empresa; para confirmação iniciada pela
    barbearia, use template aprovado.
-9. **Trocar/revogar token:** gere outro token do usuário do sistema na
+10. **Trocar/revogar token:** gere outro token do usuário do sistema na
    Meta, cole no painel e salve; depois revogue o antigo na Meta. Para
    desligar sem apagar a configuração, desmarque **Ativar** e salve.
 
@@ -348,6 +402,16 @@ botão abre o passo a passo *Compartilhar → Adicionar à Tela de Início*.
 Abrindo já pelo ícone instalado (`standalone`), o botão some. Metas
 iOS/Android (`apple-mobile-web-app-*`, `theme-color`, `viewport-fit=cover`)
 nos dois painéis; nos temas claros a cor da barra acompanha o tema.
+
+**Notificações push (só Painel Usuário):** com as envs VAPID na Vercel,
+cada master/barbeiro ativa em Meus horários e serviços > **Notificações
+no celular**; o `painel/sw.js` mostra o aviso de novo agendamento mesmo
+com o painel fechado e o toque abre/foca `/painel/`. No iPhone, push só
+com o app instalado na Tela de Início (iOS 16.4+) e aberto pelo ícone —
+o card explica isso quando detecta Safari sem instalar. Permissão negada
+também é explicada na tela, sem fingir que ativou. Quem já permitiu tem a
+inscrição sincronizada sozinha ao entrar (troca de login no mesmo celular
+e inscrição renovada pelo navegador, via `pushsubscriptionchange`).
 
 **Cache seguro:** cada service worker guarda só a casca estática do próprio
 painel (HTML de login, CSS/JS versionados, manifest e ícones). Navegação é

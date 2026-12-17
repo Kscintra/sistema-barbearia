@@ -13,14 +13,16 @@ const FAIXAS_PADRAO = {
   5: { limite: 5, mensal: 100, anual: 800 },
 };
 // Mensagens do WhatsApp Business de cada barbearia (editáveis no painel).
-// Variáveis: {nome} {servico} {data} {hora} {barbearia} {barbeiro} {endereco}.
+// Variáveis: {nome} {cliente} {whatsapp_cliente} {servico} {data} {hora}
+// {barbearia} {barbeiro} {endereco}. {cliente}/{whatsapp_cliente} servem
+// principalmente ao template de novo agendamento (aviso ao usuário).
 const MENSAGENS_WHATS_PADRAO = {
   boas_vindas: 'Olá! Bem-vindo à {barbearia}. Como posso ajudar?',
   confirmacao: 'Olá, {nome}! Seu agendamento na {barbearia} está confirmado.\nServiço: {servico}\nBarbeiro: {barbeiro}\nData: {data} às {hora}\nLocal: {endereco}\nTe esperamos!',
   cancelamento: 'Olá, {nome}. Seu agendamento na {barbearia} foi cancelado.\nServiço: {servico}\nData: {data} às {hora}\nPara remarcar, é só chamar aqui.',
   lembrete: 'Olá, {nome}! Passando para lembrar do seu horário na {barbearia}.\nServiço: {servico}\nData: {data} às {hora}\nAté já!',
 };
-const VARIAVEIS_WHATS = ['nome', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
+const VARIAVEIS_WHATS = ['nome', 'cliente', 'whatsapp_cliente', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
 function normalizarMensagensWhats(mensagens) {
   const salvas = mensagens && typeof mensagens === 'object' ? mensagens : {};
   const out = {};

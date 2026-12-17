@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-20">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-20">
-<script src="/assets/pwa.js?v=20261217-20"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-21">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-21">
+<script src="/assets/pwa.js?v=20261217-21"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-20">
-<link rel="preload" href="/assets/comum.js?v=20261217-20" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-21">
+<link rel="preload" href="/assets/comum.js?v=20261217-21" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -27,9 +27,10 @@
 </header>
 <main class="largo">
   <div id="banner"></div>
+  <div id="aviso-agendamento" aria-live="polite"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-20"></script>
+<script src="/assets/comum.js?v=20261217-21"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -66,7 +67,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -81,6 +82,55 @@ function atualizarTopoPainel(barbearia, subtitulo) {
 }
 
 let socialCarregada = false, carregandoSocial = false, socialPagina = 0, socialTemMais = false, _sentinelaObs = null;
+/* Aviso de novo agendamento com o painel aberto (fallback do push):
+   a atualização automática de 30s compara os ids confirmados; horário
+   novo vira aviso na tela + vibração (+ notificação do aparelho quando
+   a permissão já foi dada e não há push ativo neste celular, para não
+   duplicar com o push do servidor). A primeira carga só marca a base. */
+let agendamentosConhecidos = null, pushAtivoNesteAparelho = false, tituloOriginalPainel = '';
+function marcarBaseAgendamentos(lista) {
+  agendamentosConhecidos = new Set((lista || []).map(a => a.id));
+}
+function detectarNovosAgendamentos(lista) {
+  if (!agendamentosConhecidos) { marcarBaseAgendamentos(lista); return []; }
+  const hoje = dataISOlocal(0);
+  const novos = (lista || []).filter(a => a.status === 'confirmado' &&
+    !agendamentosConhecidos.has(a.id) && dataAg(a) >= hoje);
+  marcarBaseAgendamentos(lista);
+  if (novos.length) mostrarAvisoNovoAgendamento(novos);
+  return novos;
+}
+function mostrarAvisoNovoAgendamento(novos) {
+  const el = $('aviso-agendamento'); if (!el || !novos.length) return;
+  const linhas = novos.slice(0, 3).map(a =>
+    `<div><b>${esc(a.cliente_nome || 'Cliente')}</b> · ${esc(nomeServico(a.servico_id))} com ${esc(nomeBarbeiro(a.barbeiro_id))} · ${esc(rotuloDia(dataAg(a)))} às ${esc(fmtHora(a.horario))}</div>`).join('');
+  el.innerHTML = `<section class="card aviso-novo-agendamento" role="alert">
+    <h2>🔔 ${novos.length === 1 ? 'Novo agendamento!' : novos.length + ' novos agendamentos!'}</h2>
+    ${linhas}
+    <div class="linha" style="margin-top:10px">
+      <button onclick="aba='agenda';agendaFiltro='todos';desenhar();fecharAvisoNovoAgendamento()">Ver na agenda</button>
+      <button class="alt" onclick="fecharAvisoNovoAgendamento()">Fechar</button>
+    </div></section>`;
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch {} }
+  if (!tituloOriginalPainel) tituloOriginalPainel = document.title;
+  document.title = '🔔 Novo agendamento · ' + tituloOriginalPainel.replace(/^🔔[^·]*· /, '');
+  // Notificação do aparelho só sem push ativo aqui (senão duplicaria).
+  if (!pushAtivoNesteAparelho && 'Notification' in window && Notification.permission === 'granted' &&
+      'serviceWorker' in navigator) {
+    const a = novos[0];
+    navigator.serviceWorker.ready.then(reg => reg.showNotification('Novo agendamento', {
+      body: (a.cliente_nome || 'Cliente') + ' · ' + nomeServico(a.servico_id) +
+        ' · ' + fmtData(dataAg(a)) + ' às ' + fmtHora(a.horario),
+      icon: '/assets/icons/nexagenda-192.png', badge: '/assets/icons/favicon-32.png',
+      tag: 'agendamento-' + a.id, data: { url: '/painel/' },
+    })).catch(() => {});
+  }
+}
+function fecharAvisoNovoAgendamento() {
+  const el = $('aviso-agendamento'); if (el) el.innerHTML = '';
+  if (tituloOriginalPainel) document.title = tituloOriginalPainel;
+}
 let lojaCarregada = false, carregandoLoja = false, produtoEditandoId = null, produtoEditandoFoto = '';
 async function carregar(forcar) {
   if (!tok) return telaLogin();
@@ -112,6 +162,7 @@ async function carregar(forcar) {
   }
   const postsAntes = D && D.posts, produtosAntes = D && D.produtos;
   D = normalizarDadosServicos(d);
+  detectarNovosAgendamentos(D.agendamentos); // 1ª carga só marca a base
   if (!(D.posts || []).length && (postsAntes || []).length) D.posts = postsAntes;
   if (!(D.produtos || []).length && (produtosAntes || []).length) D.produtos = produtosAntes;
   cacheGravar('painel', { ...D, posts: null, produtos: null });
@@ -127,10 +178,11 @@ function desenharRapido() {
   $('banner').innerHTML = D.dias_restantes != null && D.dias_restantes <= 7
     ? `<div class="aviso">⚠️ Seu plano vence em ${D.dias_restantes} dia(s) (${fmtData(D.barbearia.vence_em)}). Renove para não bloquear. <button class="alt" onclick="aba='planos';desenhar()">Renovar plano</button></div>` : '';
   desenhar();
+  sincronizarPushSilencioso();
 }
 // Sair limpa a sessão (token + cache do painel). O usuário lembrado fica
 // preenchido para o próximo acesso; dá para apagar em "Esquecer usuário salvo".
-function sair() { mostrarCarregando('Saindo…'); tok = ''; D = null; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
+function sair() { mostrarCarregando('Saindo…'); tok = ''; D = null; agendamentosConhecidos = null; pushAtivoNesteAparelho = false; pushSincronizadoPara = ''; storeRemove('tok'); cacheLimpar('painel'); location.reload(); }
 function esquecerUsuarioSalvo(ev) {
   ev.preventDefault();
   esquecerUsuario();
@@ -144,7 +196,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-20" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-21" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -174,7 +226,7 @@ async function entrar() {
   // Salva só o usuário (nunca a senha). O token não é salvo: ao reabrir ou
   // recarregar o link do painel, volta para a página de login e senha.
   lembrarUsuario((d.usuario && d.usuario.login) || loginDigitado);
-  tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; socialCarregada = false; lojaCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
+  tok = d.token; storeRemove('tok'); cacheLimpar('painel'); D = null; agendamentosConhecidos = null; pushSincronizadoPara = ''; socialCarregada = false; lojaCarregada = false; socialPagina = 0; socialTemMais = false; carregar(true);
 }
 function esqueci(ev) {
   ev.preventDefault();
@@ -291,6 +343,7 @@ async function atualizarAgendamentosAuto() {
     }
     const antes = JSON.stringify(D.agendamentos || []);
     D.agendamentos = d.agendamentos || [];
+    detectarNovosAgendamentos(D.agendamentos);
     ['faturamento_por_barbeiro', 'faturamento_total', 'faturamento_mes_por_barbeiro', 'faturamento_mes_total']
       .forEach(k => { if (d[k] != null) D[k] = d[k]; });
     agendaAtualizadoEm = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -519,6 +572,15 @@ function abaConfig() {
     <input id="ns-preco" type="number" step="0.01" placeholder="Preço (vazio = a definir)">
     <input id="ns-dur" type="number" step="5" placeholder="Duração (min)"></div>
     <button style="width:100%" onclick="novoServico()">Adicionar serviço</button></section>` : ''}
+  <section class="card"><h2>🔔 Notificações no celular</h2>
+    <p class="mut">Quando alguém agendar${master() ? '' : ' com você'}, chega uma <b>notificação neste celular</b>, mesmo com o painel fechado. Ative em cada aparelho que deve receber. No iPhone, primeiro instale o app (Compartilhar → Adicionar à Tela de Início), abra pelo ícone e ative aqui.</p>
+    <div id="push-status"><span class="spinner" aria-hidden="true"></span>Conferindo notificações neste aparelho…</div>
+    <div id="push-msg"></div>
+    <div class="linha" style="margin-top:10px">
+      <button id="push-ativar" style="flex:1" onclick="ativarNotificacoesPush(this)">Ativar notificações</button>
+      <button class="alt" id="push-testar" style="flex:1" onclick="testarNotificacaoPush(this)">Enviar teste</button>
+      <button class="alt" id="push-desativar" style="flex:1;display:none" onclick="desativarNotificacoesPush(this)">Desativar aqui</button>
+    </div></section>
   <section class="card"><h2>📱 Número para recuperação de senha</h2>
     <p class="mut">Salve o seu WhatsApp. Se esquecer a senha, em <b>Esqueci minha senha</b> informe esse mesmo número para receber o código de recuperação. O número é só seu: não pode estar salvo para outro usuário.</p>
     <label>Número/WhatsApp de recuperação</label>
@@ -536,6 +598,7 @@ function abaConfig() {
       onkeydown="if(event.key==='Enter')trocarMinhaSenha()">
     <div id="ms-msg"></div>
     <button style="width:100%" onclick="trocarMinhaSenha()">Trocar senha</button></section>`;
+  preencherStatusPush();
 }
 let logoPendente; // undefined = manter, '' = remover, data URL = nova logo
 async function escolherLogoBarbearia(input) {
@@ -658,6 +721,186 @@ async function editarServico(id) {
   if (!r.ok) return alert(d.erro);
   carregar();
 }
+
+/* ---------- notificações push neste aparelho (PWA) ----------
+   O servidor só envia para aparelhos que ativaram aqui (inscrição
+   guardada por usuário). Sem VAPID configurado na Vercel, o botão
+   explica e nada é fingido: vale o aviso com o painel aberto. */
+let pushSincronizadoPara = '';
+const pushSuportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const ehIOSPush = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const appInstaladoPush = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+  navigator.standalone === true;
+function chavePushParaBytes(base64url) {
+  const preenchido = (base64url + '='.repeat((4 - base64url.length % 4) % 4))
+    .replace(/-/g, '+').replace(/_/g, '/');
+  const bruto = atob(preenchido);
+  return Uint8Array.from(bruto, c => c.charCodeAt(0));
+}
+async function inscricaoPushAtual() {
+  if (!pushSuportado()) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function preencherStatusPush() {
+  const el = $('push-status'); if (!el || !D) return;
+  const cfg = D.notificacoes_push || {};
+  const btnAtivar = $('push-ativar'), btnDesativar = $('push-desativar'), btnTestar = $('push-testar');
+  const mostrar = (texto, tipo) => { el.innerHTML = `<div class="${tipo || 'aviso'}" style="margin:0">${esc(texto)}</div>`; };
+  if (!cfg.configurado) {
+    pushAtivoNesteAparelho = false;
+    mostrar(cfg.mensagem || 'Push ainda não configurado no servidor. Por enquanto, o aviso aparece com o painel aberto.');
+    if (btnAtivar) btnAtivar.disabled = true;
+    if (btnTestar) btnTestar.disabled = true;
+    return;
+  }
+  if (!pushSuportado()) {
+    pushAtivoNesteAparelho = false;
+    mostrar(ehIOSPush() && !appInstaladoPush()
+      ? 'No iPhone, a notificação só funciona com o app instalado: toque em Compartilhar → Adicionar à Tela de Início, abra pelo ícone NexAgenda e volte aqui para ativar.'
+      : 'Este navegador não suporta notificação push. Use o app instalado (Android/Chrome ou iPhone pela Tela de Início). Com o painel aberto, o aviso continua aparecendo na tela.');
+    if (btnAtivar) btnAtivar.disabled = true;
+    if (btnTestar) btnTestar.disabled = true;
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    pushAtivoNesteAparelho = false;
+    mostrar('Notificações bloqueadas neste aparelho. Libere nas configurações do navegador/app (Notificações → Permitir) e volte aqui.');
+    return;
+  }
+  try {
+    const sub = await inscricaoPushAtual();
+    if (sub && Notification.permission === 'granted') {
+      // Confirma no servidor que ESTE aparelho está registrado p/ este login.
+      const [r, d] = await api('/api/painel',
+        { acao: 'status_notificacoes_push', endpoint: sub.endpoint }, tok, { silencioso: true });
+      const st = (r.ok && d.notificacoes_push) || cfg;
+      D.notificacoes_push = st;
+      pushAtivoNesteAparelho = !!st.este_aparelho;
+      mostrar(pushAtivoNesteAparelho
+        ? '✅ Notificações ativadas neste aparelho. Quando alguém agendar, o aviso chega neste celular.'
+        : 'Este aparelho tem permissão, mas ainda não está registrado para o seu login. Toque em Ativar notificações.',
+        pushAtivoNesteAparelho ? 'ok' : 'aviso');
+      if (btnDesativar) btnDesativar.style.display = pushAtivoNesteAparelho ? '' : 'none';
+      if (btnAtivar) btnAtivar.textContent = pushAtivoNesteAparelho ? 'Reativar neste aparelho' : 'Ativar notificações';
+      return;
+    }
+  } catch { /* status local abaixo */ }
+  pushAtivoNesteAparelho = false;
+  mostrar('Notificações ainda não ativadas neste aparelho. Toque em Ativar notificações e permita quando o celular perguntar.');
+}
+async function ativarNotificacoesPush(btn) {
+  const restaurar = botaoOcupado(btn, 'Ativando…');
+  try {
+    const cfg = (D && D.notificacoes_push) || {};
+    if (!cfg.configurado || !cfg.chave_publica) {
+      restaurar('Ativar notificações');
+      return aviso($('push-msg'), cfg.mensagem || 'Push ainda não configurado no servidor.');
+    }
+    if (!pushSuportado()) {
+      restaurar('Ativar notificações');
+      return aviso($('push-msg'), ehIOSPush() && !appInstaladoPush()
+        ? 'No iPhone: Compartilhar → Adicionar à Tela de Início, abra pelo ícone e ative aqui.'
+        : 'Este navegador não suporta notificação push.');
+    }
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') {
+      restaurar('Ativar notificações');
+      aviso($('push-msg'), 'Permissão não concedida. Sem permitir, o celular não mostra a notificação.');
+      return preencherStatusPush();
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const chaveBytes = chavePushParaBytes(cfg.chave_publica);
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      // Inscrição antiga com outra chave do servidor não recebe: refaz.
+      const atual = sub.options && sub.options.applicationServerKey
+        ? new Uint8Array(sub.options.applicationServerKey) : null;
+      const mesmaChave = atual && atual.length === chaveBytes.length &&
+        atual.every((v, i) => v === chaveBytes[i]);
+      if (!mesmaChave) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes });
+    const [r, d] = await api('/api/painel',
+      { acao: 'ativar_notificacoes_push', subscription: sub.toJSON() }, tok,
+      { carregando: 'Ativando notificações…' });
+    restaurar('Ativar notificações');
+    if (!r.ok) return aviso($('push-msg'), d.erro || 'Não consegui ativar. Tente de novo.');
+    if (d.notificacoes_push) D.notificacoes_push = d.notificacoes_push;
+    pushAtivoNesteAparelho = true;
+    pushSincronizadoPara = D.usuario.id;
+    aviso($('push-msg'), d.mensagem || 'Notificações ativadas neste aparelho.', 'ok');
+    preencherStatusPush();
+  } catch (e) {
+    restaurar('Ativar notificações');
+    aviso($('push-msg'), 'Não consegui ativar neste aparelho. Confira se o app está instalado e tente de novo.');
+  }
+}
+async function desativarNotificacoesPush(btn) {
+  const restaurar = botaoOcupado(btn, 'Desativando…');
+  try {
+    const sub = await inscricaoPushAtual();
+    if (sub) {
+      await api('/api/painel', { acao: 'desativar_notificacoes_push', endpoint: sub.endpoint }, tok,
+        { carregando: 'Desativando notificações…' });
+      await sub.unsubscribe().catch(() => {});
+    }
+    pushAtivoNesteAparelho = false;
+    restaurar('Desativar aqui');
+    aviso($('push-msg'), 'Notificações desativadas neste aparelho.', 'ok');
+    preencherStatusPush();
+  } catch {
+    restaurar('Desativar aqui');
+    aviso($('push-msg'), 'Não consegui desativar agora. Tente de novo.');
+  }
+}
+async function testarNotificacaoPush(btn) {
+  const restaurar = botaoOcupado(btn, 'Enviando teste…');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'testar_notificacao_push' }, tok,
+      { carregando: 'Enviando teste…' });
+    restaurar('Enviar teste');
+    aviso($('push-msg'), d.mensagem || d.erro || 'Teste não enviado.', r.ok ? 'ok' : 'erro');
+  } catch {
+    restaurar('Enviar teste');
+    aviso($('push-msg'), 'Teste não enviado. Ative as notificações neste aparelho e tente de novo.');
+  }
+}
+/* Já permitiu antes neste aparelho: registra/sincroniza sozinho ao entrar
+   (troca de login no mesmo celular, inscrição renovada pelo navegador).
+   Sem permissão concedida, não pede nada sozinho — só pelo botão. */
+async function sincronizarPushSilencioso() {
+  try {
+    if (!tok || !D || !D.usuario || pushSincronizadoPara === D.usuario.id) return;
+    const cfg = D.notificacoes_push || {};
+    if (!cfg.configurado || !cfg.chave_publica || !pushSuportado()) return;
+    if (Notification.permission !== 'granted') return;
+    pushSincronizadoPara = D.usuario.id;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: chavePushParaBytes(cfg.chave_publica),
+      });
+    }
+    const [r, d] = await api('/api/painel',
+      { acao: 'ativar_notificacoes_push', subscription: sub.toJSON() }, tok, { silencioso: true });
+    if (r.ok) {
+      pushAtivoNesteAparelho = true;
+      if (d.notificacoes_push) D.notificacoes_push = d.notificacoes_push;
+    }
+  } catch { /* botão manual continua disponível em Meus horários e serviços */ }
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data && e.data.tipo === 'push-inscricao-mudou') {
+      pushSincronizadoPara = '';
+      sincronizarPushSilencioso();
+    }
+  });
+}
+
 async function salvarTelefoneRecuperacao() {
   const telBruto = $('rec-tel').value, atual = $('rec-senha-atual').value;
   const msg = $('rec-msg');
@@ -1056,7 +1299,7 @@ const WHATS_SUGESTOES = {
     '{nome}, seu horário de {data} às {hora} na {barbearia} foi cancelado. Quando quiser, agende de novo pelo nosso link.',
   ],
 };
-const WHATS_VARIAVEIS = ['nome', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
+const WHATS_VARIAVEIS = ['nome', 'cliente', 'whatsapp_cliente', 'servico', 'data', 'hora', 'barbearia', 'barbeiro', 'endereco'];
 let whatsCampoAtual = 'confirmacao';
 function whatsBusinessAtual() {
   const cfg = (D.barbearia && D.barbearia.whatsapp_business) || {};
@@ -1072,7 +1315,7 @@ function varsExemploWhats() {
   const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
   const iso = amanha.getFullYear() + '-' + String(amanha.getMonth() + 1).padStart(2, '0') + '-' + String(amanha.getDate()).padStart(2, '0');
   return {
-    nome: 'João', servico: (D.servicos[0] || {}).nome || 'Corte', data: fmtData(iso), hora: '09:00',
+    nome: 'João', cliente: 'João', whatsapp_cliente: '5514999999999', servico: (D.servicos[0] || {}).nome || 'Corte', data: fmtData(iso), hora: '09:00',
     barbearia: D.barbearia.nome, barbeiro: D.usuario.nome,
     endereco: D.barbearia.slug === 'bruno-prado-barbearia' ? 'Neozor Mantovanelli, 701, Jaú/SP' : '',
   };
@@ -1081,7 +1324,7 @@ function linkLembreteWhats(a) {
   const cfg = whatsBusinessAtual();
   const template = cfg.mensagens.lembrete || WHATS_SUGESTOES.lembrete[0];
   const msg = renderMensagemCliente(template, {
-    nome: a.cliente_nome || '', servico: nomeServico(a.servico_id), data: fmtData(a.data),
+    nome: a.cliente_nome || '', cliente: a.cliente_nome || '', whatsapp_cliente: whatsappCanonico(a.cliente_whatsapp), servico: nomeServico(a.servico_id), data: fmtData(a.data),
     hora: fmtHora(a.horario), barbearia: D.barbearia.nome, barbeiro: nomeBarbeiro(a.barbeiro_id),
     endereco: D.barbearia.slug === 'bruno-prado-barbearia' ? 'Neozor Mantovanelli, 701, Jaú/SP' : '',
   });
@@ -1108,7 +1351,7 @@ function abaWhatsApp() {
       </div>
       <div class="whats-previa"><span class="mut">Prévia:</span><div class="bolha bot" id="whats-previa-${tipo}"></div></div>`).join('')}
     <h3>API oficial do WhatsApp (Meta)</h3>
-    <p class="mut">Com a API ativa, quando o cliente agenda ele recebe a confirmação automática pelo WhatsApp Business cadastrado, sem tocar em botão. Sem API, continua o link pronto do WhatsApp.</p>
+    <p class="mut">Com a API ativa, quando o cliente agenda ele recebe a confirmação automática pelo WhatsApp Business cadastrado, sem tocar em botão. O <b>master e o barbeiro do horário</b> também recebem o aviso de novo agendamento no WhatsApp pessoal salvo de cada um (Meus horários e serviços → Número para recuperação de senha), usando o template de novo agendamento abaixo. Sem API, continua o link pronto do WhatsApp e o aviso com o painel aberto.</p>
     <div class="aviso" id="whats-api-status">${esc(statusWhatsApiTexto(cfg.api))}</div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="whats-api-ativo" style="width:auto" ${cfg.api.ativo ? 'checked' : ''} ${podeEditar ? '' : 'disabled'}> Ativar confirmação automática pela API oficial</label>
     <label>Phone Number ID (ID do número na Meta)</label>
@@ -1128,6 +1371,11 @@ function abaWhatsApp() {
     <input id="whats-api-idioma" value="${esc(cfg.api.template_idioma || 'pt_BR')}" placeholder="pt_BR" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
     <label>Parâmetros do template, na ordem das variáveis {{1}}, {{2}}…</label>
     <input id="whats-api-parametros" value="${esc((cfg.api.template_parametros || ['nome','servico','data','hora','barbearia','barbeiro']).join(', '))}" placeholder="nome, servico, data, hora, barbearia, barbeiro" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    <label>Nome do template de novo agendamento (aviso ao master/barbeiro)</label>
+    <input id="whats-api-template-novo" value="${esc(cfg.api.template_novo_agendamento || '')}" placeholder="Ex.: novo_agendamento" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
+    <p class="mut">Template de utilidade aprovado na Meta, separado do de confirmação do cliente. Sem ele (no modo template), o aviso ao usuário não sai pelo WhatsApp — não reaproveitamos o template do cliente. No modo texto livre, o aviso só sai dentro da janela de 24h.</p>
+    <label>Parâmetros do template de novo agendamento, na ordem {{1}}, {{2}}…</label>
+    <input id="whats-api-parametros-novo" value="${esc((cfg.api.template_novo_agendamento_parametros || ['cliente','servico','data','hora','barbearia','barbeiro']).join(', '))}" placeholder="cliente, servico, data, hora, barbearia, barbeiro" autocomplete="off" ${podeEditar ? '' : 'disabled'}>
     ${podeEditar ? `<label>WhatsApp para receber o teste</label>
     <input id="whats-api-destino-teste" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
     <div class="whats-acoes">
@@ -1178,6 +1426,8 @@ function statusWhatsApiTexto(api) {
   let texto = api.mensagem || 'API oficial não configurada. As mensagens serão geradas para envio pelo WhatsApp.';
   if (api.ultimo_teste) texto += ' Último teste: ' + (api.ultimo_teste.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_teste.mensagem || '');
   if (api.ultimo_envio) texto += ' Último envio automático: ' + (api.ultimo_envio.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_envio.mensagem || '');
+  if (api.ativo && !api.aviso_usuario_configurado) texto += ' Aviso ao master/barbeiro no WhatsApp: ainda falta o template de novo agendamento aprovado.';
+  if (api.ultimo_envio_usuario) texto += ' Último aviso ao usuário: ' + (api.ultimo_envio_usuario.ok ? 'enviado' : 'falhou') + ' — ' + (api.ultimo_envio_usuario.mensagem || '');
   return texto;
 }
 function mostrarStatusWhatsApi(api) {
@@ -1221,6 +1471,8 @@ async function salvarWhatsAppBusiness() {
         template_confirmacao: $('whats-api-template').value,
         template_idioma: $('whats-api-idioma').value,
         template_parametros: $('whats-api-parametros').value,
+        template_novo_agendamento: $('whats-api-template-novo').value,
+        template_novo_agendamento_parametros: $('whats-api-parametros-novo').value,
       },
     }, tok);
     if (!r.ok) { restaurar('Salvar WhatsApp Business'); return aviso($('whats-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }

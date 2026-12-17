@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, produtosLoja, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
-const { carregarConfigWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
+const { carregarConfigWhatsAppApi, enviarWhatsAppApi, enviarWhatsAppNovoAgendamento, registrarResultadoWhatsAppApi } = require('./_whatsapp');
+const { enviarPushNovoAgendamento } = require('./_push');
 const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
@@ -307,7 +308,7 @@ module.exports = async (req, res) => {
       if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Busque de novo e tente outra vez.' });
       const det = detalhe(alvo);
       const msg = renderMensagemWhats(whatsBusiness.mensagens.cancelamento, {
-        nome: alvo.cliente_nome, servico: det.servico_nome, data: fmtData(alvo.data),
+        nome: alvo.cliente_nome, cliente: alvo.cliente_nome, whatsapp_cliente: whatsappCanonico(alvo.cliente_whatsapp), servico: det.servico_nome, data: fmtData(alvo.data),
         hora: String(alvo.horario).slice(0, 5), barbearia: b.nome, barbeiro: det.barbeiro_nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '',
       }) + `\nCliente: ${alvo.cliente_nome} (${alvo.cliente_whatsapp})`;
       return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_barbearia: linkWhatsApp(whatsBusiness.numero, msg) });
@@ -357,23 +358,65 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ barbearia_id: b.id, barbeiro_id: barb.id, servico_id: serv.id, cliente_nome: String(d.nome).slice(0, 80), cliente_whatsapp: whatsappCanonico(d.whatsapp), data: d.data, horario: String(d.horario).slice(0, 5), preco, status: 'confirmado' }),
       });
       const varsMsg = {
-        nome: String(d.nome).slice(0, 80), servico: serv.nome, data: fmtData(d.data),
+        nome: String(d.nome).slice(0, 80), cliente: String(d.nome).slice(0, 80),
+        whatsapp_cliente: whatsappCanonico(d.whatsapp),
+        servico: serv.nome, data: fmtData(d.data),
         hora: String(d.horario).slice(0, 5), barbearia: b.nome, barbeiro: barb.nome, endereco: b.slug === 'bruno-prado-barbearia' ? ENDERECO_WHATS : '',
       };
       const msgCliente = renderMensagemWhats(whatsBusiness.mensagens.confirmacao, varsMsg);
       const msgBarbearia = `Novo agendamento confirmado na ${b.nome}!\nCliente: ${d.nome} (${whatsappCanonico(d.whatsapp)})\nServiço: ${serv.nome}\nBarbeiro: ${barb.nome}\nData: ${fmtData(d.data)} às ${String(d.horario).slice(0, 5)}`;
-      // Confirmação automática pela API oficial da Meta, se esta barbearia
-      // configurou/ativou. Falha ou falta de configuração nunca desfaz o
-      // agendamento: os links wa.me abaixo continuam disponíveis.
-      let whatsappAutomatico = { tentado: false, enviado: false, fallback: true, mensagem: 'API oficial não configurada. A mensagem será gerada para envio pelo WhatsApp.' };
-      try {
-        const cfgApi = await carregarConfigWhatsAppApi(b.id);
-        whatsappAutomatico = await enviarWhatsAppApi(cfgApi, d.whatsapp, varsMsg, msgCliente);
-        if (whatsappAutomatico.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio', whatsappAutomatico);
-      } catch { /* links wa.me abaixo */ }
+      /* Avisos do novo agendamento, em paralelo e sem desfazer nada se
+         falharem (links wa.me abaixo continuam disponíveis):
+         1) confirmação ao cliente pela API oficial da Meta, se ativa;
+         2) WhatsApp ao usuário (master + barbeiro do horário) pela mesma
+            API, nos números pessoais salvos — template próprio aprovado
+            no modo template, texto livre só na janela de 24h;
+         3) push no celular de quem ativou no Painel Usuário (master de
+            todos, barbeiro só dos dele), se o servidor tiver VAPID.
+         Sem configuração, cada um volta como fallback honesto. */
+      const cfgApi = await carregarConfigWhatsAppApi(b.id).catch(() => null);
+      const avisoPush = {
+        titulo: 'Novo agendamento · ' + b.nome,
+        corpo: varsMsg.cliente + ' · ' + serv.nome + ' com ' + barb.nome +
+          ' · ' + varsMsg.data + ' às ' + varsMsg.hora,
+        tag: 'agendamento-' + ((rows[0] && rows[0].id) || ''),
+        agendamento_id: rows[0] && rows[0].id,
+      };
+      const [resCliente, resUsuario, resPush] = await Promise.allSettled([
+        (async () => {
+          const r = await enviarWhatsAppApi(cfgApi, d.whatsapp, varsMsg, msgCliente);
+          if (r.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio', r);
+          return r;
+        })(),
+        (async () => {
+          // Números pessoais do master e do barbeiro do horário; o número
+          // Business remetente nunca é destinatário de si mesmo.
+          let destinatarios = [];
+          try {
+            const usuarios = await sb('usuarios?barbearia_id=eq.' + b.id +
+              '&ativo=eq.true&select=id,papel,telefone&limit=100');
+            destinatarios = (usuarios || [])
+              .filter(u => u.papel === 'master' || (barb.usuario_id && u.id === barb.usuario_id))
+              .map(u => whatsappCanonico(u.telefone))
+              .filter(n => n.length >= 12 && n.length <= 13 && n !== whatsBusiness.numero);
+          } catch { /* sem números: fallback honesto abaixo */ }
+          const r = await enviarWhatsAppNovoAgendamento(cfgApi, destinatarios, varsMsg, msgBarbearia);
+          if (r.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio_usuario', r);
+          return r;
+        })(),
+        enviarPushNovoAgendamento(b, barb, avisoPush),
+      ]);
+      const whatsappAutomatico = resCliente.status === 'fulfilled' ? resCliente.value
+        : { tentado: false, enviado: false, fallback: true, mensagem: 'API oficial não configurada. A mensagem será gerada para envio pelo WhatsApp.' };
+      const whatsappUsuario = resUsuario.status === 'fulfilled' ? resUsuario.value
+        : { tentado: false, enviado: false, enviados: 0, destinatarios: 0, fallback: true, mensagem: 'WhatsApp ao usuário não enviado agora.' };
+      const pushUsuario = resPush.status === 'fulfilled' ? resPush.value
+        : { configurado: false, tentado: false, enviados: 0, aparelhos: 0, fallback: true, mensagem: 'Push não enviado agora.' };
       return json(res, 201, {
         ok: true, agendamento: rows[0], mensagem_whatsapp: msgCliente,
         whatsapp_automatico: whatsappAutomatico,
+        // Só contagens/status, sem número nem endpoint de ninguém.
+        notificacoes_usuario: { whatsapp: whatsappUsuario, push: pushUsuario },
         link_whatsapp_cliente: linkWhatsApp(d.whatsapp, msgCliente),
         link_whatsapp_barbearia: linkWhatsApp(whatsBusiness.numero, msgBarbearia),
       });

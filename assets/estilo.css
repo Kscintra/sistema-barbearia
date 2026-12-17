@@ -714,3 +714,9 @@ body.tema-verde .produto .preco-produto{color:#146c43}
 body.tema-azul .produto img,body.tema-azul .produto-sem-foto{background:#eff6ff}
 body.tema-azul .produto .preco-produto{color:#1d4ed8}
 @media (max-width:360px){.loja-grade{gap:8px}.produto{padding:10px}}
+/* Aviso de novo agendamento com o painel aberto (fallback do push) */
+.aviso-novo-agendamento{border:2px solid #d4af37}
+.aviso-novo-agendamento h2{margin-top:0}
+body.tema-estetica .aviso-novo-agendamento{border-color:#c25e7e}
+body.tema-verde .aviso-novo-agendamento{border-color:#1f8a55}
+body.tema-azul .aviso-novo-agendamento{border-color:#2563eb}
