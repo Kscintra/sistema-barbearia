@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
       const perfil = await perfilBarbearia(b);
       if (res.setHeader) res.setHeader('Cache-Control', 'public, s-maxage=5, stale-while-revalidate=15');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, tema: perfil.tema || 'barbearia', logo_url: perfil.logo_url || '' },
         ativo: false, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos: [], barbeiros: [], horarios: [], barbeiro_servicos: [], ocupados: [], posts: null,
@@ -72,7 +72,7 @@ module.exports = async (req, res) => {
       }
       if (res.setHeader) res.setHeader('Cache-Control', querSocial ? 'private, max-age=10, stale-while-revalidate=30' : 'public, s-maxage=10, stale-while-revalidate=30');
       return json(res, 200, {
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, logo_url: perfil.logo_url || '' },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, tema: perfil.tema || 'barbearia', logo_url: perfil.logo_url || '' },
         ativo, hoje: hojeSP(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts,

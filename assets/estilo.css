@@ -188,3 +188,103 @@ body.dono .plano-preco-grande{color:#b7a6ff}
 .whats-salvar{display:block;width:100%;min-height:56px;margin-top:10px;padding:14px 16px;line-height:1.25}
 .whats-ajuda{line-height:1.5;margin:12px 0 0}
 .whats-ajuda a{text-underline-offset:3px}
+
+/* ===== Tema Estética (claro/rosa/dourado suave, tipo Bortotto Glow) =====
+   Ativado por body.tema-estetica (aplicarTema em comum.js), a partir do
+   tema salvo por barbearia. Sem a classe, vale o Barbearia preto/dourado.
+   Vale para painel do barbeiro/master e chat/social do cliente. */
+body.tema-estetica{background:#fdf3f5;color:#472733}
+body.tema-estetica a{color:#a84a68}
+body.tema-estetica .topo,body.tema-estetica .topo-muse{background:#fff;border-bottom-color:#e8cfa0}
+body.tema-estetica .topo-muse{border-bottom:2px solid #d9b878}
+body.tema-estetica .topo .sub,body.tema-estetica .topo-muse .sub{color:#8a6672}
+body.tema-estetica .avatar{background:#c25e7e;color:#fff}
+body.tema-estetica .avatar.com-logo,body.tema-estetica .logo-tesoura.com-logo{background:#fff}
+body.tema-estetica .logo-tesoura{background:#fff;border-color:#d9b878;color:#c25e7e}
+body.tema-estetica .card,body.tema-estetica .post{background:#fff;border-color:#efd3dc}
+body.tema-estetica .card h2{color:#a84a68}
+body.tema-estetica .mut{color:#8a6672}
+body.tema-estetica button,body.tema-estetica .btn{background:#c25e7e;color:#fff}
+body.tema-estetica button.alt,body.tema-estetica .btn.alt{background:#fff;color:#472733;border:1px solid #e3c3ce}
+body.tema-estetica button.perigo{background:#fdecec;color:#b03a3a;border:1px solid #e5a3a3}
+body.tema-estetica input,body.tema-estetica select,body.tema-estetica textarea{background:#fff;color:#472733;border-color:#e3c3ce}
+body.tema-estetica label{color:#6d4756}
+body.tema-estetica .aviso{background:#fff6e0;border-color:#d9b878;color:#7a5a14}
+body.tema-estetica .erro{background:#fdecec;border-color:#e5a3a3;color:#8c2f2f}
+body.tema-estetica .ok{background:#e6f5ec;border-color:#8fc7a5;color:#205c38}
+body.tema-estetica .bolha.bot{background:#fff;border:1px solid #efd3dc;color:#472733}
+body.tema-estetica .bolha.eu{background:#f3c6d4;color:#472733}
+body.tema-estetica .opcoes button{background:#fff;color:#472733;border:1px solid #d98aa5}
+body.tema-estetica .opcoes button:active,body.tema-estetica .opcoes button.sel{background:#c25e7e;color:#fff}
+body.tema-estetica .grade button,body.tema-estetica .cal button{background:#fff;color:#472733;border:1px solid #e3c3ce}
+body.tema-estetica .grade button.sel,body.tema-estetica .cal button.sel{background:#c25e7e;color:#fff;border-color:#c25e7e}
+body.tema-estetica .cal .dow{color:#8a6672}
+body.tema-estetica .servico{background:#fff;color:#472733;border-color:#efd3dc}
+body.tema-estetica .servico .preco{color:#a87c3f}
+body.tema-estetica .barra{background:#fff;border-top-color:#efd3dc}
+body.tema-estetica .barra button,body.tema-estetica .barra a{color:#8a6672;background:none}
+body.tema-estetica .barra .on{color:#c25e7e}
+body.tema-estetica .badge{background:#d9b878;color:#472733}
+body.tema-estetica .badge.cliente{background:#f6e3e9;color:#6d4756}
+body.tema-estetica .post img,body.tema-estetica .post video{background:#fdf3f5}
+body.tema-estetica .post video{background:linear-gradient(160deg,#fff,#fbe9ee)}
+body.tema-estetica .midia-selo{border-color:#d9b878}
+body.tema-estetica .comentario{background:#fdf3f5}
+body.tema-estetica .acoes-post button{background:#fff;color:#472733;border:1px solid #e3c3ce}
+body.tema-estetica .acoes-post button.curtido{border-color:#c25e7e;color:#c25e7e}
+body.tema-estetica .abas button{background:#fff;color:#472733;border:1px solid #e3c3ce}
+body.tema-estetica .abas button.on{background:#c25e7e;color:#fff;border-color:#c25e7e}
+body.tema-estetica .item,body.tema-estetica .stat{background:#fffafb;border-color:#efd3dc}
+body.tema-estetica .stat .v{color:#a84a68}
+body.tema-estetica .stat .r{color:#8a6672}
+body.tema-estetica .barras .barra-g{background:#d98aa5}
+body.tema-estetica .barras .rot{color:#8a6672}
+body.tema-estetica td,body.tema-estetica th{border-bottom-color:#f3dde4}
+body.tema-estetica th{color:#8a6672}
+body.tema-estetica .foto-upload{background:#fff;color:#472733;border-color:#d98aa5}
+body.tema-estetica .foto-upload small{color:#8a6672}
+body.tema-estetica .plano{background:#fff;border-color:#efd3dc}
+body.tema-estetica .plano.atual{border-color:#c25e7e;box-shadow:0 0 0 1px #c25e7e}
+body.tema-estetica .plano h3{color:#472733}
+body.tema-estetica .plano-preco{color:#a84a68}
+body.tema-estetica .plano-preco small{color:#8a6672}
+body.tema-estetica .faixa{background:#fff;color:#472733;border-color:#e3c3ce}
+body.tema-estetica .faixa.on{background:#c25e7e;color:#fff;border-color:#c25e7e}
+body.tema-estetica .plano-card,body.tema-estetica .codigo-card,body.tema-estetica .bloqueio-hero{background:#fff;border-color:#e8cfa0}
+body.tema-estetica .plano-selo{background:#d9b878;color:#472733}
+body.tema-estetica .plano-nome,body.tema-estetica .codigo-card h3,body.tema-estetica .secao-renovar{color:#472733}
+body.tema-estetica .plano-preco-grande{color:#a84a68}
+body.tema-estetica .plano-preco-grande small{color:#8a6672}
+body.tema-estetica .plano-desc,body.tema-estetica .codigo-card p,body.tema-estetica .bloqueio-texto{color:#6d4756}
+body.tema-estetica .btn-pix,body.tema-estetica .btn-ativar-codigo,body.tema-estetica .btn-renovar-plano{background:#c25e7e;color:#fff}
+body.tema-estetica .codigo-card label{color:#472733}
+body.tema-estetica .codigo-card input{background:#fff;border-color:#e3c3ce}
+body.tema-estetica .cadeado{background:#fbe9ee;border-color:#d9b878}
+body.tema-estetica .bloqueio-titulo .dourado{color:#a87c3f}
+body.tema-estetica .selo-bloqueado{background:#fdecec;color:#b03a3a;border-color:#e5a3a3}
+body.tema-estetica .agenda-filtros button{background:#fff;color:#472733;border:1px solid #e3c3ce}
+body.tema-estetica .agenda-filtros button.on{background:#c25e7e;color:#fff;border-color:#c25e7e}
+body.tema-estetica .agenda-dia{color:#a84a68}
+body.tema-estetica .agenda-item{border-bottom-color:#f3dde4}
+body.tema-estetica .agenda-hora{color:#a87c3f}
+body.tema-estetica .agenda-meta{color:#8a6672}
+body.tema-estetica .agenda-item.cancelado .agenda-hora{color:#8a6672}
+body.tema-estetica .agenda-anteriores{border-top-color:#f3dde4}
+body.tema-estetica .agenda-anteriores summary{color:#8a6672}
+body.tema-estetica .btn-lixeira:active{background:#f8d7d7}
+@media print{body.tema-estetica .card h2,body.tema-estetica .stat .v{color:#000}}
+
+/* Seletor de tema em Minha barbearia: cada opção mostra as próprias
+   cores, independente do tema ativo no momento. */
+.tema-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.tema-opcao{text-align:left;border-radius:16px;padding:14px;border:2px solid transparent;line-height:1.35}
+.tema-opcao .tema-nome{font-weight:800;font-size:16px;display:block}
+.tema-opcao .tema-desc{font-size:13px;display:block;margin-top:3px;opacity:.85;font-weight:400}
+.tema-opcao .tema-selo{display:none;font-size:12px;font-weight:800;margin-top:8px}
+.tema-opcao.on .tema-selo{display:block}
+.tema-amostras{display:flex;gap:6px;margin-bottom:10px}
+.tema-amostra{width:26px;height:26px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
+body .tema-opcao.tema-barbearia{background:#141414;color:#fff;border-color:#333}
+body .tema-opcao.tema-estetica{background:#fdf3f5;color:#472733;border-color:#efd3dc}
+body .tema-opcao.on{border-color:#d4af37;box-shadow:0 0 0 1px #d4af37}
+body.tema-estetica .tema-opcao.on{border-color:#c25e7e;box-shadow:0 0 0 1px #c25e7e}

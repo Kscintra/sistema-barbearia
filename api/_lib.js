@@ -122,7 +122,12 @@ async function salvarConfigChave(chave, valor) {
     body: JSON.stringify({ chave, valor }),
   });
 }
-// Instagram e logo ficam em configuracoes (sem coluna nova): chave por barbearia.
+// Tema visual de cada barbearia: 'barbearia' (preto/dourado, padrão) ou
+// 'estetica' (claro/rosa/dourado suave, tipo Bortotto Glow). Qualquer
+// outro valor salvo cai no padrão.
+const TEMAS_BARBEARIA = ['barbearia', 'estetica'];
+const normalizarTema = v => (v === 'estetica' ? 'estetica' : 'barbearia');
+// Instagram, logo e tema ficam em configuracoes (sem coluna nova): chave por barbearia.
 // Logo é imagem comprimida no navegador (data URL pequena, validada aqui).
 const LOGO_MAX_CHARS = 280000; // ~210 KB de imagem
 function logoValida(v) {
@@ -136,6 +141,7 @@ async function perfilBarbearia(b) {
     (b && b.slug === 'bruno-prado-barbearia' ? 'brunoprado_barbearia' : ''));
   return {
     instagram,
+    tema: normalizarTema(salvo && salvo.tema),
     logo_url: logoValida(salvo && salvo.logo_url) || '',
     whatsapp_business: normalizarWhatsAppBusiness(salvo && salvo.whatsapp_business, b),
   };
@@ -376,4 +382,4 @@ const uuidOk = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 function json(res, code, obj) { res.status(code).json(obj); }
 function erro(res, e) { json(res, 500, { erro: e.message || 'Erro interno' }); }
 
-module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };
+module.exports = { sb, hash, token, auth, planoAtivo, limiteBarbeiros, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, hojeSP, barbearia, barbeariaPorId, resolverVinculoUsuario, slugify, normalizarLogin, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, MENSAGENS_WHATS_PADRAO, VARIAVEIS_WHATS, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, SERVICOS_REAIS, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, tipoMidia, postLeve, feedSocial, comentariosPost, uuidOk, json, erro, PIX_PADRAO, WHATS_BARBEARIA, ENDERECO_WHATS, FAIXAS_PADRAO };

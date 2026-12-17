@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel da Barbearia</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261216-12">
-<link rel="preload" href="/assets/comum.js?v=20261216-12" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-1">
+<link rel="preload" href="/assets/comum.js?v=20261217-1" as="script">
 </head>
 <body>
 <header class="topo">
@@ -19,7 +19,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card">Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261216-12"></script>
+<script src="/assets/comum.js?v=20261217-1"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -41,6 +41,7 @@ const nomeBarbeiro = id => (D.barbeiros.find(b => b.id === id) || {}).nome || '�
 const nomeServico = id => (D.servicos.find(s => s.id === id) || {}).nome || '—';
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
 function atualizarTopoPainel(barbearia, subtitulo) {
+  aplicarTema(barbearia && barbearia.tema); // tema salvo desta barbearia
   const nome = (barbearia && barbearia.nome) || 'Barbearia';
   $('titulo').textContent = 'Painel · ' + nome;
   document.title = 'Painel — ' + nome;
@@ -431,6 +432,23 @@ function abaConfig() {
         <button type="button" class="alt" id="perfil-logo-remover" style="margin-top:8px;${D.barbearia.logo_url ? '' : 'display:none'}" onclick="removerLogoBarbearia()">Remover logo</button>
       </div>
     </div>
+    <label>Tema</label>
+    <p class="mut" style="margin:4px 0">Muda as cores do painel e do chat do cliente. Toque para aplicar e salvar na hora.</p>
+    <div class="tema-opcoes" id="tema-opcoes">
+      <button type="button" class="tema-opcao tema-barbearia ${normalizarTema(D.barbearia.tema) === 'barbearia' ? 'on' : ''}" data-tema="barbearia" aria-pressed="${normalizarTema(D.barbearia.tema) === 'barbearia'}" onclick="escolherTema('barbearia',this)">
+        <span class="tema-amostras"><span class="tema-amostra" style="background:#0b0b0b"></span><span class="tema-amostra" style="background:#d4af37"></span><span class="tema-amostra" style="background:#ffffff"></span></span>
+        <span class="tema-nome">Barbearia</span>
+        <span class="tema-desc">Preto e dourado</span>
+        <span class="tema-selo">✓ Tema atual</span>
+      </button>
+      <button type="button" class="tema-opcao tema-estetica ${normalizarTema(D.barbearia.tema) === 'estetica' ? 'on' : ''}" data-tema="estetica" aria-pressed="${normalizarTema(D.barbearia.tema) === 'estetica'}" onclick="escolherTema('estetica',this)">
+        <span class="tema-amostras"><span class="tema-amostra" style="background:#fdf3f5"></span><span class="tema-amostra" style="background:#c25e7e"></span><span class="tema-amostra" style="background:#d9b878"></span></span>
+        <span class="tema-nome">Estética</span>
+        <span class="tema-desc">Claro, rosa e dourado suave</span>
+        <span class="tema-selo">✓ Tema atual</span>
+      </button>
+    </div>
+    <div id="tema-msg"></div>
     <div id="perfil-msg"></div>
     <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar minha barbearia</button></section>` : ''}
   <section class="card"><h2>Meus horários e serviços</h2>
@@ -477,6 +495,43 @@ function removerLogoBarbearia() {
   definirLogoTopo($('perfil-logo-preview'), '', '✂', D.barbearia.nome);
   $('perfil-logo-remover').style.display = 'none';
   aviso($('perfil-msg'), 'Logo removida da prévia. Toque em Salvar minha barbearia para aplicar.', 'aviso');
+}
+/* Tema da barbearia: toque aplica a prévia na hora e salva no servidor
+   (por barbearia); se salvar falhar, volta ao tema anterior. Reflete no
+   painel e no chat/social do cliente. */
+let temaSalvando = false;
+function marcarTemaOpcoes(tema) {
+  document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => {
+    const on = b.dataset.tema === tema;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+}
+async function escolherTema(tema, btn) {
+  if (temaSalvando || !D) return;
+  const anterior = normalizarTema(D.barbearia.tema);
+  if (tema === anterior) { aviso($('tema-msg'), 'Esse já é o tema atual.', 'ok'); return; }
+  temaSalvando = true;
+  aplicarTema(tema);
+  marcarTemaOpcoes(tema);
+  document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => { b.disabled = true; });
+  aviso($('tema-msg'), 'Salvando tema…', 'aviso');
+  try {
+    const [r, d] = await api('/api/painel', { acao: 'salvar_tema', tema }, tok);
+    if (!r.ok) throw new Error(d.erro || 'Não consegui salvar o tema. Tente de novo.');
+    D.barbearia.tema = normalizarTema(d.tema || tema);
+    aplicarTema(D.barbearia.tema);
+    marcarTemaOpcoes(D.barbearia.tema);
+    cacheLimpar('painel'); cacheLimpar('publico:');
+    aviso($('tema-msg'), d.mensagem || 'Tema salvo.', 'ok');
+  } catch (e) {
+    aplicarTema(anterior);
+    marcarTemaOpcoes(anterior);
+    aviso($('tema-msg'), e.message || 'Não consegui salvar o tema. Tente de novo.');
+  } finally {
+    temaSalvando = false;
+    document.querySelectorAll('#tema-opcoes .tema-opcao').forEach(b => { b.disabled = false; });
+  }
 }
 async function salvarPerfilBarbearia() {
   const btn = $('perfil-salvar');

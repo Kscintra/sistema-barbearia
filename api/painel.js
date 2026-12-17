@@ -1,4 +1,4 @@
-const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
+const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
     if (!planoAtivo(b)) {
       const [cfg, perfilBloq] = await Promise.all([config().catch(() => ({})), perfilBarbearia(b).catch(() => ({}))]);
       return json(res, 403, { erro: 'Plano inativo. Renove para continuar.', bloqueado: true,
-        barbearia: { nome: b.nome, slug: b.slug, instagram: perfilBloq.instagram || '', logo_url: perfilBloq.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
+        barbearia: { nome: b.nome, slug: b.slug, instagram: perfilBloq.instagram || '', tema: normalizarTema(perfilBloq.tema), logo_url: perfilBloq.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em },
         faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
     }
     const master = ehMaster(u); // master único (faixa 1) ou com equipe (3/5)
@@ -96,7 +96,7 @@ module.exports = async (req, res) => {
       const whatsApiCfg = await carregarConfigWhatsAppApi(bid).catch(() => null);
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel },
-        barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
+        barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', tema: normalizarTema(perfil.tema), logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
         ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
@@ -147,6 +147,16 @@ module.exports = async (req, res) => {
       if (!Array.isArray(apagado) || !apagado.length) return json(res, 409, { erro: 'Não consegui apagar agora. Atualize a agenda e tente outra vez.' });
       return json(res, 200, { ok: true, apagados: apagado.length, mensagem: 'Agendamento cancelado apagado.' });
     }
+    if (d.acao === 'salvar_tema') {
+      if (!master) return json(res, 403, { erro: 'Só o master muda o tema da barbearia' });
+      if (!TEMAS_BARBEARIA.includes(d.tema))
+        return json(res, 400, { erro: 'Tema inválido. Escolha Barbearia (preto/dourado) ou Estética (claro/rosa/dourado).' });
+      await salvarPerfilBarbearia(bid, { tema: d.tema });
+      return json(res, 200, { ok: true, tema: d.tema,
+        mensagem: d.tema === 'estetica'
+          ? 'Tema Estética salvo. Ele aparece no painel e no chat do cliente.'
+          : 'Tema Barbearia salvo. Ele aparece no painel e no chat do cliente.' });
+    }
     if (d.acao === 'salvar_perfil_barbearia') {
       if (!master) return json(res, 403, { erro: 'Só o master edita o nome da barbearia' });
       const nome = String(d.nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -192,7 +202,7 @@ module.exports = async (req, res) => {
         mensagem: 'Barbearia atualizada.' + (slugNovo !== slugAntigo ? ' Novo link gerado e o link antigo continua funcionando.' : '') +
           (!aliasOk ? ' O identificador do link foi mantido para não quebrar o link atual.' : '') +
           (!instagramOk ? ' Não consegui salvar o Instagram/logo agora.' : ''),
-        barbearia: { nome: atual.nome, slug: atual.slug, slug_antigo: slugAntigo, whatsapp: atual.whatsapp || whatsapp, whatsapp_business: { ...whatsBusinessAtual, numero: whatsapp }, instagram, ...(temLogo ? { logo_url: logo } : {}) },
+        barbearia: { nome: atual.nome, slug: atual.slug, slug_antigo: slugAntigo, whatsapp: atual.whatsapp || whatsapp, whatsapp_business: { ...whatsBusinessAtual, numero: whatsapp }, instagram, tema: normalizarTema(perfilAtual.tema), ...(temLogo ? { logo_url: logo } : {}) },
       });
     }
     if (d.acao === 'salvar_whatsapp_business') {

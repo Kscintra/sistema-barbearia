@@ -177,6 +177,18 @@ function definirLogoTopo(el, logoUrl, textoSemLogo, nome) {
   }
 }
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+/* Tema da barbearia (salvo por barbearia no perfil): 'barbearia' é o
+   preto/dourado padrão; 'estetica' é o claro/rosa/dourado suave tipo
+   Bortotto Glow. Vale para o painel e para o chat/social do cliente. */
+const normalizarTema = tema => (tema === 'estetica' ? 'estetica' : 'barbearia');
+function aplicarTema(tema) {
+  const t = normalizarTema(tema);
+  if (document.body) {
+    document.body.classList.toggle('tema-estetica', t === 'estetica');
+    document.body.dataset.tema = t;
+  }
+  return t;
+}
 
 async function prepararFotoSocial(arquivo) {
   if (!arquivo) return null;
