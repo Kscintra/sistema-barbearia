@@ -141,6 +141,11 @@ preto/dourado/branco, responsivo para celular.
   a nova (mín. 6) e a confirmação; o servidor confere o hash da atual e
   grava só o hash da nova — senha atual errada, confirmação diferente ou
   nova igual à atual retornam erro sem trocar nada.
+  Em ADM > Configurações também dá para trocar só o usuário ADM
+  (ação `trocar_meu_login`, campo já preenchido com `kauan.fscintra`):
+  exige a senha atual, confere se o novo login está livre e faz PATCH
+  só no `login`, mantendo a senha atual intacta. Alternativa manual:
+  `trocar-usuario-adm.sql` no Supabase SQL Editor (mesma troca, idempotente).
 - Cancelar plano/usuário só bloqueia: agendamentos, clientes, posts e
   histórico ficam salvos e voltam ao renovar/reativar.
 - Pix de renovação: +5514991920991 · WhatsApp barbearia: +55 14 99128-6052.

@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda ADM">
 <link rel="manifest" href="/dono/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-7">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-7">
-<script src="/assets/pwa.js?v=20261217-7"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-8">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-8">
+<script src="/assets/pwa.js?v=20261217-8"></script>
 <title>NexAgenda — Painel ADM</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-7">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-8">
 <style>
 /* Painel ADM — identidade NexAgenda (navy/azul/ciano), limpo no celular, sem rolagem horizontal */
 html,body{overflow-x:hidden;max-width:100%}
@@ -89,7 +89,7 @@ body.dono .plano-preco{color:#67e8f9}
 </head>
 <body class="dono">
 <header class="topo">
-  <div class="avatar avatar-nexagenda"><img src="/assets/icons/nexagenda-192.png?v=20261217-7" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda"><img src="/assets/icons/nexagenda-192.png?v=20261217-8" alt="Logo NexAgenda"></div>
   <div><h1>NexAgenda</h1><div class="sub">Painel ADM · central separada — só você acessa</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -101,7 +101,7 @@ body.dono .plano-preco{color:#67e8f9}
 <main class="largo">
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-7"></script>
+<script src="/assets/comum.js?v=20261217-8"></script>
 <script>
 let tok = storeGet('donoTok') || '', D = null, aba = 'faturamento', filtro = 'todos';
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -121,7 +121,7 @@ function sair() { mostrarCarregando('Saindo…'); tok = ''; storeRemove('donoTok
 function telaLogin(erroMsg) {
   $('conteudo').innerHTML = `<section class="card login-card">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-7" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-8" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel ADM</div></div>
     </div>
     <h2>Entrar — Painel ADM</h2>
@@ -338,7 +338,17 @@ async function trocarSenha(usuarioId, nome) {
 function abaConfig() {
   const f = D.faixas;
   const dono = (D.usuarios || []).find(u => u.papel === 'dono');
-  $('aba-conteudo').innerHTML = `<section class="card"><h2>🔐 Trocar senha do ADM</h2>
+  $('aba-conteudo').innerHTML = `<section class="card"><h2>👤 Trocar usuário do ADM</h2>
+    <p class="mut">Usuário atual${dono ? ': <b>' + esc(dono.login) + '</b>' : ''}. Troca só o usuário de entrada — <b>a senha continua a mesma</b>.</p>
+    <label>Novo usuário</label>
+    <input id="login-novo" placeholder="Novo usuário (ex.: kauan.fscintra)" autocapitalize="none" autocomplete="username" value="kauan.fscintra">
+    <label>Senha atual (para confirmar)</label>
+    <input id="login-senha-atual" type="password" placeholder="Senha atual" autocomplete="current-password"
+      onkeydown="if(event.key==='Enter')trocarMeuLogin()">
+    <div id="login-msg"></div>
+    <button style="width:100%" onclick="trocarMeuLogin()">Trocar usuário</button>
+  </section>
+  <section class="card"><h2>🔐 Trocar senha do ADM</h2>
     <p class="mut">Troca a senha do dono logado${dono ? ' (usuário <b>' + esc(dono.login) + '</b>)' : ''}. A senha fica guardada só criptografada (hash) no servidor.</p>
     <label>Senha atual</label>
     <input id="senha-atual" type="password" placeholder="Senha atual" autocomplete="current-password">
@@ -372,6 +382,20 @@ async function salvarConfig() {
   const [r, d] = await api('/api/dono', { acao: 'salvar_config', faixas, pix: $('cfg-pix').value, whatsapp_renovacao: $('cfg-whats').value }, tok);
   aviso($('cfg-msg'), r.ok ? 'Configurações salvas.' : d.erro, r.ok ? 'ok' : 'erro');
   if (r.ok) setTimeout(carregar, 700);
+}
+async function trocarMeuLogin() {
+  const novo = $('login-novo').value.trim().toLowerCase(), atual = $('login-senha-atual').value;
+  const msg = $('login-msg');
+  if (!/^[a-z0-9._-]{3,40}$/.test(novo)) { aviso(msg, 'Não troquei o usuário: use letras, números, ponto, hífen ou underline (mín. 3), sem acento nem espaço.'); return $('login-novo').focus(); }
+  if (!atual) { aviso(msg, 'Não troquei o usuário: informe a senha atual para confirmar.'); return $('login-senha-atual').focus(); }
+  aviso(msg, '');
+  const [r, d] = await api('/api/dono',
+    { acao: 'trocar_meu_login', novo_login: novo, senha_atual: atual },
+    tok, { carregando: 'Trocando usuário…' });
+  if (!r.ok) return aviso(msg, d.erro || 'Não consegui trocar o usuário. Tente de novo.');
+  $('login-senha-atual').value = '';
+  aviso(msg, d.mensagem || ('Usuário ADM trocado para ' + novo + '. A senha continua a mesma.'), 'ok');
+  setTimeout(carregar, 900);
 }
 async function trocarMinhaSenha() {
   const atual = $('senha-atual').value, nova = $('senha-nova').value, confirmar = $('senha-confirmar').value;

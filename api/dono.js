@@ -144,6 +144,36 @@ module.exports = async (req, res) => {
       await sb('codigos_vitalicios?id=eq.' + c.id, { method: 'PATCH', body: JSON.stringify({ usado_por: d.barbearia_id, usado_em: new Date().toISOString() }) });
       return json(res, 200, { ok: true });
     }
+    if (d.acao === 'trocar_meu_login') {
+      // Troca só o login do próprio dono logado, mantendo a senha atual
+      // (senha_hash não é tocado). Exige a senha atual como confirmação.
+      const atual = String(d.senha_atual || '');
+      const novoLogin = normalizarLogin(d.novo_login);
+      if (!atual) return json(res, 400, { erro: 'Não troquei o usuário: informe a senha atual para confirmar.' });
+      if (!/^[a-z0-9._-]{3,40}$/.test(novoLogin))
+        return json(res, 400, { erro: 'Não troquei o usuário: use letras, números, ponto, hífen ou underline (mín. 3), sem acento nem espaço.' });
+      if (!uuidOk(u.id)) return json(res, 401, { erro: 'Sessão inválida. Saia e entre de novo no Painel ADM.' });
+      const dono = (await sb('usuarios?id=eq.' + u.id + '&papel=eq.dono&ativo=eq.true&select=id,nome,login,senha_hash&limit=1'))[0];
+      if (!dono) return json(res, 404, { erro: 'Não troquei o usuário: usuário ADM não encontrado. Saia e entre de novo.' });
+      const hashAtual = hash(atual);
+      const confere = dono.senha_hash && dono.senha_hash.length === hashAtual.length &&
+        crypto.timingSafeEqual(Buffer.from(dono.senha_hash), Buffer.from(hashAtual));
+      if (!confere) return json(res, 401, { erro: 'Não troquei o usuário: a senha atual está incorreta.' });
+      if (normalizarLogin(dono.login) === novoLogin)
+        return json(res, 200, { ok: true, login: dono.login, mensagem: 'O usuário ADM já é ' + dono.login + '. A senha continua a mesma.' });
+      const existentes = await sb('usuarios?select=id,login&limit=500');
+      if ((existentes || []).some(x => x.id !== dono.id && normalizarLogin(x.login) === novoLogin))
+        return json(res, 409, { erro: 'Não troquei o usuário: o login "' + novoLogin + '" já existe. Escolha outro.' });
+      // PATCH filtrado pelo login e hash antigos: só muda o login, senha intacta;
+      // se algo mudar nesse meio-tempo, não sobrescreve.
+      const atualizado = await sb('usuarios?id=eq.' + dono.id + '&papel=eq.dono&login=eq.' + encodeURIComponent(dono.login) +
+        '&senha_hash=eq.' + encodeURIComponent(dono.senha_hash),
+        { method: 'PATCH', body: JSON.stringify({ login: novoLogin }) });
+      if (!Array.isArray(atualizado) || !atualizado.length)
+        return json(res, 409, { erro: 'Não consegui trocar o usuário agora. Confira a senha atual e tente de novo.' });
+      return json(res, 200, { ok: true, login: novoLogin,
+        mensagem: 'Usuário ADM trocado para ' + novoLogin + '. A senha continua a mesma; na próxima entrada, use o novo usuário.' });
+    }
     if (d.acao === 'trocar_minha_senha') {
       // Troca da senha do próprio dono logado (aba Configurações do ADM):
       // exige a senha atual e grava só o hash da nova, nunca a senha aberta.
