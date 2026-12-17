@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-12">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-12">
-<script src="/assets/pwa.js?v=20261217-12"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-13">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-13">
+<script src="/assets/pwa.js?v=20261217-13"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-12">
-<link rel="preload" href="/assets/comum.js?v=20261217-12" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-13">
+<link rel="preload" href="/assets/comum.js?v=20261217-13" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-12" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-13" alt="Logo NexAgenda"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -29,7 +29,7 @@
   <div id="banner"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-12"></script>
+<script src="/assets/comum.js?v=20261217-13"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -64,7 +64,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-12" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-13" alt="Logo NexAgenda">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -140,7 +140,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-12" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261217-13" alt="Logo NexAgenda">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -451,15 +451,15 @@ function abaConfig() {
         <input id="sv-dur-${s.id}" type="number" step="5" min="5" placeholder="Duração min (${s.duracao_min || 30})" value="${v && v.duracao_min ? v.duracao_min : ''}">
       </div></div>`;
   }).join('');
-  $('aba-conteudo').innerHTML = `${master() ? `<section class="card"><h2>Minha barbearia</h2>
+  $('aba-conteudo').innerHTML = `${master() ? `<section class="card"><h2>Meu negócio</h2>
     <p class="mut">Nome que aparece no topo do chatbot, na social, nas mensagens e no seu link. Ao trocar, o link novo é gerado e o antigo continua funcionando.</p>
-    <label>Nome da barbearia</label>
-    <input id="perfil-nome" maxlength="80" value="${esc(D.barbearia.nome)}" placeholder="Nome da sua barbearia" autocomplete="organization">
-    <label>WhatsApp da barbearia</label>
+    <label>Nome do negócio</label>
+    <input id="perfil-nome" maxlength="80" value="${esc(D.barbearia.nome)}" placeholder="Nome do seu negócio" autocomplete="organization">
+    <label>WhatsApp do negócio</label>
     <input id="perfil-whats" value="${esc(D.barbearia.whatsapp || '')}" placeholder="WhatsApp com DDD" inputmode="tel" autocomplete="tel">
     <label>Instagram (opcional)</label>
-    <input id="perfil-instagram" value="${esc(D.barbearia.instagram || '')}" placeholder="@sua_barbearia" autocapitalize="none" autocomplete="off">
-    <label>Logo da barbearia</label>
+    <input id="perfil-instagram" value="${esc(D.barbearia.instagram || '')}" placeholder="@seu_negocio" autocapitalize="none" autocomplete="off">
+    <label>Logo do negócio</label>
     <div class="logo-preview">
       <div class="logo-tesoura ${D.barbearia.logo_url ? 'com-logo' : ''}" id="perfil-logo-preview">${D.barbearia.logo_url ? `<img src="${esc(D.barbearia.logo_url)}" alt="Logo atual">` : '✂'}</div>
       <div>
@@ -486,7 +486,7 @@ function abaConfig() {
     </div>
     <div id="tema-msg"></div>
     <div id="perfil-msg"></div>
-    <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar minha barbearia</button></section>` : ''}
+    <button id="perfil-salvar" style="width:100%" onclick="salvarPerfilBarbearia()">Salvar</button></section>` : ''}
   <section class="card"><h2>Meus horários e serviços</h2>
     ${masterEquipe() ? `<label>Barbeiro</label><select onchange="configBarbeiroId=this.value;abaConfig()">
       ${D.barbeiros.map(b => `<option value="${b.id}" ${b.id === bid ? 'selected' : ''}>${esc(b.nome)}</option>`).join('')}</select>` : ''}
@@ -532,7 +532,7 @@ async function escolherLogoBarbearia(input) {
     logoPendente = await prepararLogoBarbearia(arquivo);
     definirLogoTopo($('perfil-logo-preview'), logoPendente, '✂', D.barbearia.nome);
     $('perfil-logo-remover').style.display = '';
-    aviso($('perfil-msg'), 'Logo pronta. Toque em Salvar minha barbearia para aplicar.', 'ok');
+    aviso($('perfil-msg'), 'Logo pronta. Toque em Salvar para aplicar.', 'ok');
   } catch (e) {
     input.value = '';
     aviso($('perfil-msg'), e.message || 'Não consegui preparar essa logo.');
@@ -543,7 +543,7 @@ function removerLogoBarbearia() {
   const input = $('perfil-logo-arquivo'); if (input) input.value = '';
   definirLogoTopo($('perfil-logo-preview'), '', '✂', D.barbearia.nome);
   $('perfil-logo-remover').style.display = 'none';
-  aviso($('perfil-msg'), 'Logo removida da prévia. Toque em Salvar minha barbearia para aplicar.', 'aviso');
+  aviso($('perfil-msg'), 'Logo removida da prévia. Toque em Salvar para aplicar.', 'aviso');
 }
 /* Tema da barbearia: toque aplica a prévia na hora e salva no servidor
    (por barbearia); se salvar falhar, volta ao tema anterior. Reflete no
@@ -594,9 +594,9 @@ async function salvarPerfilBarbearia() {
       instagram: $('perfil-instagram').value,
       ...(logoPendente !== undefined ? { logo_url: logoPendente } : {}),
     }, tok);
-    if (!r.ok) { restaurar('Salvar minha barbearia'); return aviso($('perfil-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
+    if (!r.ok) { restaurar('Salvar'); return aviso($('perfil-msg'), d.erro || 'Não consegui salvar. Tente de novo.'); }
     restaurar('Salvo ✓', true);
-    aviso($('perfil-msg'), d.mensagem || 'Barbearia atualizada.', 'ok');
+    aviso($('perfil-msg'), d.mensagem || 'Negócio atualizado.', 'ok');
     logoPendente = undefined;
     cacheLimpar('painel'); cacheLimpar('publico:');
     if (d.barbearia) D.barbearia = { ...D.barbearia, ...d.barbearia };
@@ -605,7 +605,7 @@ async function salvarPerfilBarbearia() {
       (D.barbearia.instagram ? ' · @' + D.barbearia.instagram : ''));
     setTimeout(() => carregar(true), 1200);
   } catch (e) {
-    restaurar('Salvar minha barbearia');
+    restaurar('Salvar');
     aviso($('perfil-msg'), 'Não consegui salvar. Tente de novo.');
   }
 }
@@ -1130,7 +1130,7 @@ async function mostrarCadastro(ev) {
     <b>2.</b> Escolha o plano: até 1, 3 ou 5 barbeiros, mensal ou anual.<br>
     <b>3.</b> Sem código, pague no Pix. Se a confirmação automática estiver ligada, o <b>login é liberado direto</b> assim que o provedor confirmar; no Pix manual, envie o comprovante no WhatsApp e aguarde a verificação.<br>
     <b>4.</b> Se o dono te passou um <b>código de ativação vitalício</b>, preencha o campo <b>Código</b> e toque em <b>Criar</b>: se o código for válido, o login é criado e liberado na hora, <b>sem Pix</b> e sem vencimento; se não for, aparece <b>Código inválido</b> e nada é criado.</p>
-    <input id="a-barbearia" placeholder="Nome da sua barbearia" autocomplete="organization">
+    <input id="a-barbearia" placeholder="Nome do seu negócio" autocomplete="organization">
     <input id="a-nome" placeholder="Seu nome (master)" autocomplete="name">
     <input id="a-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel">
     <input id="a-login" placeholder="Login desejado (ex.: joao.barbearia)" autocomplete="username" autocapitalize="none">
