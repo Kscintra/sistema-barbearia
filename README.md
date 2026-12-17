@@ -72,6 +72,9 @@ preto/dourado/branco, responsivo para celular.
   confirmação, mín. 6 caracteres, só hash no servidor, sucesso/erro na tela)
   e número/WhatsApp de recuperação do próprio dono (senha atual para
   confirmar, único entre usuários ativos, em `usuarios.telefone`).
+  Sem botão/parte do site do cliente (Chat) no Painel ADM: no topo só
+  Instalar app, Painel Usuário e Sair; em Sistemas, o slug aparece só
+  como identificador em texto, sem link clicável para o site do cliente.
 - `assets/estilo.css`, `assets/comum.js` — visual e utilidades compartilhados.
 - `api/publico.js`, `api/social.js`, `api/auth.js`, `api/painel.js`,
   `api/dono.js`, `api/pagamento-webhook.js`, `api/_assinatura.js`,

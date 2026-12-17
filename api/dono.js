@@ -276,8 +276,8 @@ module.exports = async (req, res) => {
         await sb('barbeiros', { method: 'POST', body: JSON.stringify({ barbearia_id: b.id, usuario_id: usr.id, nome: masterNome, ativo: true }) });
         await sb('servicos', { method: 'POST', body: JSON.stringify(SERVICOS_REAIS.map(([nomeServ, preco]) =>
           ({ barbearia_id: b.id, nome: nomeServ, preco, duracao_min: 30, ativo: true }))) }).catch(() => null);
-        return json(res, 201, { ok: true, barbearia: b, login_master: login, link_chat: '/?b=' + b.slug,
-          mensagem: 'Sistema criado: ' + b.nome + ' · login master ' + login + ' · link do cliente /?b=' + b.slug +
+        return json(res, 201, { ok: true, barbearia: b, login_master: login,
+          mensagem: 'Sistema criado: ' + b.nome + ' · login master ' + login +
             '. Nasce bloqueado: renove em Sistemas (ou o master entra no painel e renova) para liberar.' });
       } catch (e) {
         // Sem cadastro parcial/órfão: apaga a barbearia recém-criada (cascade).
