@@ -13,6 +13,13 @@ const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
 };
 const min = h => { const [a, b] = String(h).slice(0, 5).split(':').map(Number); return a * 60 + (b || 0); };
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
+// Cancelamento pelo cliente só de horário ainda futuro (relógio de SP).
+function podeCancelarCliente(a) {
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const v = Object.fromEntries(partes.map(x => [x.type, x.value]));
+  const agora = `${v.year}-${v.month}-${v.day} ${v.hour}:${v.minute}`;
+  return `${String(a.data).slice(0, 10)} ${String(a.horario).slice(0, 5)}` > agora;
+}
 
 module.exports = async (req, res) => {
   try {
@@ -259,25 +266,34 @@ module.exports = async (req, res) => {
       // Busca futuros e compara WhatsApp canônico: registros antigos podem
       // estar com/sem DDI 55, com máscara ou só DDD+número.
       const [futuros, servicosBrutos, barbeiros, perfil] = await Promise.all([
-        sb('agendamentos?barbearia_id=eq.' + b.id + '&status=eq.confirmado&data=gte.' + hojeSP() + '&select=*&order=data,horario&limit=1000'),
-        sb('servicos?barbearia_id=eq.' + b.id + '&select=*'),
+        sb('agendamentos?barbearia_id=eq.' + b.id + '&status=eq.confirmado&data=gte.' + hojeSP() + '&select=id,barbeiro_id,servico_id,cliente_nome,cliente_whatsapp,data,horario,preco,status&order=data,horario&limit=1000'),
+        sb('servicos?barbearia_id=eq.' + b.id + '&select=id,nome,preco,duracao_min,ativo'),
         sb('barbeiros?barbearia_id=eq.' + b.id + '&select=id,nome'),
         perfilBarbearia(b).catch(() => ({})),
       ]);
       const whatsBusiness = normalizarWhatsAppBusiness(perfil.whatsapp_business, b);
       const rows = futuros.filter(a => mesmoWhatsapp(a.cliente_whatsapp, whats));
       const { servicos, mapa } = normalizarServicos(servicosBrutos);
-      const detalhe = a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, servico_nome: (servicos.find(s => s.id === (mapa[a.servico_id] || a.servico_id)) || {}).nome || '', barbeiro_nome: (barbeiros.find(x => x.id === a.barbeiro_id) || {}).nome || '' });
+      // Resposta enxuta: nunca devolve nome/WhatsApp nem dados de outros
+      // clientes — só os horários confirmados deste WhatsApp nesta barbearia.
+      const detalhe = a => ({
+        id: a.id, data: String(a.data).slice(0, 10), horario: String(a.horario).slice(0, 5),
+        preco: a.preco, status: a.status, pode_cancelar: podeCancelarCliente(a),
+        servico_nome: (servicos.find(s => s.id === (mapa[a.servico_id] || a.servico_id)) || {}).nome || '',
+        barbeiro_nome: (barbeiros.find(x => x.id === a.barbeiro_id) || {}).nome || '',
+      });
       if (d.acao === 'consultar') return json(res, 200, { agendamentos: rows.map(detalhe) });
       if (!uuidOk(d.id)) return json(res, 400, { erro: 'Agendamento inválido. Busque de novo e toque em cancelar.' });
       const alvo = rows.find(a => a.id === d.id);
       if (!alvo) {
         // Idempotente: se já foi cancelado (toque duplo/outra tela), confirma.
-        const ja = (await sb('agendamentos?id=eq.' + d.id + '&barbearia_id=eq.' + b.id + '&select=*'))[0];
+        const ja = (await sb('agendamentos?id=eq.' + d.id + '&barbearia_id=eq.' + b.id + '&select=id,cliente_whatsapp,status'))[0];
         if (ja && ja.status === 'cancelado' && mesmoWhatsapp(ja.cliente_whatsapp, whats))
           return json(res, 200, { ok: true, ja_cancelado: true, mensagem: 'Agendamento já estava cancelado. Horário livre.' });
         return json(res, 404, { erro: 'Agendamento não encontrado para este WhatsApp. Confira o número com DDD.' });
       }
+      if (!podeCancelarCliente(alvo))
+        return json(res, 409, { erro: 'Esse horário já passou e não pode mais ser cancelado aqui. Fale com a barbearia pelo WhatsApp.' });
       const atualizado = await sb('agendamentos?id=eq.' + alvo.id + '&barbearia_id=eq.' + b.id + '&status=eq.confirmado', { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
       if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Busque de novo e tente outra vez.' });
       const det = detalhe(alvo);

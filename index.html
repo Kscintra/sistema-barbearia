@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agendamento — Barbearia</title>
 <style>body{margin:0;background:#0b0b0b;color:#fff;font-family:system-ui,sans-serif}.topo{position:sticky;top:0;background:#111;padding:12px 16px;display:flex;gap:12px;align-items:center}main{max-width:560px;margin:0 auto;padding:14px 14px 96px}.card{background:#171717;border:1px solid #2c2c2c;border-radius:16px;padding:16px;margin:12px 0}.bolha{max-width:86%;padding:11px 14px;border-radius:16px;background:#1f2c34}.barra{position:fixed;left:0;right:0;bottom:0;background:#111;display:flex;justify-content:space-around;padding:8px}</style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-6">
-<link rel="preload" href="/assets/comum.js?v=20261217-6" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261217-7">
+<link rel="preload" href="/assets/comum.js?v=20261217-7" as="script">
 </head>
 <body>
 <header class="topo topo-muse">
@@ -18,12 +18,17 @@
 </main>
 <nav class="barra" id="barra">
   <button data-view="chat" class="on" onclick="ir('chat')"><span class="ico">💬</span>Agendar</button>
+  <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
   <button data-view="social" onclick="ir('social')"><span class="ico">📸</span>Social</button>
 </nav>
-<script src="/assets/comum.js?v=20261217-6"></script>
+<script src="/assets/comum.js?v=20261217-7"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
+function salvarCliente(nome, whatsapp) {
+  if (nome != null) { fluxo.nome = String(nome).trim().slice(0, 80); storeSet('clienteNome', fluxo.nome); }
+  if (whatsapp != null) { fluxo.whatsapp = String(whatsapp).trim().slice(0, 30); storeSet('clienteWhats', fluxo.whatsapp); }
+}
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 
 let socialCarregada = false, carregandoSocial = false, carregando = false;
@@ -83,12 +88,12 @@ function aplicarDados() {
   if (!noMeioDoFluxo) ir(view);
 }
 function ir(v) {
-  // Cliente só tem duas áreas: chat de agendamento e social desta barbearia.
-  view = v === 'social' ? 'social' : 'chat';
+  // Cliente tem chat de agendamento, Meus horários e social desta barbearia.
+  view = ['social', 'horarios'].includes(v) ? v : 'chat';
   document.querySelectorAll('#barra button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   if (!S) { telaErroCarregar('Ainda carregando…'); carregar(true); return; }
   if (!S.ativo) return telaIndisponivel();
-  (view === 'social' ? telaSocial : telaChat)();
+  (view === 'social' ? telaSocial : view === 'horarios' ? telaMeusHorarios : telaChat)();
   window.scrollTo(0, 0);
 }
 
@@ -222,8 +227,9 @@ function escolherHorario(h, btn) {
   if (btn) { btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('sel')); btn.classList.add('sel'); }
   empurrar(bolha(h, 'eu') + bolha('Para confirmar, me passa seu nome e WhatsApp:') + `
     <div class="card" style="margin:4px 0">
-      <input id="c-nome" placeholder="Seu nome" value="${esc(fluxo.nome)}" autocomplete="name">
-      <input id="c-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}" autocomplete="tel">
+      <input id="c-nome" placeholder="Seu nome" value="${esc(fluxo.nome)}" autocomplete="name" oninput="salvarCliente(this.value,null)">
+      <input id="c-whats" placeholder="Seu WhatsApp com DDD" inputmode="tel" value="${esc(fluxo.whatsapp)}" autocomplete="tel" oninput="salvarCliente(null,this.value)">
+      <p class="mut" style="margin:4px 0 8px">Nome e telefone ficam salvos neste celular para preencher automaticamente da próxima vez.</p>
       <div id="c-msg"></div>
       <button style="width:100%" onclick="resumo()">Ver resumo</button>
     </div>`);
@@ -231,7 +237,7 @@ function escolherHorario(h, btn) {
 function resumo() {
   fluxo.nome = $('c-nome').value.trim(); fluxo.whatsapp = $('c-whats').value.trim();
   if (!fluxo.nome || soDigitos(fluxo.whatsapp).length < 10) return aviso($('c-msg'), 'Informe nome e WhatsApp com DDD');
-  storeSet('clienteNome', fluxo.nome); storeSet('clienteWhats', fluxo.whatsapp);
+  salvarCliente(fluxo.nome, fluxo.whatsapp);
   empurrar(bolha('Confira seu agendamento:') + `<div class="card" style="margin:4px 0">
       <p><b>${esc(fluxo.servico.nome)}</b> · ${money(fluxo.servico.preco)}<br>
       Barbeiro: ${esc(fluxo.barbeiro.nome)}<br>
@@ -270,7 +276,7 @@ function passoConsultar(cancelar) {
   const n = ++consultaSeq;
   empurrar(bolha(cancelar ? 'Cancelar agendamento' : 'Consultar agendamento', 'eu') +
     bolha('Me passa seu WhatsApp para eu localizar:') + `<div class="card" style="margin:4px 0">
-      <input id="q-whats-${n}" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel" value="${esc(fluxo.whatsapp)}">
+      <input id="q-whats-${n}" placeholder="Seu WhatsApp com DDD" inputmode="tel" autocomplete="tel" value="${esc(fluxo.whatsapp)}" oninput="salvarCliente(null,this.value)">
       <div id="q-msg-${n}"></div>
       <button style="width:100%" onclick="consultar(${!!cancelar},${n},this)">${cancelar ? 'Buscar para cancelar' : 'Consultar'}</button>
       <div id="q-lista-${n}"></div></div>`);
@@ -282,12 +288,12 @@ async function consultar(cancelar, n, btn) {
   try {
     const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'consultar', whatsapp: whats });
     if (!r.ok) return aviso($('q-msg-' + n), d.erro || 'Não consegui buscar. Tente de novo.');
-    fluxo.whatsapp = whats; storeSet('clienteWhats', whats);
+    salvarCliente(null, whats);
     aviso($('q-msg-' + n), '');
     if (!d.agendamentos.length) { $('q-lista-' + n).innerHTML = '<p class="mut">Nenhum agendamento confirmado para esse WhatsApp. Confira o DDD e o número.</p>'; return; }
     $('q-lista-' + n).innerHTML = d.agendamentos.map(a => `<div class="item" id="ag-${a.id}">
         <b>${esc(a.servico_nome)}</b> com ${esc(a.barbeiro_nome)}<br>${fmtData(a.data)} às ${fmtHora(a.horario)} · ${money(a.preco)}
-        ${cancelar ? `<div style="margin-top:8px"><button class="perigo" onclick="cancelarAg('${a.id}','${whats}',${n},this)">Cancelar este agendamento</button></div>` : ''}
+        ${cancelar && a.pode_cancelar !== false ? `<div style="margin-top:8px"><button class="perigo" onclick="cancelarAg('${a.id}','${whats}',${n},this)">Cancelar este agendamento</button></div>` : cancelar ? '<p class="mut">Este horário já passou e não pode mais ser cancelado aqui.</p>' : ''}
       </div>`).join('');
   } finally { restaurar(); }
 }
@@ -307,6 +313,81 @@ async function cancelarAg(id, whats, n, btn) {
   } catch (e) {
     restaurar('Cancelar este agendamento');
     aviso($('q-msg-' + n), 'Não consegui cancelar. Tente de novo.');
+  }
+}
+
+/* ---------- Meus horários (só desta barbearia, pelo WhatsApp) ---------- */
+let meusHorariosWhats = '';
+function telaMeusHorarios() {
+  const nome = fluxo.nome ? `, ${esc(fluxo.nome.split(' ')[0])}` : '';
+  $('conteudo').innerHTML = `<section class="card meus-horarios">
+    <h2>🗓️ Meus horários</h2>
+    <p class="mut">Olá${nome}! Informe seu WhatsApp para ver seus agendamentos confirmados na ${esc(S.barbearia.nome)}.</p>
+    <form onsubmit="event.preventDefault();buscarMeusHorarios(this.querySelector('button[type=submit]'))">
+      <label for="mh-whats">Seu WhatsApp com DDD</label>
+      <input id="mh-whats" placeholder="Ex.: (14) 99999-9999" inputmode="tel" autocomplete="tel"
+        value="${esc(fluxo.whatsapp)}" oninput="salvarCliente(null,this.value)">
+      <p class="mut" style="margin:4px 0 10px">Seu nome e telefone ficam salvos neste celular e já vêm preenchidos no agendamento e aqui. Só aparecem horários deste WhatsApp nesta barbearia.</p>
+      <div id="mh-msg"></div>
+      <button type="submit" style="width:100%">Ver meus horários</button>
+    </form>
+    <div id="mh-lista"></div>
+  </section>`;
+  if (whatsappCanonico(fluxo.whatsapp).length >= 12) {
+    // Telefone já salvo neste celular: busca direto, sem redigitar.
+    setTimeout(() => { const b = document.querySelector('.meus-horarios button[type=submit]'); if (b && view === 'horarios') buscarMeusHorarios(b); }, 50);
+  } else {
+    setTimeout(() => { const el = $('mh-whats'); if (el) el.focus({ preventScroll: true }); }, 50);
+  }
+}
+async function buscarMeusHorarios(btn) {
+  const whats = whatsappCanonico($('mh-whats').value);
+  if (whats.length < 12) return aviso($('mh-msg'), 'Informe seu WhatsApp com DDD.');
+  salvarCliente(null, whats);
+  meusHorariosWhats = whats;
+  const restaurar = botaoOcupado(btn, 'Buscando…');
+  try {
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'consultar', whatsapp: whats });
+    if (!r.ok) return aviso($('mh-msg'), d.erro || 'Não consegui buscar. Tente de novo.');
+    aviso($('mh-msg'), '');
+    const lista = Array.isArray(d.agendamentos) ? d.agendamentos : [];
+    if (!lista.length) {
+      $('mh-lista').innerHTML = `<div class="item" style="text-align:center">
+        <p><b>Nenhum horário confirmado</b></p>
+        <p class="mut">Não achei agendamento futuro para esse WhatsApp na ${esc(S.barbearia.nome)}. Confira o DDD e o número.</p>
+        <button style="width:100%" onclick="ir('chat')">Agendar horário</button></div>`;
+      return;
+    }
+    $('mh-lista').innerHTML = `<p class="mut" style="margin:14px 0 2px">${lista.length} horário${lista.length > 1 ? 's' : ''} confirmado${lista.length > 1 ? 's' : ''}:</p>` +
+      lista.map(a => `<article class="item meu-horario" id="mh-${esc(a.id)}">
+        <div class="linha" style="align-items:flex-start">
+          <div><b>${esc(a.servico_nome || 'Serviço')}</b>${a.barbeiro_nome ? `<br><span class="mut">com ${esc(a.barbeiro_nome)}</span>` : ''}</div>
+          <span class="badge" style="flex:none">Confirmado</span>
+        </div>
+        <p style="margin:10px 0">🗓️ ${fmtData(a.data)} às ${fmtHora(a.horario)}${a.preco != null ? ` · ${money(a.preco)}` : ''}</p>
+        ${a.pode_cancelar === false
+          ? '<p class="mut">Este horário já passou e não pode mais ser cancelado aqui.</p>'
+          : `<button class="perigo" style="width:100%" onclick="cancelarMeuHorario('${esc(a.id)}',this)">Cancelar este horário</button>`}
+      </article>`).join('');
+  } finally { restaurar(); }
+}
+async function cancelarMeuHorario(id, btn) {
+  if (!meusHorariosWhats) return aviso($('mh-msg'), 'Busque seus horários de novo para cancelar.');
+  if (!confirm('Cancelar este horário? Ele fica livre para outra pessoa.')) return;
+  const restaurar = botaoOcupado(btn, 'Cancelando…');
+  try {
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), acao: 'cancelar', whatsapp: meusHorariosWhats, id });
+    if (!r.ok) { restaurar('Cancelar este horário'); return aviso($('mh-msg'), d.erro || 'Não consegui cancelar. Tente de novo.'); }
+    restaurar('Cancelado ✓', true);
+    cacheLimpar('publico:');
+    if (S && Array.isArray(S.ocupados)) S.ocupados = S.ocupados.filter(o => o.id !== id);
+    const item = $('mh-' + id);
+    if (item) item.innerHTML = `<div class="ok">${esc(d.mensagem || 'Horário cancelado.')}</div>
+      ${d.link_whatsapp_barbearia ? `<a class="btn alt" style="display:block" target="_blank" rel="noopener" href="${esc(d.link_whatsapp_barbearia)}">Avisar a barbearia no WhatsApp</a>` : ''}
+      <button class="alt" style="width:100%;margin-top:8px" onclick="ir('chat')">Agendar outro horário</button>`;
+  } catch (e) {
+    restaurar('Cancelar este horário');
+    aviso($('mh-msg'), 'Não consegui cancelar. Tente de novo.');
   }
 }
 

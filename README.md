@@ -4,15 +4,22 @@ Versão do servidor igual ao sistema aprovado no Muse: design simples/limpo
 preto/dourado/branco, responsivo para celular.
 
 ## Estrutura
-- `index.html` — cliente (link do barbeiro): só chat de agendamento e social
-  daquela barbearia, mais nada — barra inferior Agendar/Social, sem
+- `index.html` — cliente (link do barbeiro): chat de agendamento, aba
+  **Meus horários** e social daquela barbearia, mais nada — barra inferior
+  Agendar/Meus horários/Social, sem
   planos/assinar/entrar e sem aba de serviços solta (serviços e
   preços ficam dentro do chat); abre no chatbot estilo WhatsApp
   (sem numeração/tesouras), agendamento guiado
   serviço → barbeiro (só pergunta quando há mais de um barbeiro ativo
   atendendo o serviço; com um só, seleciona direto) → calendário →
   horários → nome/WhatsApp → resumo →
-  confirmado direto + mensagem de WhatsApp pronta; consultar/cancelar;
+  confirmado direto + mensagem de WhatsApp pronta; em Meus horários o
+  cliente informa o WhatsApp (nome/telefone salvos neste celular preenchem
+  automaticamente agendamento e Meus horários, e com telefone salvo a busca
+  já abre feita) e vê só os próprios agendamentos confirmados futuros
+  daquela barbearia — API devolve campos enxutos, sem nome/WhatsApp nem
+  dados de outros clientes — podendo cancelar horário ainda futuro
+  (horário que já passou não cancela pela tela/API);
   social otimizada para celular: feed paginado (8 posts/página, rolagem
   infinita + botão), mídia fora do JSON (`api/midia.js` serve foto/vídeo
   binário com cache e Range; vídeo só baixa perto da tela e pausa fora

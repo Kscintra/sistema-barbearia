@@ -375,3 +375,8 @@ body.acesso-nexagenda .carregando-caixa,body.dono .carregando-caixa{background:#
 body.acesso-nexagenda .carregando-caixa .spinner,body.dono .carregando-caixa .spinner{color:#22d3ee}
 body.acesso-nexagenda .pwa-dica,body.dono .pwa-dica{background:#101a3d;color:#eef4ff;border-color:#22d3ee}
 @media print{body.dono{background:#fff;color:#000}body.dono .card,body.dono .stat,body.dono .item{background:#fff;border-color:#ccc;color:#000}body.dono .card h2,body.dono .stat .v{color:#000}}
+
+/* Meus horários (cliente) */
+.meus-horarios h2{margin-bottom:6px}
+.meu-horario .linha{justify-content:space-between}
+body.tema-estetica .meu-horario{background:#fffafb}
