@@ -235,6 +235,12 @@ preto/dourado/branco, responsivo para celular.
   Não troque o par depois que os usuários ativarem: inscrição feita com a
   chave antiga para de receber até a pessoa tocar em **Reativar neste
   aparelho** (o painel detecta a troca de chave e refaz a inscrição).
+- `CRON_SECRET` — texto longo aleatório (mín. 16 caracteres) para o
+  lembrete diário ao cliente: a Vercel manda
+  `Authorization: Bearer <CRON_SECRET>` ao chamar `/api/cron-lembretes`
+  (cron diário 13:00 UTC = 10:00 em Brasília, em `vercel.json`). Sem ela,
+  o endpoint responde 503 e nenhum lembrete sai — configurar na Vercel
+  (Production) e redeployar para ligar.
 - `PAGAMENTO_WEBHOOK_SECRET` — opcional, só quando houver provedor/adaptador
   de pagamento ligado: segredo longo (mín. 16 caracteres) para assinar o
   webhook de confirmação. Sem provedor, não preencha achando que isso liga o
@@ -399,8 +405,14 @@ Os dois painéis são **PWAs instaláveis separados**, com ícone NexAgenda
 - **Painel ADM** (`/dono/`): manifest `dono/manifest.webmanifest`
   (nome *NexAgenda — Painel ADM*, `start_url`/`scope` `/dono/`) +
   `dono/sw.js`. Dá para instalar os dois lado a lado no mesmo celular.
-- O **link do cliente não é PWA** e não ganhou botão de instalar nem de
-  painel: continua só chat de agendamento + Meus horários + loja daquele negócio.
+- O **link do cliente também é PWA** (pedido do Kauan em 2026-12-18),
+  por barbearia: manifest e ícone dinâmicos por slug
+  (`/api/cliente-pwa?slug=<slug>&tipo=manifest|icone`, nome/tema/logo de
+  *Meu negócio*; sem logo, ícone padrão) + `sw-cliente.js` na raiz —
+  sem botão nem entrada de painel: continua só chat de agendamento +
+  Meus horários + loja daquele negócio. O card **Instalar app / Ativar
+  notificações** (`assets/cliente-pwa.js`) fica acima do chat;
+  "Agora não" esconde por 7 dias naquele aparelho/negócio.
 
 **Botão Instalar app** (`assets/pwa.js`, só nos painéis): aparece no topo
 quando o aparelho oferece instalação — Android/Chrome pelo convite oficial
@@ -410,7 +422,22 @@ Abrindo já pelo ícone instalado (`standalone`), o botão some. Metas
 iOS/Android (`apple-mobile-web-app-*`, `theme-color`, `viewport-fit=cover`)
 nos dois painéis; nos temas claros a cor da barra acompanha o tema.
 
-**Notificações push (só Painel Usuário):** com as envs VAPID na Vercel,
+**Lembrete diário ao cliente (push no link público):** cliente que toca
+em **Ativar notificações** recebe todo dia às **10h de Brasília** um
+lembrete para agendar (cron da Vercel em `vercel.json` →
+`/api/cron-lembretes`, regra em `api/_push_cliente.js`, inscrições em
+`configuracoes` na chave `barbearia:<id>:push_clientes`, máx. 500 por
+negócio, sem migration). **Agendou, para**: a pausa é de 7 dias da
+marcação (ou 7 dias depois do horário marcado, se ele for mais longe) e
+só volta na outra semana; quem tem horário futuro confirmado nunca
+recebe; cancelou sem outro horário futuro, volta no dia seguinte. Um
+lembrete por dia no máximo (reexecução do cron não duplica) e inscrição
+morta (404/410) é removida. Exige as envs VAPID (já usadas pelo painel)
+**e** `CRON_SECRET` na Vercel (abaixo) — sem `CRON_SECRET` o cron se
+recusa a rodar. No iPhone, push só pelo app do cliente instalado na
+Tela de Início e aberto pelo ícone.
+
+**Notificações push (Painel Usuário):** com as envs VAPID na Vercel,
 cada master/barbeiro ativa em Meus horários e serviços > **Notificações
 no celular**; o `painel/sw.js` mostra o aviso de novo agendamento mesmo
 com o painel fechado e o toque abre/foca `/painel/`. No iPhone, push só

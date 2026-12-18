@@ -312,4 +312,5 @@ module.exports = {
   carregarAssinaturasPush, registrarPush, removerPush, statusPushUsuario,
   jwtVapid, criptografarPayloadPush,
   enviarPushParaAssinaturas, enviarPushNovoAgendamento, enviarPushTeste,
+  enviarParaAparelho,
 };

@@ -316,6 +316,12 @@ body.tema-estetica .carregando-caixa .spinner{color:#c25e7e}
 .pwa-dica button{width:100%}
 body.tema-estetica .pwa-dica{background:#fff;color:#472733;border-color:#d9b878}
 @media print{.pwa-dica,.btn-instalar-pwa{display:none!important}}
+/* Card Instalar app + notificações no link do cliente (por barbearia) */
+.cliente-pwa-card{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}
+.cliente-pwa-card p{margin:4px 0 0}
+.cliente-pwa-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.cliente-pwa-acoes button{flex:1;min-width:140px}
+@media print{.cliente-pwa-card{display:none!important}}
 
 /* ===== Identidade NexAgenda (navy/azul/ciano) =====
    Vale para o acesso do Painel Usuário antes do login (entrar,

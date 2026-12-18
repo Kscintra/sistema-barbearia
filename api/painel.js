@@ -1,6 +1,7 @@
 const { sb, auth, hash, slugify, normalizarLogin, resolverVinculoUsuario, normalizarInstagram, configChave, salvarConfigChave, perfilBarbearia, salvarPerfilBarbearia, logoValida, TEMAS_BARBEARIA, normalizarTema, barbearia: barbeariaPorSlug, planoAtivo, temEquipe, ehMaster, ehMasterEquipe, ehMasterUnico, diasRestantes, config, soDigitos, whatsappCanonico, telefoneRecuperacao, telefoneRecuperacaoEmUso, chaveServico, servicoReal, normalizarServicos, normalizarVinculos, feedSocial, LOJA_MAX_PRODUTOS, precoProduto, fotoProdutoValida, normalizarProduto, produtosLoja, salvarProdutosLoja, normalizarMensagensWhats, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, VARIAVEIS_WHATS, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { criptografarToken, normalizarParametrosTemplate, validarParametrosTemplate, carregarConfigWhatsAppApi, salvarConfigWhatsAppApi, statusWhatsAppApi, enviarWhatsAppApi, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const { statusPush, statusPushUsuario, registrarPush, removerPush, enviarPushTeste, normalizarSubscription } = require('./_push');
+const { retomarLembreteAposCancelar } = require('./_push_cliente');
 const fmtData = d => String(d).slice(0, 10).split('-').reverse().join('/');
 
 module.exports = async (req, res) => {
@@ -181,6 +182,8 @@ module.exports = async (req, res) => {
       if (a.status === 'cancelado') return json(res, 200, { ok: true, ja_cancelado: true, mensagem: 'Agendamento já estava cancelado. Horário livre.', link_whatsapp_cliente: link });
       const atualizado = await sb('agendamentos?id=eq.' + a.id + '&barbearia_id=eq.' + bid + '&status=eq.confirmado', { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
       if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Atualize a agenda e tente outra vez.' });
+      // Cancelou sem outro horário futuro: lembrete diário do cliente volta.
+      await retomarLembreteAposCancelar(b, a.cliente_whatsapp);
       return json(res, 200, { ok: true, mensagem: 'Agendamento cancelado. Horário livre.', link_whatsapp_cliente: link });
     }
 

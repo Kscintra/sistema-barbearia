@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { sb, hash, slugify, salvarConfigChave, barbearia, perfilBarbearia, planoAtivo, diasRestantes, hojeSP, config, pixPayload, confirmacaoAutomaticaDisponivel, soDigitos, whatsappCanonico, mesmoWhatsapp, normalizarServicos, normalizarVinculos, normalizarLogin, SERVICOS_REAIS, servicoReal, feedSocial, produtosLoja, normalizarWhatsAppBusiness, renderMensagemWhats, linkWhatsApp, uuidOk, json, erro, WHATS_BARBEARIA, ENDERECO_WHATS } = require('./_lib');
 const { carregarConfigWhatsAppApi, enviarWhatsAppApi, enviarWhatsAppNovoAgendamento, registrarResultadoWhatsAppApi } = require('./_whatsapp');
 const { enviarPushNovoAgendamento } = require('./_push');
+const { statusPushCliente, registrarPushCliente, removerPushCliente, statusPushClienteAparelho, pausarLembreteAposAgendar, retomarLembreteAposCancelar } = require('./_push_cliente');
 const { buscarAssinatura, referenciaPagamento, registrarPagamentoInformado } = require('./_assinatura');
 
 const HORARIO_PADRAO = { // dia_semana 0=domingo ... 6=sábado
@@ -92,6 +93,7 @@ module.exports = async (req, res) => {
       return json(res, 200, {
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: perfil.whatsapp_business.numero, whatsapp_business: perfil.whatsapp_business, mensagens: perfil.whatsapp_business.mensagens, instagram: perfil.instagram, tema: perfil.tema || 'barbearia', logo_url: perfil.logo_url || '' },
         ativo, hoje: hojeSP(),
+        notificacoes_cliente: statusPushCliente(),
         whatsapp_renovacao: cfg.whatsapp_renovacao, faixas: cfg.faixas,
         servicos, barbeiros, horarios, barbeiro_servicos: vinculos, ocupados, posts, produtos: null,
         social_tem_mais: feed ? feed.tem_mais : false, social_proxima_pagina: feed ? feed.proxima_pagina : null,
@@ -271,6 +273,34 @@ module.exports = async (req, res) => {
 
     if (!ativo) return json(res, 403, { erro: 'Sistema bloqueado por plano. Renove para continuar.', bloqueado: true, pix: cfg.pix, faixas: cfg.faixas });
 
+    // Push do cliente: lembrete diário para agendar (pausa 7 dias ao
+    // agendar — api/_push_cliente.js). Sem login, só o aparelho.
+    if (d.acao === 'push_cliente_status') {
+      return json(res, 200, { ok: true,
+        notificacoes_cliente: await statusPushClienteAparelho(b.id, String(d.endpoint || '')) });
+    }
+    if (d.acao === 'push_cliente_ativar') {
+      const whatsPush = whatsappCanonico(d.whatsapp || '');
+      if (d.whatsapp && whatsPush.length < 12)
+        return json(res, 400, { erro: 'Informe seu WhatsApp com DDD' });
+      const registrado = await registrarPushCliente(b, d.subscription, {
+        whatsapp: whatsPush, nome: d.nome,
+        userAgent: req.headers && req.headers['user-agent'],
+      });
+      if (!registrado) return json(res, 400, { erro: 'Não consegui registrar este aparelho. Tente de novo.' });
+      return json(res, 200, { ok: true,
+        notificacoes_cliente: { ...statusPushCliente(), este_aparelho: true, pausado_ate: registrado.pausado_ate },
+        mensagem: 'Notificações ativadas! Todo dia eu te lembro de agendar — quando você agendar, paro e só volto na outra semana.' });
+    }
+    if (d.acao === 'push_cliente_desativar') {
+      const endpoint = String(d.endpoint || '');
+      if (!endpoint) return json(res, 400, { erro: 'Aparelho não identificado para desativar.' });
+      await removerPushCliente(b.id, endpoint);
+      return json(res, 200, { ok: true,
+        notificacoes_cliente: { ...statusPushCliente(), este_aparelho: false },
+        mensagem: 'Notificações desativadas neste aparelho.' });
+    }
+
     if (d.acao === 'consultar' || d.acao === 'cancelar') {
       const whats = whatsappCanonico(d.whatsapp);
       if (whats.length < 12) return json(res, 400, { erro: 'Informe seu WhatsApp com DDD' });
@@ -307,6 +337,8 @@ module.exports = async (req, res) => {
         return json(res, 409, { erro: 'Esse horário já passou e não pode mais ser cancelado aqui. Fale com a barbearia pelo WhatsApp.' });
       const atualizado = await sb('agendamentos?id=eq.' + alvo.id + '&barbearia_id=eq.' + b.id + '&status=eq.confirmado', { method: 'PATCH', body: JSON.stringify({ status: 'cancelado' }) });
       if (!Array.isArray(atualizado) || !atualizado.length) return json(res, 409, { erro: 'Não consegui cancelar agora. Busque de novo e tente outra vez.' });
+      // Cancelou sem outro horário futuro: lembrete diário volta amanhã.
+      await retomarLembreteAposCancelar(b, whats);
       const det = detalhe(alvo);
       const msg = renderMensagemWhats(whatsBusiness.mensagens.cancelamento, {
         nome: alvo.cliente_nome, cliente: alvo.cliente_nome, whatsapp_cliente: whatsappCanonico(alvo.cliente_whatsapp), servico: det.servico_nome, data: fmtData(alvo.data),
@@ -383,7 +415,13 @@ module.exports = async (req, res) => {
         tag: 'agendamento-' + ((rows[0] && rows[0].id) || ''),
         agendamento_id: rows[0] && rows[0].id,
       };
-      const [resCliente, resUsuario, resPush] = await Promise.allSettled([
+      const [, resCliente, resUsuario, resPush] = await Promise.allSettled([
+        // Agendou: pausa o lembrete diário deste cliente por 7 dias
+        // (outra semana), ligando o aparelho se o endpoint veio junto.
+        pausarLembreteAposAgendar(b, {
+          whatsapp: d.whatsapp, nome: d.nome, data: d.data, horario: d.horario,
+          endpoint: typeof d.push_endpoint === 'string' ? d.push_endpoint : null,
+        }),
         (async () => {
           const r = await enviarWhatsAppApi(cfgApi, d.whatsapp, varsMsg, msgCliente);
           if (r.tentado) await registrarResultadoWhatsAppApi(b.id, 'ultimo_envio', r);

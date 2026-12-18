@@ -4,6 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agendamento</title>
 <meta name="theme-color" content="#0b0b0b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- Entrada direta no tema do assinante: tema/perfil salvos neste
      aparelho por slug são aplicados antes do primeiro desenho e a busca
      dos dados começa já no head, em paralelo com CSS/JS. Na primeira
@@ -19,6 +22,18 @@
   } catch (e) {}
   tema = (['estetica','verde','azul','barbearia'].indexOf(tema) >= 0) ? tema : null;
   document.documentElement.dataset.slugCliente = slug;
+  // PWA do cliente DESTA barbearia: manifest/ícone dinâmicos por slug
+  // (nome e logo do negócio), sem marca da plataforma no cliente.
+  var basePwa = '/api/cliente-pwa?slug=' + encodeURIComponent(slug);
+  var linkManifest = document.createElement('link');
+  linkManifest.rel = 'manifest'; linkManifest.href = basePwa + '&tipo=manifest';
+  document.head.appendChild(linkManifest);
+  var linkIcone = document.createElement('link');
+  linkIcone.rel = 'apple-touch-icon'; linkIcone.href = basePwa + '&tipo=icone';
+  document.head.appendChild(linkIcone);
+  var linkFavicon = document.createElement('link');
+  linkFavicon.rel = 'icon'; linkFavicon.href = basePwa + '&tipo=icone';
+  document.head.appendChild(linkFavicon);
   if (tema) {
     document.documentElement.dataset.temaCliente = tema;
     document.documentElement.classList.add('tema-conhecido');
@@ -94,8 +109,8 @@ html[data-tema-cliente="azul"] .barra{background:#fff;border-top-color:#c9def8}
 html[data-tema-cliente="azul"] .barra button{color:#5c7396}
 html[data-tema-cliente="azul"] .barra .on{color:#2563eb}
 </style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261218-1">
-<link rel="preload" href="/assets/comum.js?v=20261218-1" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261218-2">
+<link rel="preload" href="/assets/comum.js?v=20261218-2" as="script">
 </head>
 <body class="cliente">
 <script>
@@ -128,6 +143,7 @@ else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-t
 </script>
 <main>
   <div id="banner"></div>
+  <div id="cliente-pwa"></div>
   <div id="conteudo"><div class="chat"><div class="digitando" aria-label="digitando"><span></span><span></span><span></span></div></div></div>
 </main>
 <nav class="barra" id="barra">
@@ -135,7 +151,8 @@ else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-t
   <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
   <button data-view="loja" onclick="ir('loja')"><span class="ico">🛍️</span>Loja</button>
 </nav>
-<script src="/assets/comum.js?v=20261218-1"></script>
+<script src="/assets/comum.js?v=20261218-2"></script>
+<script defer src="/assets/cliente-pwa.js?v=20261218-2"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
@@ -235,7 +252,8 @@ function aplicarDados() {
   subBarbearia.style.display = S.barbearia.instagram ? '' : 'none';
   document.title = S.barbearia.nome + ' — Agendamento';
   $('banner').innerHTML = '';
-  if (!S.ativo) { clienteRenderizado = false; return telaIndisponivel(); }
+  if (window.ClientePWA) ClientePWA.renderizar();
+  if (!S.ativo) { clienteRenderizado = false; const cp = $('cliente-pwa'); if (cp) cp.innerHTML = ''; return telaIndisponivel(); }
   // Cache já abriu a tela: a atualização da API só troca os dados por
   // baixo, sem recomeçar a conversa nem piscar a interface.
   if (clienteRenderizado) return;
@@ -487,11 +505,14 @@ async function confirmar(btn) {
   const restaurar = botaoOcupado(btn, 'Confirmando…');
   const pararDigitando = inserirDigitando();
   try {
-    const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: whatsappCanonico(fluxo.whatsapp), servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario });
+    const pushEndpoint = window.ClientePWA ? await ClientePWA.endpointAtual().catch(() => null) : null;
+    const [r, d] = await api('/api/publico', { slug: slugAtual(), nome: fluxo.nome, whatsapp: whatsappCanonico(fluxo.whatsapp), servico_id: fluxo.servico.id, barbeiro_id: fluxo.barbeiro.id, data: fluxo.data, horario: fluxo.horario, push_endpoint: pushEndpoint });
     pararDigitando();
     if (!r.ok) { restaurar('Confirmar agendamento'); return aviso($('r-msg'), d.erro || 'Não consegui confirmar. Tente de novo.'); }
     restaurar('Confirmado ✓', true);
     cacheLimpar('publico:');
+    // Agendou: lembrete diário pausa e só volta na outra semana.
+    if (window.ClientePWA) ClientePWA.aposAgendar();
     const automatico = d.whatsapp_automatico && d.whatsapp_automatico.enviado;
     conversa({ espera: 350, bot: `Agendamento confirmado!\n${fluxo.servico.nome} com ${fluxo.barbeiro.nome}\n${fmtData(fluxo.data)} às ${fluxo.horario}` +
       (automatico ? '\n\n✅ Confirmação enviada automaticamente para o seu WhatsApp.' : ''), extra: `
