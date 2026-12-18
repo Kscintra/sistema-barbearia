@@ -6,22 +6,19 @@ module.exports = async (req, res) => {
   const u = auth(req);
   if (!u || u.papel !== 'dono') return json(res, 401, { erro: 'Acesso restrito ao dono' });
   try {
-    const cfg = await config();
     if (req.method === 'GET') {
-      const [barbearias, usuarios, pagamentos, codigos, barbeiros] = await Promise.all([
-        sb('barbearias?select=*&order=criado_em'),
+      const [cfg, barbearias, usuarios, pagamentos, codigos, barbeiros, rowsAssinaturas, resets] = await Promise.all([
+        config(),
+        sb('barbearias?select=id,nome,slug,whatsapp,plano,limite_barbeiros,status,vence_em,criado_em&order=criado_em'),
         sb('usuarios?select=id,nome,login,telefone,papel,ativo,barbearia_id&order=criado_em'),
-        sb('pagamentos?select=*&order=pago_em.desc'),
-        sb('codigos_vitalicios?select=*&order=criado_em.desc'),
+        sb('pagamentos?select=id,barbearia_id,valor,plano,pago_em&order=pago_em.desc'),
+        sb('codigos_vitalicios?select=id,codigo,usado_por,usado_em,revogado,criado_em&order=criado_em.desc'),
         sb('barbeiros?select=id,barbearia_id,ativo'),
+        sb('configuracoes?chave=like.assinatura:*&select=chave,valor').catch(() => []),
+        sb('password_resets?usado=eq.false&expira_em=gt.' + new Date().toISOString() + '&select=telefone,codigo,expira_em,usuario_id&order=criado_em.desc&limit=20').catch(() => []),
       ]);
-      let resets = [], assinaturas = [];
-      try {
-        const rows = await sb('configuracoes?chave=like.assinatura:*&select=chave,valor');
-        assinaturas = (rows || []).map(r => r.valor).filter(x => x && ['pendente', 'processando_pagamento'].includes(x.status))
-          .map(({ senha_hash, ...resto }) => resto).sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
-      } catch {}
-      try { resets = await sb('password_resets?usado=eq.false&expira_em=gt.' + new Date().toISOString() + '&select=telefone,codigo,expira_em,usuario_id&order=criado_em.desc&limit=20'); } catch {}
+      const assinaturas = (rowsAssinaturas || []).map(r => r.valor).filter(x => x && ['pendente', 'processando_pagamento'].includes(x.status))
+        .map(({ senha_hash, ...resto }) => resto).sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
       const hoje = hojeSP(), mes = hoje.slice(0, 7), ano = hoje.slice(0, 4);
       const soma = f => pagamentos.filter(f).reduce((s, p) => s + Number(p.valor || 0), 0);
       const mensal = [];
@@ -57,6 +54,7 @@ module.exports = async (req, res) => {
       });
     }
     if (req.method !== 'POST') return json(res, 405, { erro: 'Método não permitido' });
+    const cfg = await config();
     const d = req.body || {};
 
     if (d.acao === 'renovar') {

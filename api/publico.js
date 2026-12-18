@@ -25,14 +25,15 @@ function podeCancelarCliente(a) {
 module.exports = async (req, res) => {
   try {
     const slug = (req.query && req.query.slug) || (req.body && req.body.slug) || 'bruno-prado-barbearia';
-    const cfg = await config();
     // Planos/cadastro não dependem de uma barbearia existente: quem ainda
     // não tem conta precisa ver as faixas e gerar o Pix do cadastro.
-    if (req.method === 'GET' && req.query && (req.query.planos === '1' || req.query.planos === 'true'))
-      return json(res, 200, { faixas: cfg.faixas, whatsapp_renovacao: cfg.whatsapp_renovacao });
+    if (req.method === 'GET' && req.query && (req.query.planos === '1' || req.query.planos === 'true')) {
+      const cfgPlanos = await config();
+      return json(res, 200, { faixas: cfgPlanos.faixas, whatsapp_renovacao: cfgPlanos.whatsapp_renovacao });
+    }
     const ehCadastro = req.method === 'POST' && req.body &&
       ['assinar_pix', 'status_assinatura', 'ja_paguei'].includes(req.body.acao);
-    const b = ehCadastro ? null : await barbearia(slug);
+    const [cfg, b] = await Promise.all([config(), ehCadastro ? Promise.resolve(null) : barbearia(slug)]);
     if (!b && !ehCadastro) return json(res, 404, { erro: 'Barbearia não encontrada' });
     const ativo = b ? planoAtivo(b) : false;
 

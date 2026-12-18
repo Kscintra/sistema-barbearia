@@ -30,7 +30,7 @@
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
   window.__dadosClientePromise = fetch('/api/publico?slug=' + encodeURIComponent(slug), {
-    headers: { Accept: 'application/json' }, cache: 'no-cache',
+    headers: { Accept: 'application/json' },
     signal: ctrl ? ctrl.signal : undefined
   }).then(async function (r) {
     var d = {}; try { d = await r.json(); } catch (e) {}
@@ -94,8 +94,8 @@ html[data-tema-cliente="azul"] .barra{background:#fff;border-top-color:#c9def8}
 html[data-tema-cliente="azul"] .barra button{color:#5c7396}
 html[data-tema-cliente="azul"] .barra .on{color:#2563eb}
 </style>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-22">
-<link rel="preload" href="/assets/comum.js?v=20261217-22" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261218-1">
+<link rel="preload" href="/assets/comum.js?v=20261218-1" as="script">
 </head>
 <body class="cliente">
 <script>
@@ -135,7 +135,7 @@ else if (!window.__temaClienteInicial) document.body.classList.add('aguardando-t
   <button data-view="horarios" onclick="ir('horarios')"><span class="ico">🗓️</span>Meus horários</button>
   <button data-view="loja" onclick="ir('loja')"><span class="ico">🛍️</span>Loja</button>
 </nav>
-<script src="/assets/comum.js?v=20261217-22"></script>
+<script src="/assets/comum.js?v=20261218-1"></script>
 <script>
 let S = null, view = 'chat';
 const fluxo = { servico: null, barbeiro: null, data: null, horario: null, nome: storeGet('clienteNome') || '', whatsapp: storeGet('clienteWhats') || '', mesOffset: 0 };
@@ -654,7 +654,7 @@ function produtoClienteHtml(prod) {
   const whats = whatsappCanonico(S.barbearia.whatsapp || '');
   const msg = `Olá! Vi na loja da ${S.barbearia.nome} e quero pedir:\n${prod.nome} — ${money(prod.preco)}\nAinda está disponível?`;
   return `<article class="card produto">
-    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
+    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy" decoding="async">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
     <h3>${esc(prod.nome)}</h3>
     ${prod.descricao ? `<p class="mut descricao">${esc(prod.descricao)}</p>` : ''}
     <div class="preco-produto">${money(prod.preco)}</div>

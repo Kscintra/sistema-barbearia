@@ -89,7 +89,7 @@ async function api(caminho, corpo, token, opts = {}) {
         method: corpo ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: corpo ? JSON.stringify(corpo) : undefined,
-        cache: corpo ? 'no-store' : 'no-cache',
+        cache: corpo ? 'no-store' : 'default',
         signal: ctrl ? ctrl.signal : undefined,
       });
       let d = {}; try { d = await r.json(); } catch {}
@@ -607,7 +607,7 @@ function pixHtml(d){
       : '“Já paguei” só avisa e verifica: com o Pix manual atual, o login só libera após a verificação do comprovante.'}</p>` : '';
   return `<div class="item" style="text-align:center"><b>Pagar ${money(d.valor)} com Pix</b>
     <p class="mut">Plano ${esc(d.plano)} · até ${esc(d.limite_barbeiros)} barbeiro(s)<br>Chave: ${esc(d.pix)}${d.referencia_pagamento ? '<br>Referência: ' + esc(d.referencia_pagamento) : ''}</p>
-    <img alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
+    <img decoding="async" alt="QR Code Pix" width="220" height="220" style="background:#fff;border-radius:12px;padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(d.payload)}">
     <textarea readonly rows="3">${esc(d.payload)}</textarea>
     <button onclick="copiar(this.previousElementSibling.value,this)">Copiar código Pix</button>${whats}${cadastro}</div>`;
 }

@@ -118,6 +118,7 @@ async function configChave(chave) {
   } catch { return null; }
 }
 async function salvarConfigChave(chave, valor) {
+  if (['faixas','pix','whatsapp_renovacao'].includes(chave)) _configCache = null;
   await sb('configuracoes', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
@@ -191,14 +192,15 @@ async function barbearia(slug = 'bruno-prado-barbearia') {
 // pelo registro em barbeiros (usuario_id -> barbearia_id).
 async function resolverVinculoUsuario(uToken) {
   if (!uToken || !uToken.id) return { usuario: uToken, barbearia: null, barbeiro: null };
-  let usuario = uToken;
-  try {
-    const fresco = (await sb('usuarios?id=eq.' + encodeURIComponent(uToken.id) + '&select=id,nome,login,telefone,papel,ativo,barbearia_id&limit=1'))[0];
-    if (fresco) usuario = { ...uToken, ...fresco };
-  } catch {}
+  let usuario = uToken, barbeiro = null;
+  // Usuário fresco e registro de barbeiro são independentes: busca junto.
+  const [fresco, barb] = await Promise.all([
+    sb('usuarios?id=eq.' + encodeURIComponent(uToken.id) + '&select=id,nome,login,telefone,papel,ativo,barbearia_id&limit=1').then(r => r[0] || null).catch(() => null),
+    sb('barbeiros?usuario_id=eq.' + encodeURIComponent(uToken.id) + '&select=id,barbearia_id,usuario_id,nome,ativo&limit=1').then(r => r[0] || null).catch(() => null),
+  ]);
+  if (fresco) usuario = { ...uToken, ...fresco };
+  barbeiro = barb;
   if (usuario.papel === 'dono') return { usuario, barbearia: null, barbeiro: null };
-  let barbeiro = null;
-  try { barbeiro = (await sb('barbeiros?usuario_id=eq.' + encodeURIComponent(usuario.id) + '&select=*&limit=1'))[0] || null; } catch {}
   const candidatos = [usuario.barbearia_id, barbeiro && barbeiro.barbearia_id, uToken.barbearia_id].filter(Boolean);
   let b = null;
   for (const id of [...new Set(candidatos)]) { b = await barbeariaPorId(id).catch(() => null); if (b) break; }
@@ -211,7 +213,9 @@ async function resolverVinculoUsuario(uToken) {
   }
   return { usuario, barbearia: b, barbeiro };
 }
+let _configCache = null; // função quente da Vercel: config muda raramente
 async function config() {
+  if (_configCache && Date.now() - _configCache.em < 10000) return _configCache.cfg;
   const cfg = { faixas: JSON.parse(JSON.stringify(FAIXAS_PADRAO)), pix: PIX_PADRAO, whatsapp_renovacao: '5514991920991' };
   try {
     const rows = await sb('configuracoes?chave=in.(faixas,pix,whatsapp_renovacao)&select=chave,valor');
@@ -221,6 +225,7 @@ async function config() {
       if (r.chave === 'whatsapp_renovacao' && r.valor) cfg.whatsapp_renovacao = String(r.valor);
     }
   } catch { /* sem a tabela configuracoes (migration), usa o padrão */ }
+  _configCache = { em: Date.now(), cfg };
   return cfg;
 }
 

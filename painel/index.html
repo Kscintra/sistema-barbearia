@@ -8,16 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="NexAgenda Usuário">
 <link rel="manifest" href="/painel/manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261217-22">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261217-22">
-<script src="/assets/pwa.js?v=20261217-22"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png?v=20261218-1">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png?v=20261218-1">
+<script defer src="/assets/pwa.js?v=20261218-1"></script>
 <title>NexAgenda — Painel Usuário</title>
-<link rel="stylesheet" href="/assets/estilo.css?v=20261217-22">
-<link rel="preload" href="/assets/comum.js?v=20261217-22" as="script">
+<link rel="stylesheet" href="/assets/estilo.css?v=20261218-1">
+<link rel="preload" href="/assets/comum.js?v=20261218-1" as="script">
 </head>
 <body class="acesso-nexagenda">
 <header class="topo">
-  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda"></div>
+  <div class="avatar avatar-nexagenda" id="avatar"><img src="/assets/icons/nexagenda-192.png?v=20261218-1" alt="Logo NexAgenda" decoding="async"></div>
   <div><h1 id="titulo">NexAgenda</h1><div class="sub" id="subtitulo">Painel Usuário</div></div>
   <div class="acoes">
     <button type="button" class="alt btn-instalar-pwa" id="btn-instalar-pwa" hidden>📲 Instalar app</button>
@@ -30,7 +30,7 @@
   <div id="aviso-agendamento" aria-live="polite"></div>
   <div id="conteudo"><div class="card"><span class="spinner" aria-hidden="true"></span>Carregando…</div></div>
 </main>
-<script src="/assets/comum.js?v=20261217-22"></script>
+<script src="/assets/comum.js?v=20261218-1"></script>
 <script>
 let tok = '', D = null, aba = 'agenda', slugBloqueado = '';
 // O link do painel sempre abre na página de login e senha: nenhuma sessão
@@ -67,7 +67,7 @@ function aplicarAcessoNexAgenda() {
   document.title = 'NexAgenda — Painel Usuário';
   const avatar = $('avatar');
   avatar.classList.add('avatar-nexagenda', 'com-logo');
-  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda">';
+  avatar.innerHTML = '<img src="/assets/icons/nexagenda-192.png?v=20261218-1" alt="Logo NexAgenda" decoding="async">';
   $('btn-chat').href = '/';
 }
 // Topo do painel sempre com o nome da barbearia logada (nunca fixo de outra).
@@ -197,7 +197,7 @@ function telaLogin(erroMsg) {
   const salvo = usuarioSalvo();
   $('conteudo').innerHTML = `<section class="card acesso-card" style="max-width:460px;margin:24px auto">
     <div class="marca-nexagenda">
-      <img src="/assets/icons/nexagenda-192.png?v=20261217-22" alt="Logo NexAgenda">
+      <img src="/assets/icons/nexagenda-192.png?v=20261218-1" alt="Logo NexAgenda" decoding="async">
       <div><div class="marca-nexagenda-nome">NexAgenda</div><div class="marca-nexagenda-sub">Painel Usuário</div></div>
     </div>
     <h2>Entrar no Painel Usuário</h2>
@@ -378,6 +378,7 @@ async function atualizarAgendamentosAuto() {
   finally { agendaAtualizando = false; }
 }
 setInterval(atualizarAgendamentosAuto, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') atualizarAgendamentosAuto(); });
 async function cancelarAg(id, btn) {
   if (!confirm('Cancelar este agendamento? O horário fica livre.')) return;
   agendaAcaoEmAndamento = true;
@@ -1024,7 +1025,7 @@ async function carregarLojaPainel() {
 }
 function produtoPainelHtml(prod) {
   return `<article class="card produto ${prod.ativo ? '' : 'oculto'}">
-    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
+    ${prod.foto_url ? `<img src="${esc(prod.foto_url)}" alt="${esc(prod.nome)}" loading="lazy" decoding="async">` : '<div class="produto-sem-foto" aria-hidden="true">🛍️</div>'}
     <h3>${esc(prod.nome)} ${prod.ativo ? '' : '<span class="badge cliente">Oculto</span>'}</h3>
     ${prod.descricao ? `<p class="mut descricao">${esc(prod.descricao)}</p>` : ''}
     <div class="preco-produto">${money(prod.preco)}</div>

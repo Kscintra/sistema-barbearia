@@ -4,17 +4,17 @@
    NUNCA guarda /api/, respostas com login/dados, POST, mídia de
    clientes nem qualquer endereço de fora — agendamento, faturamento
    e senhas sempre vêm da rede, na hora. */
-const CACHE = 'nexagenda-painel-v20261217-22';
+const CACHE = 'nexagenda-painel-v20261218-1';
 const CASCA = [
   '/painel/',
   '/painel/manifest.webmanifest',
-  '/assets/estilo.css?v=20261217-22',
-  '/assets/comum.js?v=20261217-22',
-  '/assets/pwa.js?v=20261217-22',
-  '/assets/icons/nexagenda-192.png?v=20261217-22',
-  '/assets/icons/nexagenda-512.png?v=20261217-22',
-  '/assets/icons/nexagenda-maskable-512.png?v=20261217-22',
-  '/assets/icons/apple-touch-icon.png?v=20261217-22',
+  '/assets/estilo.css?v=20261218-1',
+  '/assets/comum.js?v=20261218-1',
+  '/assets/pwa.js?v=20261218-1',
+  '/assets/icons/nexagenda-192.png?v=20261218-1',
+  '/assets/icons/nexagenda-512.png?v=20261218-1',
+  '/assets/icons/nexagenda-maskable-512.png?v=20261218-1',
+  '/assets/icons/apple-touch-icon.png?v=20261218-1',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)).then(() => self.skipWaiting()));

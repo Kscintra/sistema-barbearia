@@ -48,8 +48,8 @@ module.exports = async (req, res) => {
       // só agendamentos + faturamento derivado, sem baixar o painel inteiro.
       if ((q.agenda === '1' || q.agenda === 'true') && (q.so_agenda === '1' || q.so_agenda === 'true')) {
         const [agBrutos, servicosBrutos] = await Promise.all([
-          sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),
-          sb('servicos?barbearia_id=eq.' + bid + '&select=*'),
+          sb('agendamentos?barbearia_id=eq.' + bid + '&select=id,barbearia_id,barbeiro_id,servico_id,cliente_nome,cliente_whatsapp,data,horario,preco,status&order=data.desc,horario.desc&limit=500'),
+          sb('servicos?barbearia_id=eq.' + bid + '&select=id,nome,preco,duracao_min,ativo'),
         ]);
         const { mapa } = normalizarServicos(servicosBrutos);
         const ag = agBrutos.map(a => ({ ...a, servico_id: mapa[a.servico_id] || a.servico_id, cliente_whatsapp: whatsappCanonico(a.cliente_whatsapp) }));
@@ -70,16 +70,18 @@ module.exports = async (req, res) => {
       }
       const querSocial = req.query && (req.query.social === '1' || req.query.social === 'true');
       const [agBrutos, barbeiros, servicosBrutos, usuarios] = await Promise.all([
-        sb('agendamentos?barbearia_id=eq.' + bid + '&select=*&order=data.desc,horario.desc&limit=500'),
-        sb('barbeiros?barbearia_id=eq.' + bid + '&select=*&order=criado_em'),
-        sb('servicos?barbearia_id=eq.' + bid + '&select=*'),
+        sb('agendamentos?barbearia_id=eq.' + bid + '&select=id,barbearia_id,barbeiro_id,servico_id,cliente_nome,cliente_whatsapp,data,horario,preco,status&order=data.desc,horario.desc&limit=500'),
+        sb('barbeiros?barbearia_id=eq.' + bid + '&select=id,barbearia_id,usuario_id,nome,ativo&order=criado_em'),
+        sb('servicos?barbearia_id=eq.' + bid + '&select=id,nome,preco,duracao_min,ativo'),
         master ? sb('usuarios?barbearia_id=eq.' + bid + '&select=id,nome,login,telefone,papel,ativo') : Promise.resolve([]),
       ]);
       const bIds = barbeiros.map(x => x.id);
       let horarios = [], vinculos = [], posts = [], resets = [];
       if (bIds.length) {
-        horarios = await sb('barbeiro_horarios?barbeiro_id=in.(' + bIds.join(',') + ')&select=*');
-        vinculos = await sb('barbeiro_servicos?barbeiro_id=in.(' + bIds.join(',') + ')&select=*');
+        [horarios, vinculos] = await Promise.all([
+          sb('barbeiro_horarios?barbeiro_id=in.(' + bIds.join(',') + ')&select=barbeiro_id,dia_semana,inicio,fim,almoco_inicio,almoco_fim,folga'),
+          sb('barbeiro_servicos?barbeiro_id=in.(' + bIds.join(',') + ')&select=barbeiro_id,servico_id,preco,duracao_min,ativo'),
+        ]);
       }
       const { servicos, mapa } = normalizarServicos(servicosBrutos);
       vinculos = normalizarVinculos(vinculos, servicos, mapa);
@@ -99,13 +101,16 @@ module.exports = async (req, res) => {
       const mes = new Date().toISOString().slice(0, 7);
       const fatMes = {}; let totalMes = 0;
       ag.filter(a => a.status === 'confirmado' && String(a.data).startsWith(mes)).forEach(a => { fatMes[a.barbeiro_id] = (fatMes[a.barbeiro_id] || 0) + Number(a.preco || 0); totalMes += Number(a.preco || 0); });
-      const perfil = await perfilBarbearia(b).catch(() => ({}));
-      const whatsApiCfg = await carregarConfigWhatsAppApi(bid).catch(() => null);
-      const pushStatus = await statusPushUsuario(bid, u.id).catch(() => statusPush());
+      const [perfil, whatsApiCfg, pushStatus, cfgPainel] = await Promise.all([
+        perfilBarbearia(b).catch(() => ({})),
+        carregarConfigWhatsAppApi(bid).catch(() => null),
+        statusPushUsuario(bid, u.id).catch(() => statusPush()),
+        config().catch(() => ({})),
+      ]);
       return json(res, 200, {
         usuario: { id: u.id, nome: u.nome, login: u.login, papel: u.papel, telefone: u.telefone || '' },
         barbearia: { nome: b.nome, slug: b.slug, whatsapp: (perfil.whatsapp_business && perfil.whatsapp_business.numero) || b.whatsapp || WHATS_BARBEARIA, whatsapp_business: perfil.whatsapp_business, whatsapp_api: statusWhatsAppApi(whatsApiCfg, { detalhado: master }), instagram: perfil.instagram || '', tema: normalizarTema(perfil.tema), logo_url: perfil.logo_url || '', plano: b.plano, limite_barbeiros: b.limite_barbeiros, vence_em: b.vence_em, status: b.status },
-        ...(await config().then(cfg=>({faixas:cfg.faixas,pix:cfg.pix,whatsapp_renovacao:cfg.whatsapp_renovacao})).catch(()=>({}))),
+        faixas: cfgPainel.faixas, pix: cfgPainel.pix, whatsapp_renovacao: cfgPainel.whatsapp_renovacao,
         dias_restantes: diasRestantes(b), meu_barbeiro_id: meuBarbeiro && meuBarbeiro.id,
         notificacoes_push: pushStatus,
         tem_equipe: temEquipe(b), master_unico: masterUnico, master_equipe: masterEquipe,
